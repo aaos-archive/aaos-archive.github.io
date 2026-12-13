@@ -1,0 +1,32 @@
+
+.map-canvas { background: #E9E2CE; }
+.map-cwrap { position: relative; flex: 1; min-width: 0; display: flex; }
+.map-cwrap .map-canvas { flex: 1; min-width: 0; }
+
+#map-canvas .leaflet-tile-pane { filter: sepia(.55) saturate(.55) contrast(.9) brightness(1.04) url(#aaos-paper); }
+.map-loading { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 800; display: none; align-items: center; gap: 7px; padding: 4px 12px; background: rgba(241,234,216,.94); color: #2B261C; border: 1px solid #554E40; border-radius: 14px; font: 600 12px/1.4 system-ui, sans-serif; pointer-events: none; }
+.map-loading.on { display: flex; }
+.map-loading i { width: 11px; height: 11px; border: 2px solid #554E40; border-right-color: transparent; border-radius: 50%; animation: map-spin .9s linear infinite; }
+@keyframes map-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .map-loading i { animation: none; } }
+.map-clw { background: none; border: 0; }
+.map-cl { display: inline-block; box-sizing: border-box; border-radius: 50%; background: #F1EAD8; color: #2B261C; border: 2px dashed #554E40; text-align: center; font: 700 12px/1 system-ui, sans-serif; box-shadow: 0 0 0 2px rgba(241,234,216,.85); cursor: pointer; }
+.map-cl:hover { background: #fff; }
+.map-cl.dim { opacity: .45; }
+.map-cl.lg { width: 26px; height: 26px; line-height: 22px; cursor: default; vertical-align: middle; margin-right: 4px; }
+
+.map-offn-int{border-left:2px dashed #554E40;padding-left:6px;display:block}
+
+.map-guide{flex:none;padding:6px 18px;background:var(--ink);color:var(--paper);font:500 13px/1.4 var(--font-ko);border-bottom:1px solid var(--rule)}
+.map-guide[hidden]{display:none}
+.map-guide b{font-weight:700}
+.map-guide.none{background:var(--paper2);color:var(--ink)}
+.map-goff{font:inherit;color:var(--paper);background:none;border:0;border-bottom:1px solid var(--paper);padding:0 1px;cursor:pointer}
+.map-goff:hover{background:var(--paper);color:var(--ink)}
+.map-mk.dim{opacity:.2}
+.map-mk.mine svg{filter:drop-shadow(0 0 2px #F1EAD8) drop-shadow(0 1px 2px rgba(23,21,18,.6))}
+.map-off:focus{outline:2px solid var(--brick);outline-offset:-2px}
+.map-offtoggle{display:block;margin:0 0 6px;padding:3px 9px;font:600 12px var(--font-ko);color:var(--ink);background:var(--paper);border:1px solid var(--ink);border-radius:12px;cursor:pointer}
+.map-offtoggle:hover{background:var(--paper2)}
+
+.map-schoolpin.glyph { transform: translate(-50%, -50%); padding: 2px; gap: 0; border-width: 1.6px; }

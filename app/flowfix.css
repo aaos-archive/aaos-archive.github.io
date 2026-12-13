@@ -1,0 +1,25 @@
+
+.flow-wrap{display:flex;flex-direction:column}
+.flow-wrap>svg#flowSvg{flex:none}
+.flow-unplaced{position:static;flex:none;margin-top:0;background:var(--paper);border-top:1px solid rgba(23,21,18,.25);padding:8px 18px 18px;max-height:none;overflow:visible}
+.flow-con:focus-visible{outline:2px solid var(--brick);outline-offset:2px}
+.flow-conbox{cursor:pointer}
+
+.flow-wrap>svg#flowHead{position:sticky;top:0;z-index:3;display:block;flex:none}
+.flow-bandtog:focus{outline:none}
+.flow-bandtog:focus-visible circle{stroke:var(--brick);stroke-width:3.2}
+.flow-bandtog:hover circle{fill:#E3D8BC}
+.flow-ev:focus-visible{outline:2px solid var(--brick);outline-offset:2px}
+.flow-strip{pointer-events:none}
+.flow-ev.dimr{opacity:.5}
+
+.flow-lab:focus-visible .hit{stroke:#F1EAD8;stroke-width:3;fill:rgba(241,234,216,.32)}
+.flow-lab:focus-visible{outline:2px dashed var(--brick-l);outline-offset:3px}
+.flow-bandtog:focus-visible circle{fill:var(--ink);stroke:var(--brick);stroke-width:3.2}
+.flow-bandtog:focus-visible path{stroke:var(--paper)}
+
+.flow-rel{cursor:pointer}
+.flow-rel text{pointer-events:none}
+.flow-rel:hover rect{fill:#fff}
+.flow-rel:focus{outline:none}
+.flow-rel:focus-visible rect{stroke:var(--ink);stroke-width:3}

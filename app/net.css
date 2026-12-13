@@ -1,0 +1,19 @@
+
+.net-keys{display:inline-flex;flex-wrap:wrap;gap:6px;margin-left:10px;vertical-align:middle}
+.net-key{display:inline-flex;align-items:center;gap:6px;font:600 12px var(--font-ko,inherit);color:var(--kc,#171512);background:#F4EFE3;border:1.5px dashed var(--kc,#171512);border-radius:12px;padding:2px 9px;cursor:pointer}
+.net-key:hover,.net-key.on{background:#fff;border-style:solid}
+.net-key:focus-visible{outline:2px solid #171512;outline-offset:2px}
+.net-sw{display:inline-block;flex:none}
+.net-ring.dim{opacity:.17}
+
+.net-reg-lab{font-family:var(--font-lat,inherit);font-weight:700;letter-spacing:.14em;pointer-events:none;text-transform:uppercase}
+.net-regions{pointer-events:none}
+.net-btn:focus-visible{outline:2px solid #171512;outline-offset:2px}
+.net-key.kp{border-style:dotted;border-width:2.5px}
+.net-key.kp:hover,.net-key.kp.on{border-style:solid}
+
+.net-rel{cursor:pointer}
+.net-rel text{font-family:var(--font-ko,inherit);pointer-events:none}
+.net-rel:hover rect{fill:#fff}
+.net-rel:focus{outline:none}
+.net-rel:focus-visible rect{stroke:#171512;stroke-width:3px;vector-effect:non-scaling-stroke}

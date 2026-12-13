@@ -1,0 +1,177 @@
+
+(function () {
+  'use strict';
+  var A = window.AAOS, esc = A.util.esc;
+
+  var SITE = A.SITE = {
+    operator: 'aaos 운영자',
+    correction: 'aaos.archive@gmail.com',
+    correctionSubject: '[aaos 정정 요청]',
+    purpose: '비상업 연구·교육용 아카이브'
+  };
+  function asOf() { var g = A.meta && A.meta.generated_at; return g ? String(g).slice(0, 10) : '미상'; }
+  function noticeHtml() {
+    return '<ul class="plain notice">' +
+      '<li><b>성격:</b> ' + esc(SITE.purpose) + '입니다. 광고·유료 서비스·방문 통계가 없습니다.</li>' +
+      '<li><b>운영:</b> ' + esc(SITE.operator) + '</li>' +
+      '<li><b>데이터 기준일:</b> ' + esc(asOf()) + '</li>' +
+      '<li><b>정정 요청:</b> ' + (SITE.correction ? '<a href="mailto:' + esc(SITE.correction) + '?subject=' + encodeURIComponent(SITE.correctionSubject || '') + '">' + esc(SITE.correction) + '</a>' : '전용 주소 — 공개 전 개설 예정') + '. 잘못된 사실, 출처, 개인 정보에 관한 요청을 받습니다.</li></ul>';
+  }
+  A.noticeHtml = noticeHtml;
+
+  A.stageText = function () {
+    var s = A.meta && A.meta.site; if (!s || !s.beta) return '';
+    return '베타 · 데이터 기준일 ' + asOf() + ' · 정정 요청 ' + SITE.correction;
+  };
+  A.stageHtml = function () {
+    var t = A.stageText(); if (!t) return '';
+    return '<p class="stage-line" role="note"><b>베타</b> · 데이터 기준일 ' + esc(asOf()) + ' · 정정 요청 <a href="mailto:' + esc(SITE.correction) + '?subject=' + encodeURIComponent(SITE.correctionSubject || '') + '">' + esc(SITE.correction) + '</a></p>';
+  };
+
+  function counts() {
+    var m = A.meta, E = A.model.edges, c = { A: 0, B: 0, C: 0 }, it = 0;
+    E.forEach(function (e) { if (c[e.conf] != null) c[e.conf]++; if (A.codes.isInterp(e)) it++; });
+    return { m: m, conf: c, interp: it, edges: E.length };
+  }
+  function sw(shape, color) { return A.codes.glyphSvg(shape, 14, color || 'none', color || '#171512'); }
+
+  A.introHtml = function () {
+    var k = counts(), m = k.m, st = A.codes.schoolStyle;
+    var schools = A.codes.schools.map(function (c) { return '<span class="pill">' + A.codes.glyphSvg(st(c).shape, 12, st(c).color) + ' ' + esc(c) + '</span>'; }).join('');
+    var routeBtns = Object.keys(A.routes).map(function (r) {
+      var d = { rossi: 'Aldo Rossi에서 조교·파트너 관계를 따라 Analoge Architektur로 귀속된 사람들까지', tend75: '1975년 ETH 전시와 데이터상 참여·기획 관계가 있는 인물', analog: 'Analoge Architektur 1987·1989 전시·도록과 연결된 인물' }[r] || '';
+      return '<button type="button" class="route-card" data-enter="flow:' + esc(r) + '"><b>' + esc(A.routes[r].label) + '</b><span>' + esc(d) + '</span></button>';
+    }).join('');
+    return '<div class="pg pg-intro">' +
+      '<h2 tabindex="-1">스위스 건축 교육 계보</h2>' + A.stageHtml() +
+
+      '<p class="lead">ETH Zürich 건축과를 중심으로 EPFL, USI(멘드리시오)까지, 누가 누구에게서 배우고 가르쳤는지를 <b>출처와 확신도와 함께</b> 기록한 아카이브입니다. 모든 관계에는 기간·출처·확신도가 붙고, 해석(경향 귀속)은 사실과 나누어 보입니다.</p>' +
+      '<p class="stat">' + schools + ' &nbsp; 인물 ' + esc(m.people_count) + '명 · 관계 ' + esc(m.relations_merged) + '건 · 작품 ' + esc(m.works_count) + '건 · 사건 ' + esc(m.event_count) + '개 · 경향 ' + esc(A.model.tendencies.length) + '개 <span class="note">(시범 규모, 방법론의 데이터 한계 참조)</span></p>' +
+      '<h3>세 입구</h3>' +
+
+      '<div class="doors">' +
+      '<button type="button" class="door" data-enter="flow"><b>흐름도</b><span>시간 위에 학교(ETH · EPFL · USI)별 재직 기간과 경향 덩어리를 놓습니다. “언제 무엇이 있었나”</span></button>' +
+      '<button type="button" class="door" data-enter="net"><b>관계망</b><span>사제·조교·공동 작업 관계를 선으로 이은 그래프. 이름을 누르면 그 사람의 관계가 강조됩니다. “누가 누구에게서 배웠나”</span></button>' +
+      '<button type="button" class="door" data-enter="map"><b>지도</b><span>작품의 위치와 학교의 위치. 좌표가 없는 작품은 지도 밖 목록에 따로 보입니다. “어디에 무엇을 지었나”</span></button>' +
+      '</div>' +
+      '<h3>추천 경로</h3><p class="note">경로는 데이터에 있는 관계만 따라갑니다. 흐름도에서 열리고, 위쪽 줄에서 해제할 수 있습니다.</p>' +
+      '<div class="routes">' + routeBtns + '</div>' +
+      '<h3>읽는 법 세 가지</h3>' +
+
+      '<ul class="plain"><li><b>실선·꽉 찬 면 = 사실</b>(출처 있음), <b>점선·빗금 = 해석</b>(누가 그렇게 묶었는가). 색은 좋고 나쁨을 뜻하지 않습니다.</li>' +
+      '<li><b>선과 막대의 진하기 = 확신도</b> A(진함) · B · C(옅음).</li>' +
+      '<li><b>이름 크기 = 기록된 관계 수</b>입니다. 관계 수는 중요도가 아니라 기록량입니다. 모든 항목은 이름을 누르면 열리는 패널의 출처 링크로 한 번 더 가면 원문에 닿습니다.</li></ul>' +
+      '<p class="more"><button type="button" class="rt" data-showpage="about">방법론 읽기 — 수록 기준, 확신도, 사실과 해석, 저작권 원칙, 한계</button></p>' +
+      '<footer class="site-notice" aria-label="사이트 고지">' + noticeHtml() + '</footer>' +
+      '</div>';
+  };
+
+  A.aboutHtml = function () {
+    var k = counts(), m = k.m;
+    var cf = ['A', 'B', 'C'].map(function (c) { return c + ' ' + k.conf[c] + '건'; }).join(' · ');
+    var h = '<div class="pg pg-about">' +
+      '<h2 tabindex="-1">방법론</h2>' +
+      '<p class="lead">이 화면이 무엇을 어떤 기준으로 그리는지, 어디까지가 사실이고 어디부터가 해석인지, 무엇이 비어 있는지를 적습니다. 아래 문장은 모두 프로젝트 문서에서 가져왔고, 문단마다 근거 문서를 HTML 주석으로 달았습니다.</p>' +
+      '<nav class="toc" aria-label="이 페이지의 차례"><a href="#" data-jump="a1">원칙</a> · <a href="#" data-jump="a2">수록 기준</a> · <a href="#" data-jump="a3">확신도</a> · <a href="#" data-jump="a4">사실과 해석</a> · <a href="#" data-jump="a5">날짜 근거</a> · <a href="#" data-jump="a6">출처와 인용</a> · <a href="#" data-jump="a7">저작권</a> · <a href="#" data-jump="a8">공개·내부 메모</a> · <a href="#" data-jump="a9">표기</a> · <a href="#" data-jump="a10">한계</a> · <a href="#" data-jump="a11">자료 출처와 이용 조건</a> · <a href="#" data-jump="a12">사이트 고지</a></nav>' +
+
+      '<section id="a1"><h3>1. 원칙</h3>' +
+      '<ul class="plain"><li>사실은 기록하고, 글은 요약하며, 이미지는 링크합니다.</li>' +
+      '<li>모든 관계에는 기간·출처·확신도를 붙입니다.</li>' +
+      '<li>해석(경향 귀속, 영향)은 사실과 분리하며, 주장한 텍스트나 사건을 반드시 출처로 둡니다.</li>' +
+      '<li>AI가 기억으로 채운 데이터는 금지입니다. 순서는 수집 → 원시 데이터 → 검토 → 정식 데이터입니다.</li></ul>' +
+      '<p>정식 항목에는 모두 출처 URL이 1개 이상 있어야 합니다.</p></section>' +
+
+      '<section id="a2"><h3>2. 수록 기준</h3>' +
+      '<ul class="plain"><li><b>핵심층:</b> 1970년부터 현재까지 ETH 건축과(D-ARCH)의 정교수·부교수·객원교수. 국적은 묻지 않고, 스위스 제도 안에서의 활동을 기준으로 합니다.</li>' +
+      '<li><b>1차 주변층:</b> 핵심층의 조교, 디플롬 지도 학생, 사무소 파트너 가운데 독립된 업적이 확인되는 사람.</li>' +
+      '<li><b>작품:</b> 인물당 대표작 3–5개(실현되지 않은 공모전안 포함).</li>' +
+      '<li><b>경향:</b> 출처가 분명한 2–3개만.</li></ul>' +
+      '<p>EPFL과 멘드리시오(USI)는 2026-12-09에 시범 범위로 앞당겨 포함했습니다. 학교 확장과 1995–2001년 공백은 다음 단계(P4)로 남아 있습니다.</p>' +
+      '<p class="note">지금 화면의 건수: 인물 ' + esc(m.people_count) + '명, 병합된 관계 ' + esc(m.relations_merged) + '건, 작품 ' + esc(m.works_count) + '건, 텍스트 ' + esc(m.text_count) + '건, 사건 ' + esc(m.event_count) + '개, 경향 ' + esc(A.model.tendencies.length) + '개. 이름만 있고 항목이 아직 없는 인물(스텁)이 ' + esc(m.stub_count) + '명 있습니다.</p></section>' +
+
+      '<section id="a3"><h3>3. 확신도 A · B · C</h3>' +
+      '<table class="def"><tbody>' +
+      '<tr><th><span class="chip A">A</span></th><td>1차 또는 공식 출처</td></tr>' +
+      '<tr><th><span class="chip B">B</span></th><td>신뢰할 만한 2차 출처</td></tr>' +
+      '<tr><th><span class="chip C">C</span></th><td>단일 출처이거나 약한 출처</td></tr>' +
+      '<tr><th>?</th><td>미확인</td></tr></tbody></table>' +
+      '<p>확신도는 그 행이 근거한 원문 출처의 등급입니다. 날짜 하나를 계산했다고 행 전체의 등급을 낮추지 않습니다.</p>' +
+      '<p>화면에서는 색이 아니라 선·막대의 진하기로 나타냅니다(A 진함, B 중간, C 옅음). 필터에서 등급별로 끌 수 있습니다.</p>' +
+      '<p class="note">지금 표시되는 병합 관계 ' + esc(k.edges) + '건의 확신도 분포: ' + esc(cf) + '.</p></section>' +
+
+      '<section id="a4"><h3>4. 사실과 해석</h3>' +
+      '<p>재직, 사제·조교, 공동 작업, 전시 참여처럼 출처에 적힌 것은 <b>사실</b>이고 실선과 꽉 찬 면으로 그립니다. 경향 귀속과 영향 주장은 <b>해석</b>이고 점선과 빗금으로 그립니다. 해석 관계는 사실(예: 누구의 세미나에서 가르쳤다)에 쓰지 않습니다. 해석 층은 필터에서 끌 수 있습니다.</p>' +
+      '<p>경향은 근거의 강도에 따라 세 단계로 기록합니다.</p>' +
+      '<table class="def"><tbody>' +
+      '<tr><th>① 사실</th><td>경향을 만든 사건에 참여하거나(출품자 명단), 선언문·도록을 쓰거나, 전시를 기획한 것. 출처에 적힌 사실입니다.</td></tr>' +
+      '<tr><th>② 귀속 (본인·동시대)</th><td>당사자나 동시대 문헌(도록 서문, 동시대 비평문)이 그 경향의 일원으로 부른 것. 데이터의 <code>attribution</code> 값은 <code>self</code> 또는 <code>contemporary</code>입니다.</td></tr>' +
+      '<tr><th>③ 귀속 (후대 연구)</th><td>연구자가 사후에 분류한 것(<code>scholarly</code>).</td></tr></tbody></table>' +
+      '<p>② ③에는 “누가 그렇게 불렀는가”(<code>attributed_by</code>)를 반드시 남깁니다. 같은 사람에게 저자마다 다른 귀속이 있으면 모두 따로 기록하고, 어느 쪽이 맞는지 판정하지 않습니다. 해석 관계에는 원문 인용(quote)이 필수입니다. 경향 항목에는 정의 출처(<code>definition_source</code>)가 필수입니다.</p>' +
+      '<p>흐름도에서 경향 덩어리의 시간 범위는 사실만으로 정합니다: 정의 사건의 연도, 그 사건·도록과 연결된 ①단계 사실 관계의 연도, 정의 기간. 귀속(②③)의 연도는 덩어리의 위치에 쓰지 않고 라벨의 “누가 묶었나”에만 적습니다.</p>' +
+      '<p>이 화면의 연표 형식은 건축 연표 다이어그램에서 형식만 빌렸고 분류 체계는 빌리지 않았습니다. 출처 없이 사람을 어떤 흐름에 넣지 않습니다. 학교 band는 재직 기록이라는 사실 축이고, 경향 덩어리는 그 위에 겹치는 해석 층입니다.</p></section>' +
+
+      '<section id="a5"><h3>5. 날짜 근거: stated와 inferred</h3>' +
+      '<table class="def"><tbody>' +
+      '<tr><th><code>stated</code></th><td>출처에 적혀 있는 날짜</td></tr>' +
+      '<tr><th><code>inferred</code></th><td>다른 기록에서 계산한 날짜 (패널에 “추정”으로 표시)</td></tr></tbody></table>' +
+      '<p>날짜의 정밀도(exact · year · approx · unknown)는 따로 기록합니다.</p>' +
+      '<p>흐름도의 재직 막대에서 점선 끝은 연도 추정, 흐려지는 끝은 연도 미기재입니다. 재직 연도가 없는 인물은 흐름도에 배치하지 않고 아래 목록으로만 보여 줍니다.</p>' +
+      '<p>웹 보관본의 날짜에서 구한 재직 기간(inferred)은 하한값입니다.</p></section>' +
+
+      '<section id="a6"><h3>6. 출처와 인용</h3>' +
+      '<p>모든 관계에서 두 번 클릭 안에 출처에 닿는 것을 목표로 합니다: 이름 누르기 → 패널의 출처 링크.</p>' +
+      '<p>텍스트는 제목·서지·링크만 싣고 본문은 넣지 않습니다. 사건 항목의 원문 인용은 25단어 이하입니다.</p>' +
+      '<p>원문을 우리가 갖고 있지 않아 한국어 요약으로만 적은 경우(<code>quote_ko_paraphrase</code>)는 인용으로 치지 않고, 누가 읽고 전달했는지(<code>source_note</code>)를 적으며, 확신도는 A로 두지 않습니다.</p>' +
+      '<p>파트너 관계·공저처럼 대칭인 관계는 출처가 달라도 하나의 선으로 합치되, 모든 출처를 그 선에 보존합니다.</p></section>' +
+
+      '<section id="a7"><h3>7. 저작권 원칙</h3>' +
+      '<ul class="plain"><li><b>사진:</b> 자기 촬영, Wikimedia Commons(CC), 허락받은 것만. 나머지는 링크.</li>' +
+      '<li><b>도면:</b> 게재하지 않고 아카이브 링크.</li>' +
+      '<li><b>텍스트:</b> 요약·짧은 인용·링크. 전문 번역은 하지 않습니다.</li>' +
+      '<li>위키백과 문장을 통째로 옮기지 않으며, 근거 확인용 짧은 인용만 출처와 함께 둡니다(CC BY-SA). 구조화된 사실은 Wikidata(CC0)를 씁니다.</li>' +
+      '<li>로고·화면 캡처는 쓰지 않습니다.</li>' +
+      '<li><b>생존 인물:</b> 공적 직업 정보만 다룹니다. 사망 기록이 없는 인물은 생년월일 대신 <b>태어난 해만</b> 보입니다. 정정 요청은 아래 “사이트 고지”의 창구로 받습니다.</li></ul>' +
+      '<p>이 뷰어는 이미지를 싣지 않고 링크로만 잇습니다.</p>' +
+      '<p class="note">지도의 바탕은 swisstopo 지도이며 화면에 “© Data: swisstopo”를 표시합니다.</p>' +
+      '<p class="note">스위스 밖과 낮은 확대의 세계 윤곽(해안선·국경·도시 이름)은 Natural Earth(퍼블릭 도메인) 자료이며 화면에 “© Natural Earth”를 표시합니다.</p></section>' +
+
+      '<section id="a8"><h3>8. 공개 메모와 내부 메모</h3>' +
+      '<p>작업 과정과 판정 근거를 담은 자유 서술은 <b>내부 메모</b>이고, 공개용 문장은 출처에 이미 적힌 사실을 평이하게 되풀이한 <b>공개 메모</b>(<code>note_public</code>)로 따로 둡니다. 공개본에는 공개 메모만 나갑니다.' +  '</p>' +
+      '<p>검증 전 단서(leads)는 뷰어에서 기본으로 숨기고, 공개 빌드에서는 아예 제외합니다.</p></section>' +
+
+      '<section id="a9"><h3>9. 표기</h3>' +
+      '<p>본문은 한국어, 고유명사는 원어(한국어 발음)로 적습니다. 한국어 표기는 국립국어원 외래어 표기법을 기준으로 하고, 국내 관용 표기가 다르면 별칭으로 저장합니다. 적용 언어는 활동 지역이나 학교가 아니라 이름의 언어로 정합니다.</p>' +
+      '<p>국립국어원 용례를 쓰거나 사용자가 확정한 표기만 확정(confirmed)이고, 세칙만 적용한 표기는 잠정(provisional)입니다.</p></section>' +
+
+      '<section id="a10"><h3>10. 데이터의 한계</h3>' +
+      '<ul class="plain"><li><b>시범 규모입니다.</b> 인물·학교 확장과 1995–2001년 공백은 다음 단계로 남아 있습니다.</li>' +
+      '<li><b>ETH 연차보고서 공백:</b> 1995–2001년과 1972년 이전의 보고서를 찾지 못했습니다. 이 구간에 임용·퇴임한 교수는 누락되었을 가능성이 높고, 이 시기 임용은 대개 나중 보고서의 경력 기록으로만 드러납니다.</li>' +
+      '<li><b>“없다”가 아니라 “받은 문서에 없다”입니다.</b> 이 화면에 없는 사람이나 관계는 없었다는 뜻이 아니라, 이번에 모은 문서에서 확인되지 않았다는 뜻입니다.</li>' +
+      '<li><b>이름 크기는 기록량입니다.</b> 관계가 적은 인물은 덜 중요해서가 아니라 기록이 적어서 작게 보일 수 있습니다.</li>' +
+      '<li>재직 연도가 없는 인물은 흐름도에 배치하지 못합니다.</li>' +
+      '<li>연차보고서 인용문은 OCR 텍스트라 원문의 OCR 오류가 그대로 남아 있을 수 있습니다.</li>' +
+      '<li>경향은 출처가 분명한 것만 다루며, 경향 귀속은 저자마다 다를 수 있어 어느 쪽이 맞는지 판정하지 않습니다.</li>' +
+      '<li>다른 인물과의 직접 관계가 없는 인물(고립 지표 <code>isolated_direct</code>)이 있습니다. 기관·사건을 다른 인물과 공유하는지는 <code>isolated_shared</code>로 따로 셉니다.</li></ul>' +
+      '</section>' +
+      '<section id="a11"><h3>11. 자료 출처와 이용 조건</h3>' +
+      '<ul class="plain">' +
+      '<li>인물·학력·관계의 근거는 ETH Research Collection, gta Archiv(ETH), e-periodica 등의 서지 정보이며, 항목마다 출처 링크를 둡니다. 원문 이미지와 전문은 싣지 않습니다.</li>' +
+      '<li>e-periodica 기사는 복제하지 않고 출처 페이지로 연결합니다(개인·비상업 이용과 링크 허용 조건).</li>' +
+      '<li>gta Archiv 자료는 “gta Archiv / ETH Zürich, 소장 단위, 청구기호” 형식으로 인용합니다.</li>' +
+      '<li>식별자는 Wikidata(CC0)를, 짧은 인용은 Wikipedia(CC BY-SA 4.0)를 출처와 함께 씁니다.</li>' +
+      '<li>지도 바탕은 swisstopo(“© Data: swisstopo”)와 Natural Earth(퍼블릭 도메인)입니다. swisstopo 타일의 이용 조건은 기관에 확인을 요청해 두었고, 답이 오면 이 절을 고칩니다.</li>' +
+      '<li>글꼴 Oswald·Pretendard는 SIL Open Font License 1.1, 지도 라이브러리 Leaflet은 BSD 2-Clause 라이선스입니다.</li>' +
+      '<li>이용 조건 확인일은 2026-12-13입니다. ETH Research Collection과 gta Archiv 온라인 목록의 재사용 조건, swisstopo 타일 조건은 아직 확인하지 못했습니다.</li></ul></section>' +
+
+      '<section id="a12"><h3>12. 사이트 고지</h3>' + noticeHtml() + '</section>' +
+      '<p class="more"><button type="button" class="rt" data-showpage="intro">소개로 돌아가기</button> <button type="button" class="rt" data-enter="flow">흐름도 열기</button></p>' +
+      '</div>';
+    return h;
+  };
+
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[data-jump]'); if (!a) return;
+    e.preventDefault();
+    var t = document.getElementById(a.dataset.jump); if (t) t.scrollIntoView({ block: 'start' });
+  });
+})();

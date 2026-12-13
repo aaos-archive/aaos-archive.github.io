@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>aaos · 스위스 건축 교육 계보</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<meta name="description" content="스위스 건축학교(ETH·EPFL·USI)의 교수·조교·제자 관계와 경향, 작품을 출처와 확신도와 함께 보여 주는 비상업 아카이브.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="aaos · 스위스 건축 교육 계보">
+<meta property="og:description" content="스위스 건축학교(ETH·EPFL·USI)의 교수·조교·제자 관계와 경향, 작품을 출처와 확신도와 함께 보여 주는 비상업 아카이브.">
+<meta property="og:image" content="https://aaos-archive.github.io/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="흐름도: 학교별 띠 위에 인물 이름과 관계선이 시간축을 따라 놓인 화면">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:url" content="https://aaos-archive.github.io/">
+<link rel="canonical" href="https://aaos-archive.github.io/">
+<meta name="robots" content="noindex, nofollow">
+<meta name="twitter:card" content="summary_large_image">
+
+<link rel="stylesheet" href="vendor/fonts/fonts.css">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<script src="vendor/leaflet/leaflet.js"></script>
+<link rel="stylesheet" href="app/style.css">
+<link rel="stylesheet" href="app/flowfix.css">
+<link rel="stylesheet" href="app/net.css">
+<link rel="stylesheet" href="app/map.css">
+</head>
+<body>
+<nav class="skip" aria-label="바로가기"><a href="#viewhost" data-skip="viewhost">보기로 건너뛰기</a><a href="#panel" data-skip="panel">상세 패널로 건너뛰기</a></nav>
+<div id="app">
+  <header id="head">
+    <h1 id="brand">aaos<small>스위스 건축 교육 계보 · <span id="counts"></span></small></h1>
+    <nav id="tabs" role="tablist" aria-label="보기 전환">
+      <button role="tab" data-view="flow" aria-selected="true">흐름도</button>
+      <button role="tab" data-view="net" aria-selected="false">관계망</button>
+      <button role="tab" data-view="map" aria-selected="false">지도</button>
+    </nav>
+    <nav id="pagebtns" aria-label="안내">
+      <button type="button" data-page="intro">소개</button>
+      <button type="button" data-page="about">방법론</button>
+    </nav>
+    <div id="searchbox">
+      <input id="search" type="search" placeholder="이름 검색 (인물·기관·사건·경향·작품)" autocomplete="off" aria-label="검색" aria-controls="results">
+      <div id="results" role="listbox"></div>
+    </div>
+  </header>
+  <div id="filters"></div>
+  <main id="viewhost" tabindex="-1">
+    <section class="view" id="view-flow" aria-label="흐름도"></section>
+    <section class="view" id="view-net" aria-label="관계망"></section>
+    <section class="view" id="view-map" aria-label="지도"></section>
+    <section id="page" aria-label="안내" hidden></section>
+  </main>
+  <footer id="legend"></footer>
+  <aside id="panel" aria-live="polite" aria-label="상세 패널" tabindex="-1"></aside>
+</div>
+<script src="data.js"></script>
+<script src="app/core.js"></script>
+<script src="app/about.js"></script>
+<script src="app/flow.js"></script>
+<script src="app/network.js"></script>
+<script src="app/world.js"></script>
+<script src="app/map.js"></script>
+<script>AAOS.start();</script>
+</body>
+</html>

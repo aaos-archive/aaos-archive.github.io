@@ -1,0 +1,1006 @@
+
+(function () {
+  'use strict';
+  var D = window.AAOS_DATA;
+  var AAOS = window.AAOS = {};
+  var SCHOOLS = ['ETH', 'EPFL', 'USI'];
+
+  function noteBlock(pub, internal) {
+    var h = pub ? '<div class="note">' + esc(pub) + '</div>' : '';
+
+    return h;
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function safeUrl(u) { return /^https?:\/\//.test(u || '') ? esc(u) : '#'; }
+  function host(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return '출처'; } }
+  function norm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+
+  function yparse(s) {
+    if (s == null) return null;
+    var m = String(s).match(/^(\d{4})(?:-(\d\d)(?:-(\d\d))?)?/);
+    if (!m) return null;
+    return { y: +m[1], m: m[2] ? +m[2] : 0, d: m[3] ? +m[3] : 0, prec: m[3] ? 'd' : (m[2] ? 'm' : 'y') };
+  }
+  function ynum(p) { return p.y + (p.m ? (p.m - 1) / 12 : 0) + (p.d ? (p.d - 1) / 372 : 0); }
+
+  function yStart(s) { var p = yparse(s); return p ? ynum(p) : null; }
+  function yEnd(s) { var p = yparse(s); if (!p) return null; return p.prec === 'y' ? p.y + 1 : (p.prec === 'm' ? p.y + p.m / 12 : ynum(p) + 1 / 372); }
+  function yearInt(s) { var p = yparse(s); return p ? p.y : null; }
+  AAOS.util = { esc: esc, safeUrl: safeUrl, host: host, norm: norm, yStart: yStart, yEnd: yEnd, yearInt: yearInt };
+
+  var nodes = D.nodes, edges = D.edges, meta = D.meta;
+  var byId = {}; nodes.forEach(function (n) { byId[n.id] = n; });
+  var people = nodes.filter(function (n) { return n.kind === 'person'; });
+  var orgById = {}; nodes.forEach(function (n) { if (n.kind === 'org') orgById[n.id] = n; });
+  var worksList = [], workById = {};
+  Object.keys(D.works || {}).forEach(function (pid) {
+    (D.works[pid] || []).forEach(function (w) {
+      if (!w.id) return;
+      var x = workById[w.id];
+      if (!x) { x = workById[w.id] = Object.assign({}, w, { people: [] }); worksList.push(x); }
+      if (x.people.indexOf(pid) < 0) x.people.push(pid);
+    });
+  });
+
+  var worksOfCache = {};
+  function worksOfPerson(pid) {
+    if (worksOfCache[pid]) return worksOfCache[pid];
+    var out = [];
+    worksList.forEach(function (w) { if (w.people.indexOf(pid) >= 0 || (w.designed_by || []).indexOf(pid) >= 0) out.push(w); });
+    return (worksOfCache[pid] = out);
+  }
+  var NO_CLASSIFIER = '누가 분류했는지 자료 없음';
+  var textById = {}, textAuthors = {};
+  people.forEach(function (p) {
+    (p.texts || []).forEach(function (t) {
+      textById[t.id] = t;
+      (textAuthors[t.id] = textAuthors[t.id] || []).push(p.id);
+    });
+  });
+  var edgesOf = {};
+  edges.forEach(function (e) {
+    (edgesOf[e.source_id] = edgesOf[e.source_id] || []).push(e);
+    if (e.target !== e.source_id) (edgesOf[e.target] = edgesOf[e.target] || []).push(e);
+  });
+
+  var SIZE_CUTS = [4, 7, 10];
+  var SIZE_PX = [11.5, 13, 15, 17.5];
+  function degree(id) { return (edgesOf[id] || []).length; }
+  function sizeTier(id) { var d = degree(id), t = 1; for (var i = 0; i < SIZE_CUTS.length; i++) if (d >= SIZE_CUTS[i]) t = i + 2; return t; }
+  function nameSize(id) { var t = sizeTier(id); return { tier: t, px: SIZE_PX[t - 1], degree: degree(id) }; }
+  var tierCount = [0, 0, 0, 0];
+  people.forEach(function (p) { tierCount[sizeTier(p.id) - 1]++; });
+
+  var TYPE_KO = {
+    assistant_of: '조교', diploma_under: '졸업설계 지도', phd_under: '박사 지도', studied_at: '수학',
+    taught_at: '재직(강의)', worked_at: '근무', founded: '설립', directed: '장(長)을 지냄', edited: '편집',
+    partner_of: '파트너', coauthored_with: '공저·공동 작업', associated_with: '연관(귀속)', wrote: '저술',
+    curated: '기획', participated_in: '참여', won: '수상', responds_to: '응답', relative_of: '가족', juried: '심사', designed: '설계'
+  };
+  var INTERP_TYPES = { associated_with: 1, influenced: 1 };
+  var ATTR_KO = { self: '본인 주장', contemporary: '동시대 문헌', scholarly: '후대 연구자' };
+  function typeKo(t) { return TYPE_KO[t] || t; }
+  function isInterp(e) { return !!INTERP_TYPES[e.type]; }
+
+  var TENURE_TYPES = { taught_at: 1, directed: 1, founded: 1, worked_at: 1 };
+  var tenureCache = {};
+  function tenures(pid) {
+    if (tenureCache[pid]) return tenureCache[pid];
+    var out = {};
+    (edgesOf[pid] || []).forEach(function (e) {
+      if (e.source_id !== pid || !TENURE_TYPES[e.type]) return;
+      var o = orgById[e.target]; if (!o || !o.schools || !o.schools.length) return;
+      var sc = o.schools[0];
+      (out[sc] = out[sc] || []).push({
+        school: sc, type: e.type, org: e.target, from: e.from, to: e.to,
+        a: e.from != null ? yStart(e.from) : null, b: e.to != null ? yEnd(e.to) : null,
+        from_basis: e.from_basis, to_basis: e.to_basis, conf: e.conf, source: e.source, quote: e.quote, edge: e
+      });
+    });
+    return (tenureCache[pid] = out);
+  }
+
+  var conceptCache = {};
+  function conceptInfo(cid) {
+    if (conceptCache[cid]) return conceptCache[cid];
+    var c = byId[cid]; if (!c || c.kind !== 'concept') return null;
+    var parts = [], lo = Infinity, hi = -Infinity;
+    function add(kind, label, a, b, ref) {
+      if (a == null || b == null) return;
+      parts.push({ kind: kind, label: label, a: a, b: b, ref: ref || null });
+      lo = Math.min(lo, a); hi = Math.max(hi, b);
+    }
+    var dEv = c.defining_events || [], dTx = c.defining_texts || [];
+    var step1 = {};
+    dEv.forEach(function (eid) {
+      var ev = byId[eid]; if (ev && ev.year) add('event', ev.name + ' (' + ev.year + ')', yStart(ev.year), yEnd(ev.year), eid);
+    });
+    edges.forEach(function (e) {
+      if ((e.type === 'participated_in' || e.type === 'curated') && dEv.indexOf(e.target) >= 0) {
+        (step1[e.source_id] = step1[e.source_id] || []).push({ type: e.type, target: e.target, edge: e });
+        var a = e.from != null ? yStart(e.from) : null, b = e.to != null ? yEnd(e.to) : a;
+        if (a == null && e.to != null) a = yStart(e.to);
+        if (b == null) b = a != null ? a + 1 : null;
+        if (a != null) add('relation', byId[e.source_id] ? (byId[e.source_id].name + ' · ' + typeKo(e.type) + (e.from ? ' ' + e.from + (e.to && e.to !== e.from ? '–' + e.to : '') : '')) : e.source_id, a, b, e.source_id);
+      }
+    });
+    dTx.forEach(function (tid) {
+      var t = textById[tid]; if (!t) return;
+      (textAuthors[tid] || []).forEach(function (pid) { (step1[pid] = step1[pid] || []).push({ type: 'wrote', target: tid, text: t }); });
+      if ((textAuthors[tid] || []).length && t.year) add('text', t.title + ' (' + t.year + ')', yStart(t.year), yEnd(t.year), tid);
+    });
+    var dp = c.defining_period;
+    if (dp && dp.from != null) add('period', '정의 기간 (' + dp.from + '–' + (dp.to != null ? dp.to : '') + ')', yStart(dp.from), yEnd(dp.to != null ? dp.to : dp.from), null);
+    var attrs = edges.filter(function (e) { return e.type === 'associated_with' && e.target === cid; });
+    var members = {};
+    Object.keys(step1).forEach(function (pid) { (members[pid] = members[pid] || {}).step1 = true; });
+    attrs.forEach(function (e) {
+      var m = (members[e.source_id] = members[e.source_id] || {});
+      if (e.attribution === 'scholarly') m.step3 = true; else m.step2 = true;
+    });
+    var info = {
+      id: cid, concept: c, parts: parts,
+      range: isFinite(lo) ? { a: lo, b: hi, from: Math.floor(lo + 1e-9), to: Math.ceil(hi - 1e-9) - 1 } : null,
+      step1: step1, attrs: attrs, members: members, memberIds: Object.keys(members),
+      who: []
+    };
+    var by = {};
+    attrs.forEach(function (e) {
+      var k = (e.attributed_by || '(attributed_by 없음)') + '|' + e.attribution;
+      if (!by[k]) { by[k] = { text: e.attributed_by || '(' + NO_CLASSIFIER + ')', attribution: e.attribution, persons: [], conf: [], edges: [] }; info.who.push(by[k]); }
+      by[k].persons.push(e.source_id); by[k].conf.push(e.conf); by[k].edges.push(e);
+    });
+    return (conceptCache[cid] = info);
+  }
+  var tendencies = nodes.filter(function (n) { return n.kind === 'concept' && n.concept_kind === 'tendency'; });
+
+  var routes = {};
+  function nm(id) { return byId[id] ? byId[id].name : id; }
+  function edgeSentence(e) { return nm(e.source_id) + ' → ' + typeKo(e.type) + ' → ' + nm(e.target) + ' (' + e.conf + ')'; }
+  function buildRossiRoute() {
+
+    var start = 'aldo-rossi', cid = 'analoge-architektur';
+    if (!byId[start] || !byId[cid]) return;
+    var T = { assistant_of: 1, partner_of: 1 }, adj = {};
+    edges.forEach(function (e) {
+      if (!T[e.type] || !byId[e.target] || byId[e.target].kind !== 'person' || byId[e.source_id].kind !== 'person') return;
+      (adj[e.source_id] = adj[e.source_id] || []).push([e.target, e]);
+      (adj[e.target] = adj[e.target] || []).push([e.source_id, e]);
+    });
+    var dist = {}, prev = {}, q = [start]; dist[start] = 0;
+    while (q.length) { var u = q.shift(); (adj[u] || []).forEach(function (x) { if (!(x[0] in dist)) { dist[x[0]] = dist[u] + 1; prev[x[0]] = [u, x[1]]; q.push(x[0]); } }); }
+    var info = conceptInfo(cid), ids = {}, es = [], missing = [];
+    ids[start] = 1;
+    info.memberIds.forEach(function (m) {
+      if (!(m in dist)) { if (m !== start) missing.push(m); return; }
+      ids[m] = 1; var cur = m;
+      while (cur in prev) { var p = prev[cur]; ids[p[0]] = 1; if (es.indexOf(p[1]) < 0) es.push(p[1]); cur = p[0]; }
+      info.attrs.forEach(function (e) { if (e.source_id === m && es.indexOf(e) < 0) es.push(e); });
+    });
+    var pathEs = es.filter(function (e) { return e.type !== 'associated_with'; });
+    routes.rossi = {
+      id: 'rossi', label: 'Rossi → Analoge Architektur', people: ids, concepts: [cid], events: [], edges: es,
+      note: '데이터에 있는 관계만 따라갑니다(assistant_of·partner_of, 그리고 경향 귀속): ' + pathEs.map(edgeSentence).join(' / ') +
+        '. 이 관계들이 이어 주는 인물 중 Analoge Architektur로 귀속된 사람은 ' + info.memberIds.filter(function (m) { return ids[m]; }).map(nm).join(', ') + '.' +
+        (missing.length ? ' 이 두 종류 관계로는 Rossi와 이어지지 않는 귀속 대상(경로 없음): ' + missing.map(nm).join(', ') + '.' : '')
+    };
+  }
+  function buildEventRoute(id, label, cid, evIds, textIds) {
+    var info = conceptInfo(cid); if (!info) return;
+    var ids = {}, es = [];
+    edges.forEach(function (e) {
+      if ((e.type === 'participated_in' || e.type === 'curated') && evIds.indexOf(e.target) >= 0 && byId[e.source_id] && byId[e.source_id].kind === 'person') { ids[e.source_id] = 1; es.push(e); }
+    });
+    (textIds || []).forEach(function (tid) { (textAuthors[tid] || []).forEach(function (pid) { ids[pid] = 1; }); });
+    var evNames = evIds.map(function (x) { return byId[x] ? byId[x].name + ' (' + byId[x].year + ')' : x; });
+    routes[id] = {
+      id: id, label: label, people: ids, concepts: [cid], events: evIds, edges: es,
+      note: evNames.join(' · ') + ' 와 데이터상 참여·기획(①사실) 관계가 있는 인물 ' + Object.keys(ids).length + '명: ' + Object.keys(ids).map(nm).join(', ') + '. 선은 인물 → 전시.'
+    };
+  }
+  buildRossiRoute();
+  buildEventRoute('tend75', 'Tendenzen 1975', 'tendenza', ['tendenzen-1975'], []);
+  buildEventRoute('analog', 'Analoge Architektur 1987 · 1989', 'analoge-architektur', ['analoge-architektur-1987', 'architecture-analogue-archizoom-1989'], ['analoge-architektur-katalog-1987']);
+
+  var VIEWS = ['flow', 'net', 'map'];
+  var SEL_KEY = { person: 'p', concept: 'c', event: 'e', org: 'o', work: 'w' };
+  var DEF_FILTERS = function () { return { schools: SCHOOLS.slice(), interp: true, conf: { A: true, B: true, C: true }, leads: false }; };
+  var state = { view: 'flow', page: '', sel: null, route: '', filters: DEF_FILTERS() };
+  var listeners = { change: [] };
+  AAOS.state = state;
+  AAOS.on = function (ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); };
+  AAOS.off = function (ev, fn) { listeners[ev] = (listeners[ev] || []).filter(function (f) { return f !== fn; }); };
+  function emit(changed) {
+    syncShell();
+    var l = listeners.change.slice();
+    for (var i = 0; i < l.length; i++) { try { l[i](state, changed); } catch (e) { console.error(e); } }
+  }
+  function kindOfId(id) {
+    var n = byId[id];
+    if (n) return (n.kind === 'stub') ? 'person' : n.kind;
+    if (workById[id]) return 'work';
+    return null;
+  }
+  function serialize() {
+    if (state.page === 'about') return 'v=about';
+    if (state.page === 'intro') return '';
+    var q = ['v=' + state.view];
+    if (state.sel) q.push(SEL_KEY[state.sel.kind] + '=' + encodeURIComponent(state.sel.id));
+    if (state.route) q.push('r=' + state.route);
+    var f = state.filters;
+    if (f.schools.length !== SCHOOLS.length) q.push('s=' + (f.schools.join(',') || '-'));
+    if (!f.interp) q.push('i=0');
+    var cf = ['A', 'B', 'C'].filter(function (c) { return f.conf[c]; }).join('');
+    if (cf !== 'ABC') q.push('cf=' + (cf || '-'));
+    if (f.leads) q.push('l=1');
+    return q.join('&');
+  }
+  function parseHash() {
+    var q = new URLSearchParams(location.hash.replace(/^#/, ''));
+    var s = { view: 'flow', page: '', sel: null, route: '', filters: DEF_FILTERS() };
+    var v = q.get('v'); if (VIEWS.indexOf(v) >= 0) s.view = v;
+    if (v === 'about') s.page = 'about';
+    else if (!location.hash.replace(/^#/, '')) s.page = 'intro';
+    Object.keys(SEL_KEY).forEach(function (kind) {
+      var id = q.get(SEL_KEY[kind]);
+      if (id && !s.sel && kindOfId(id) === kind) s.sel = { kind: kind, id: id };
+    });
+    var r = q.get('r'); if (r && routes[r]) s.route = r;
+    if (q.has('s')) s.filters.schools = (q.get('s') || '').split(',').filter(function (c) { return SCHOOLS.indexOf(c) >= 0; });
+    if (q.get('i') === '0') s.filters.interp = false;
+    if (q.has('cf')) { var cf = q.get('cf'); s.filters.conf = { A: cf.indexOf('A') >= 0, B: cf.indexOf('B') >= 0, C: cf.indexOf('C') >= 0 }; }
+    if (q.get('l') === '1') s.filters.leads = true;
+    return s;
+  }
+  function applyParsed(s) { state.view = s.view; state.page = s.page; state.sel = s.sel; state.route = s.route; state.filters = s.filters; }
+  function pushHash(replace) {
+    var q = serialize(), h = q ? '#' + q : '';
+    if (location.hash === h) return;
+    try { (replace ? history.replaceState : history.pushState).call(history, null, '', h || (location.pathname + location.search)); } catch (e) { location.hash = h; }
+  }
+  function onHashMove() { if (location.hash.replace(/^#/, '') !== serialize()) { applyParsed(parseHash()); activateView(); emit(['page', 'view', 'sel', 'route', 'filters', 'resize']); } }
+  window.addEventListener('hashchange', onHashMove);
+  window.addEventListener('popstate', onHashMove);
+
+  AAOS.select = function (kind, id) {
+    if (kind == null || id == null) state.sel = null;
+    else { if (!kindOfId(id)) return; state.sel = { kind: kind === 'stub' ? 'person' : kind, id: id }; }
+    pushHash(false); emit(['sel']);
+    if (state.sel && window.matchMedia && window.matchMedia('(max-width:800px)').matches && panelEl) panelEl.scrollIntoView({ block: 'start' });
+  };
+  AAOS.clearSelection = function () { AAOS.select(null); };
+  AAOS.setView = function (v) {
+    if (VIEWS.indexOf(v) < 0 || (v === state.view && !state.page)) return;
+    var leaving = !!state.page; state.page = ''; state.view = v; pushHash(false); activateView(); emit(leaving ? ['page', 'view', 'resize'] : ['view']);
+  };
+
+  AAOS.showPage = function (p) {
+    p = (p === 'intro' || p === 'about') ? p : '';
+    if (p === state.page) return;
+    state.page = p; pushHash(false); emit(p ? ['page'] : ['page', 'view', 'resize']);
+    if (p) { var pe = document.getElementById('page'); if (pe) { pe.scrollTop = 0; var h = pe.querySelector('h2'); if (h) h.focus({ preventScroll: true }); } }
+  };
+
+  AAOS.enter = function (view, route) {
+    if (VIEWS.indexOf(view) < 0) view = 'flow';
+    state.page = ''; state.view = view; state.route = routes[route] ? route : state.route; state.sel = null;
+    pushHash(false); activateView(); emit(['page', 'view', 'route', 'sel', 'resize']);
+  };
+  AAOS.setRoute = function (r) { r = routes[r] ? r : ''; if (r === state.route) return; state.page = ''; state.route = r; pushHash(false); emit(['route']); };
+  AAOS.setFilters = function (patch) {
+    var f = state.filters;
+    if (patch.schools) f.schools = patch.schools.filter(function (c) { return SCHOOLS.indexOf(c) >= 0; });
+    if (patch.interp != null) f.interp = !!patch.interp;
+    if (patch.conf) f.conf = Object.assign({}, f.conf, patch.conf);
+    if (patch.leads != null) f.leads = !!patch.leads;
+    pushHash(true); emit(['filters']);
+  };
+
+  AAOS.passSchool = function (code) { return state.filters.schools.indexOf(code) >= 0; };
+  AAOS.passConf = function (c) { return !!state.filters.conf[c]; };
+  AAOS.passEdge = function (e) { return AAOS.passConf(e.conf) && (state.filters.interp || !isInterp(e)); };
+
+  AAOS.passPerson = function (n) {
+    if (!n) return false;
+    var sc = n.schools || [];
+    if (!sc.length) return state.filters.schools.length === SCHOOLS.length;
+    return sc.some(function (c) { return AAOS.passSchool(c); });
+  };
+
+  AAOS.highlight = function () {
+    var ids = {}, es = [], kind = null;
+    var r = routes[state.route];
+    if (r) { kind = 'route'; Object.keys(r.people).forEach(function (x) { ids[x] = 1; }); r.concepts.forEach(function (x) { ids[x] = 1; }); r.events.forEach(function (x) { ids[x] = 1; }); es = es.concat(r.edges); }
+    if (state.sel) {
+      kind = kind || 'sel'; var id = state.sel.id; ids[id] = 1;
+      if (state.sel.kind === 'work') { (workById[id].designed_by || []).concat(workById[id].people).forEach(function (x) { ids[x] = 1; }); }
+      else if (state.sel.kind === 'concept') {
+        var ci = conceptInfo(id); if (ci) { ci.memberIds.forEach(function (x) { ids[x] = 1; }); (byId[id].defining_events || []).forEach(function (x) { ids[x] = 1; }); es = es.concat(ci.attrs); }
+      } else {
+        (edgesOf[id] || []).forEach(function (e) { ids[e.source_id] = 1; ids[e.target] = 1; es.push(e); });
+        if (state.sel.kind === 'person') worksOfPerson(id).forEach(function (w) { ids[w.id] = 1; });
+      }
+    }
+    return { kind: kind, ids: ids, edges: es, has: function (x) { return !!ids[x]; } };
+  };
+
+  var SCHOOL_STYLE = {
+    ETH:  { color: '#1B3560', light: '#A9C8EE', shape: 'circle',   label: 'ETH Zürich' },
+    EPFL: { color: '#8A5A00', light: '#F0BE4E', shape: 'square',   label: 'EPFL' },
+    USI:  { color: '#21755E', light: '#6FD6B6', shape: 'triangle', label: 'USI' }
+  };
+  var NEUTRAL = { color: '#554E40', light: '#CFC6AE', shape: 'pentagon', label: '복수·기타' };
+  function schoolStyle(code) { return SCHOOL_STYLE[code] || NEUTRAL; }
+
+  function personStyle(n) { var s = (n && n.schools) || []; return s.length === 1 ? schoolStyle(s[0]) : NEUTRAL; }
+
+  var CONF_STYLE = { A: { opacity: 1, width: 2.6, ink: 1 }, B: { opacity: .68, width: 2.1, ink: 2 }, C: { opacity: .4, width: 1.6, ink: 3 } };
+  function confStyle(c) { return CONF_STYLE[c] || { opacity: .5, width: 1.4, ink: 3 }; }
+
+  function lineStyle(e) {
+    var cs = confStyle(e.conf), it = isInterp(e);
+    return { dash: it ? '2 4.5' : '', cap: it ? 'round' : 'butt', width: cs.width, opacity: cs.opacity, interp: it };
+  }
+
+  function glyphPath(shape, cx, cy, r) {
+    cx = cx || 0; cy = cy || 0;
+    var f = function (v) { return v.toFixed(1); };
+    switch (shape) {
+      case 'square': return 'M' + f(cx - r * .88) + ' ' + f(cy - r * .88) + 'h' + f(r * 1.76) + 'v' + f(r * 1.76) + 'h' + f(-r * 1.76) + 'z';
+      case 'triangle': return 'M' + f(cx) + ' ' + f(cy - r * 1.05) + 'L' + f(cx + r * 1.02) + ' ' + f(cy + r * .8) + 'L' + f(cx - r * 1.02) + ' ' + f(cy + r * .8) + 'z';
+      case 'diamond': return 'M' + f(cx) + ' ' + f(cy - r * 1.15) + 'L' + f(cx + r * 1.15) + ' ' + f(cy) + 'L' + f(cx) + ' ' + f(cy + r * 1.15) + 'L' + f(cx - r * 1.15) + ' ' + f(cy) + 'z';
+      case 'pentagon': { var p = []; for (var i = 0; i < 5; i++) { var a = -Math.PI / 2 + i * 2 * Math.PI / 5; p.push(f(cx + r * 1.05 * Math.cos(a)) + ' ' + f(cy + r * 1.05 * Math.sin(a))); } return 'M' + p.join('L') + 'z'; }
+      case 'hexagon': { var h = []; for (var j = 0; j < 6; j++) { var b = Math.PI / 6 + j * Math.PI / 3; h.push(f(cx + r * 1.05 * Math.cos(b)) + ' ' + f(cy + r * 1.05 * Math.sin(b))); } return 'M' + h.join('L') + 'z'; }
+      case 'invtriangle': return 'M' + f(cx) + ' ' + f(cy + r * 1.05) + 'L' + f(cx + r * 1.02) + ' ' + f(cy - r * .8) + 'L' + f(cx - r * 1.02) + ' ' + f(cy - r * .8) + 'z';
+      case 'pill': return 'M' + f(cx - r * 1.5) + ' ' + f(cy - r * .7) + 'h' + f(r * 3) + 'a' + f(r * .7) + ' ' + f(r * .7) + ' 0 0 1 0 ' + f(r * 1.4) + 'h' + f(-r * 3) + 'a' + f(r * .7) + ' ' + f(r * .7) + ' 0 0 1 0 ' + f(-r * 1.4) + 'z';
+      default: return 'M' + f(cx - r) + ' ' + f(cy) + 'a' + f(r) + ' ' + f(r) + ' 0 1 0 ' + f(2 * r) + ' 0a' + f(r) + ' ' + f(r) + ' 0 1 0 ' + f(-2 * r) + ' 0z';
+    }
+  }
+
+  var KIND_SHAPE = { org: 'hexagon', event: 'diamond', concept: 'pill', work: 'invtriangle' };
+  function nodeShape(n) { if (!n) return 'circle'; if (n.kind === 'person' || n.kind === 'stub') return personStyle(n).shape; return KIND_SHAPE[n.kind] || 'circle'; }
+  function glyphSvg(shape, size, fill, stroke, sw) {
+    var s = size || 14, r = s / 2 - 1.5;
+    return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 ' + s + ' ' + s + '" aria-hidden="true"><path d="' + glyphPath(shape, s / 2, s / 2, r) + '" fill="' + (fill || 'none') + '" stroke="' + (stroke || fill || '#171512') + '" stroke-width="' + (sw || 1.4) + '"/></svg>';
+  }
+  AAOS.codes = {
+    schools: SCHOOLS, schoolStyle: schoolStyle, personStyle: personStyle, nodeShape: nodeShape,
+    confStyle: confStyle, lineStyle: lineStyle, isInterp: isInterp, glyphPath: glyphPath, glyphSvg: glyphSvg,
+    nameSize: nameSize, sizeCuts: SIZE_CUTS, sizePx: SIZE_PX, tierCounts: tierCount.slice(), typeKo: typeKo, attrKo: ATTR_KO,
+    palette: { paper: '#F1EAD8', paper2: '#E6DDC4', ink: '#171512', muted: '#554E40', olive: '#56652A', brick: '#8E3720', oliveL: '#BAC468', brickL: '#EE8D6C' },
+
+    conceptStyle: function (cid) {
+      var i = tendencies.map(function (t) { return t.id; }).indexOf(cid);
+      return i % 2 === 0 ? { color: '#8E3720', light: '#EE8D6C', dash: '10 4', cap: 'butt', pattern: 'diag', name: '빗금 + 긴 파선' }
+                         : { color: '#56652A', light: '#BAC468', dash: '0.1 4.6', cap: 'round', pattern: 'dots', name: '점무늬 + 짧은 점선' };
+    },
+
+    conceptPattern: function (cid, id, tone) {
+      var st = AAOS.codes.conceptStyle(cid), dk = tone === 'dark', col = dk ? st.color : st.light, bg = dk ? '<rect width="6" height="6" fill="' + st.color + '" fill-opacity=".07"/>' : '';
+      if (st.pattern === 'diag') return '<pattern id="' + id + '" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">' + bg + '<line x1="0" y1="0" x2="0" y2="6" stroke="' + col + '" stroke-width="' + (dk ? 1.5 : 1.9) + '"' + (dk ? ' stroke-opacity=".7"' : '') + '/></pattern>';
+      return '<pattern id="' + id + '" width="6" height="6" patternUnits="userSpaceOnUse">' + bg + '<circle cx="3" cy="3" r="' + (dk ? 1.5 : 1.8) + '" fill="' + col + '"' + (dk ? ' fill-opacity=".9"' : '') + '/></pattern>';
+    },
+    interpTypes: Object.keys(INTERP_TYPES)
+  };
+
+  AAOS.data = D; AAOS.meta = meta;
+  AAOS.model = {
+    nodes: nodes, edges: edges, people: people, byId: byId, orgById: orgById, works: worksList, workById: workById,
+    worksOfPerson: worksOfPerson, textById: textById, textAuthors: textAuthors, edgesOf: function (id) { return edgesOf[id] || []; },
+    degree: degree, tenures: tenures, conceptInfo: conceptInfo, tendencies: tendencies, kindOf: kindOfId,
+    leads: function () { return (meta.public || !D.leads) ? [] : D.leads; }
+  };
+  AAOS.routes = routes;
+  AAOS.format = { yearsOf: function (e) { if (!e.from && !e.to) return '연도 미기재'; var inf = (e.from_basis === 'inferred' || e.to_basis === 'inferred') ? '(추정)' : ''; if (e.from && e.to && e.to === e.from) return e.from + inf; return (e.from || '?') + ' – ' + (e.to || '?') + inf; } };
+
+  var panelEl;
+  function chip(c) { return '<span class="chip ' + esc(c) + '" title="확신도 ' + esc(c) + '">' + esc(c || '–') + '</span>'; }
+  function factTag(it) { return '<span class="tag ' + (it ? 'int' : 'fact') + '">' + (it ? '해석' : '사실') + '</span>'; }
+  function srcLink(u, text) { return u ? '<a href="' + safeUrl(u) + '" target="_blank" rel="noopener noreferrer">' + esc(text || '출처 ↗ ' + host(u)) + '</a>' : '<span class="q">출처 없음</span>'; }
+  function selLink(id, label) {
+    var k = kindOfId(id);
+    if (!k) return '<b>' + esc(label || id) + '</b>';
+    return '<a class="name" data-sel="' + k + ':' + esc(id) + '" tabindex="0">' + esc(label || (byId[id] ? byId[id].name : id)) + '</a>';
+  }
+  function glyphFor(n) {
+    if (!n) return '';
+    var st = (n.kind === 'person' || n.kind === 'stub') ? personStyle(n) : null;
+    return glyphSvg(nodeShape(n), 13, st ? st.color : '#171512', st ? st.color : '#171512');
+  }
+  function sources(e) {
+    var list = (e.sources && e.sources.length) ? e.sources : [{ source: e.source, quote: e.quote, conf: e.conf, notes: e.notes }];
+    return list.map(function (s) {
+      return '<div>' + (list.length > 1 && s.conf ? chip(s.conf) : '') + srcLink(s.source) + (s.quote ? '<div class="q">“' + esc(s.quote) + '”</div>' : '') + (list.length > 1 ? noteBlock(s.note_public, s.notes) : '') + '</div>';
+    }).join('');
+  }
+  function relItem(e, selfId) {
+    var out = e.source_id === selfId, other = out ? e.target : e.source_id;
+    var on = byId[other];
+    var olabel = on ? on.name : (textById[other] ? textById[other].title : other);
+    var it = isInterp(e);
+    var me = (byId[selfId] && byId[selfId].kind === 'person') ? '본인' : '이 항목';
+    var tk = esc(typeKo(e.type)) + (e.label_ko ? ' · ' + esc(e.label_ko) : '');
+    var sent = out ? '<b>' + tk + '</b> → ' + selLink(other, olabel) : selLink(other, olabel) + ' → <b>' + tk + '</b> → ' + me;
+    if (SYM[e.type]) sent = '<b>' + tk + '</b> · ' + selLink(other, olabel);
+    var attr = e.attribution ? '<div>누가 불렀나(' + esc(ATTR_KO[e.attribution] || e.attribution) + '): ' + esc(e.attributed_by || NO_CLASSIFIER) + '</div>' : '';
+    return '<div class="item" data-edge-key="' + esc(edgeKey(e)) + '">' + chip(e.conf) + factTag(it) + sent + ' <span class="note">· ' + esc(AAOS.format.yearsOf(e)) + '</span>' + attr + noteBlock(e.note_public, e.notes) + sources(e) + '</div>';
+  }
+  var SYM = { partner_of: 1, coauthored_with: 1 };
+  function websiteHtml(w) {
+    if (!w || !w.url) return '';
+    var h = '<div class="meta">웹사이트: ';
+    h += (w.status === 'dead') ? '(사이트 종료) ' + esc(w.url) : '<a href="' + safeUrl(w.url) + '" target="_blank" rel="noopener noreferrer">' + esc(host(w.url)) + '</a>';
+    h += w.archive ? ' · <a href="' + safeUrl(w.archive) + '" target="_blank" rel="noopener noreferrer">Wayback</a>' : ' · Wayback 없음';
+    return h + (w.checked ? ' (확인 ' + esc(w.checked) + ')' : '') + '</div>';
+  }
+  function wdLink(q) { return q ? '<a href="https://www.wikidata.org/wiki/' + esc(q) + '" target="_blank" rel="noopener noreferrer">' + esc(q) + '</a>' : '미확정'; }
+  function head(n, labelKo) {
+    var close = '<button class="close" data-close>닫기</button>';
+    return close + '<h2>' + esc(n.name || n.title) + '</h2>' + ((labelKo || n.name_ko) ? '<div class="ko">' + esc(labelKo || n.name_ko) + '</div>' : '');
+  }
+  function sec(title, inner, tags) { return '<h3>' + title + (tags || '') + '</h3>' + inner; }
+  function empty(t) { return '<div class="item q">' + t + '</div>'; }
+  function schoolPills(list) { return (list || []).map(function (c) { var st = schoolStyle(c); return '<span class="pill">' + glyphSvg(st.shape, 12, st.color) + ' ' + esc(c) + '</span>'; }).join(''); }
+
+  function edgeKey(e) { return [e.source_id, e.type, e.target, e.from == null ? '' : e.from].join('|'); }
+  AAOS.edgeKey = edgeKey;
+  var JOSA = { '이/가': ['이', '가'], '은/는': ['은', '는'], '을/를': ['을', '를'], '과/와': ['과', '와'] };
+
+  function batchim(s) {
+    s = String(s || '').replace(/[^0-9A-Za-z\uAC00-\uD7A3]+$/, ''); var c = s.charAt(s.length - 1); if (!c) return false;
+    var cc = c.charCodeAt(0);
+    if (cc >= 0xAC00 && cc <= 0xD7A3) return (cc - 0xAC00) % 28 !== 0;
+    if (/[0-9]/.test(c)) return '013678'.indexOf(c) >= 0;
+    return 'mnlMNL'.indexOf(c) >= 0;
+  }
+  function jo(o, pair) { return JOSA[pair][batchim(o.r) ? 0 : 1]; }
+
+  var REL_TPL = {
+    assistant_of: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + '의 조교로 일함' + c.ctx; },
+    diploma_under: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + '의 지도로 졸업설계를 함' + c.ctx; },
+    phd_under: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + '의 지도로 박사 과정을 밟음' + c.ctx; },
+    studied_at: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + '에서 수학함' + c.ctx; },
+    taught_at: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + '에서 가르침' + c.ctx; },
+    worked_at: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + '에서 근무함' + c.ctx; },
+    founded: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + jo(T, '을/를') + ' 설립함' + c.ctx; },
+    directed: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + '의 장(長)을 지냄' + c.ctx; },
+    edited: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + jo(T, '을/를') + ' 편집함' + c.ctx; },
+    wrote: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + jo(T, '을/를') + ' 저술함' + c.ctx; },
+    curated: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + jo(T, '을/를') + ' 기획함' + c.ctx; },
+    participated_in: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + '에 참여함' + c.ctx; },
+    won: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + jo(T, '을/를') + ' 수상함' + c.ctx; },
+    responds_to: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + '에 응답함' + c.ctx; },
+    juried: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + '의 심사를 맡음' + c.ctx; },
+    designed: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + jo(T, '을/를') + ' 설계함' + c.ctx; },
+    partner_of: function (S, T, c) { return S.h + jo(S, '과/와') + ' ' + T.h + jo(T, '이/가') + ' 파트너로 함께 일함' + c.ctx; },
+    coauthored_with: function (S, T, c) { return S.h + jo(S, '과/와') + ' ' + T.h + jo(T, '이/가') + ' 공저·공동 작업을 함' + c.ctx; },
+    relative_of: function (S, T, c) { return S.h + jo(S, '과/와') + ' ' + T.h + jo(T, '은/는') + ' 가족 관계' + c.ctx; },
+
+    associated_with: function (S, T, c) {
+      if (c.concept) {
+        if (!c.by) return S.h + ' — ‘' + T.h + '’ ' + c.ckind + '으로 분류됨 (' + NO_CLASSIFIER + ')' + c.ctx;
+        return esc(c.by) + ' 측이 ' + S.h + jo(S, '을/를') + ' ‘' + T.h + '’ ' + c.ckind + '으로 분류함' + (c.attr ? ' (' + esc(ATTR_KO[c.attr] || c.attr) + ', 해석)' : ' (해석)') + c.ctx;
+      }
+      if (c.labelKo) return S.h + jo(S, '이/가') + ' ' + T.h + jo(T, '과/와') + ' ' + esc(c.labelKo) + ' 관계 (해석)' + c.ctx;
+      return S.h + jo(S, '과/와') + ' ' + T.h + jo(T, '이/가') + ' 연관된 것으로 기록됨 (해석)' + c.ctx;
+    }
+  };
+  function relSentence(e, selfId, extra) {
+    var sid = e.source_id, tid = e.target, tn = byId[tid];
+    function mk(id) { var raw = byId[id] ? byId[id].name : (textById[id] ? textById[id].title : id); return { r: raw, h: id === selfId ? '<b>' + esc(raw) + '</b>' : selLink(id, raw) }; }
+    var S = mk(sid), T = (extra && extra.T) || mk(tid);
+    var parts = (extra && extra.parts) || [];
+    var c = { ctx: '', concept: !!(tn && tn.kind === 'concept'), by: e.attributed_by, attr: e.attribution, labelKo: e.label_ko, ckind: (tn && tn.concept_kind === 'group') ? '그룹' : '경향' };
+    if (!extra || !extra.parts) {
+      if ((e.type === 'assistant_of' || e.type === 'diploma_under' || e.type === 'phd_under') && byId[sid] && byId[tid]) {
+        var a = byId[sid].schools || [], b = byId[tid].schools || [], both = a.filter(function (x) { return b.indexOf(x) >= 0; });
+        if (both.length === 1) parts.push(both[0]);
+      }
+      var y = c.concept && e.type === 'associated_with' ? '' : yShort(e); if (y) parts.push(y);
+    }
+    c.ctx = parts.length ? ' (' + esc(parts.join(', ')) + ')' : '';
+    var f = REL_TPL[e.type];
+    return f ? f(S, T, c) : S.h + ' → ' + esc(typeKo(e.type)) + ' → ' + T.h + c.ctx;
+  }
+  function yShort(e) {
+    var a = yearInt(e.from), b = yearInt(e.to); if (a == null && b == null) return '';
+    var inf = (e.from_basis === 'inferred' || e.to_basis === 'inferred') ? ', 추정' : '';
+    if (a != null && b != null) return (a === b ? '' + a : a + '–' + (String(b).slice(0, 2) === String(a).slice(0, 2) ? String(b).slice(2) : b)) + inf;
+    return (a != null ? a + '–' : '–' + b) + inf;
+  }
+  var CONF_ORD = { A: 0, B: 1, C: 2 };
+  function bestSource(e) {
+    var list = (e.sources && e.sources.length) ? e.sources : [{ source: e.source, conf: e.conf }];
+    var best = null;
+    list.forEach(function (s) { if (!s.source) return; if (!best || (CONF_ORD[s.conf] != null ? CONF_ORD[s.conf] : 9) < (CONF_ORD[best.conf] != null ? CONF_ORD[best.conf] : 9)) best = s; });
+    return best ? { url: best.source, conf: best.conf || e.conf } : { url: e.source, conf: e.conf };
+  }
+  var defEventSet = {};
+  nodes.forEach(function (n) { if (n.kind === 'concept') (n.defining_events || []).forEach(function (x) { defEventSet[x] = 1; }); });
+
+  var RANK_CAP = { 1: 3, 2: 1, 3: 2, 4: 1, 5: 1 }, SUM_MAX = 5;
+  function summaryPicks(pid) {
+    var cand = [], tenureBy = {};
+    (edgesOf[pid] || []).forEach(function (e) {
+      var out = e.source_id === pid, other = out ? e.target : e.source_id, t = e.type, tn = byId[e.target];
+      if (t === 'assistant_of' || t === 'diploma_under' || t === 'phd_under') { cand.push({ rank: 1, e: e, out: out }); return; }
+      if (out && t === 'associated_with' && tn && tn.kind === 'concept') { cand.push({ rank: 2, e: e, out: out }); return; }
+      if (out && (t === 'participated_in' || t === 'curated') && defEventSet[e.target]) { cand.push({ rank: 2, e: e, out: out }); return; }
+      if (out && TENURE_TYPES[t] && orgById[e.target] && orgById[e.target].schools && orgById[e.target].schools.length) {
+        var sc = orgById[e.target].schools[0]; (tenureBy[sc] = tenureBy[sc] || []).push(e); return;
+      }
+      if (t === 'partner_of' || t === 'coauthored_with') { cand.push({ rank: 4, e: e, out: out }); return; }
+      if (t === 'associated_with') { cand.push({ rank: 5, e: e, out: out }); return; }
+      cand.push({ rank: 5, e: e, out: out });
+    });
+    Object.keys(tenureBy).forEach(function (sc) {
+      var es = tenureBy[sc].slice().sort(cmpEdge), best = es[0], yrs = [];
+      es.slice().sort(function (a, b) { return (yStart(a.from || a.to) || 9999) - (yStart(b.from || b.to) || 9999); }).forEach(function (e) { var y = yShort(e); if (y) y = y.replace(/^–/, '?–').replace(/–$/, '–?'); if (y && yrs.indexOf(y) < 0) yrs.push(y); });
+      cand.push({ rank: 3, e: best, out: true, tenure: { school: sc, years: yrs, n: es.length } });
+    });
+    function oname(c) { return nm(c.e.source_id === pid ? c.e.target : c.e.source_id); }
+    cand.sort(function (a, b) {
+      return a.rank - b.rank || cmpEdge(a.e, b.e) || (b.out - a.out) || (oname(a) < oname(b) ? -1 : oname(a) > oname(b) ? 1 : 0) || (edgeKey(a.e) < edgeKey(b.e) ? -1 : 1);
+    });
+    var cnt = {}, picks = [];
+    cand.forEach(function (c) { if (picks.length >= SUM_MAX) return; cnt[c.rank] = cnt[c.rank] || 0; if (cnt[c.rank] >= RANK_CAP[c.rank]) return; cnt[c.rank]++; picks.push(c); });
+    return picks;
+  }
+  function cmpEdge(a, b) {
+    var ca = CONF_ORD[a.conf] != null ? CONF_ORD[a.conf] : 9, cb = CONF_ORD[b.conf] != null ? CONF_ORD[b.conf] : 9;
+    if (ca !== cb) return ca - cb;
+    return (yStart(a.from || a.to) || 9999) - (yStart(b.from || b.to) || 9999);
+  }
+  function sumRow(html, e, srcEdge) {
+    var s = bestSource(srcEdge || e);
+    return '<div class="sumrow' + (isInterp(e) ? ' int' : '') + '">' + factTag(isInterp(e)) + html + ' ' + chip(s.conf || e.conf) + ' ' + (s.url ? '<a class="srclink" href="' + safeUrl(s.url) + '" target="_blank" rel="noopener noreferrer">출처 ↗</a>' : '<span class="q">출처 없음</span>') + '</div>';
+  }
+  function personSummary(n) {
+    var picks = summaryPicks(n.id);
+    if (!picks.length) return '<div class="sumbox"><div class="sumttl">핵심 관계</div><div class="q">요약할 관계 기록 없음</div></div>';
+    var rows = picks.map(function (c) {
+      if (c.tenure) {
+        var t = c.tenure, T = { r: t.school, h: esc(t.school) }, ex = { T: T, parts: t.years.length ? [t.years.join(', ')] : [] };
+        return sumRow(relSentence(c.e, n.id, ex), c.e);
+      }
+      return sumRow(relSentence(c.e, n.id), c.e);
+    });
+    return '<div class="sumbox"><div class="sumttl">핵심 관계 <span class="note">· 전체 ' + AAOS.model.edgesOf(n.id).length + '건은 아래 “자세히 보기”</span></div>' + rows.join('') + '</div>';
+  }
+
+  function mapBtn(wid) { return '<button type="button" class="wmap" data-showmap="' + esc(wid) + '">' + glyphSvg('invtriangle', 11, '#8E3720', '#8E3720') + '지도에서 보기</button>'; }
+  function personWorks(n) {
+    var ws = worksOfPerson(n.id).slice();
+    var on = ws.filter(function (w) { return !!w.coords; }).length;
+    var h = '<div class="sumbox workbox"><div class="sumttl">작품</div>';
+    if (!ws.length) return h + '<div class="sumrow q">등록된 작품 없음</div></div>';
+    ws.sort(function (a, b) { return (yStart(a.years || a.year) || 9999) - (yStart(b.years || b.year) || 9999) || (a.title < b.title ? -1 : 1); });
+    h += '<div class="worksum">설계한 작품 <b>' + ws.length + '</b> · 지도 위 <b>' + on + '</b> · 위치 미확정 <b>' + (ws.length - on) + '</b></div>';
+    function row(w) {
+      return '<div class="sumrow wrow"><div>' + selLink(w.id, w.title_ko || w.title) + ' <span class="note">' + esc((w.years || w.year || '연도 미상') + (w.coords && w.place ? ' · ' + w.place : '')) + '</span></div>' +
+        '<div class="wstat">' + (w.coords ? mapBtn(w.id) : '<span class="wnomap">지도에 없음 · 위치 미확정</span>' + (w.place ? ' <span class="wcity">도시: ' + esc(w.place) + ' (정확한 주소 미확정)</span>' : '')) + '</div></div>';
+    }
+    h += ws.slice(0, 6).map(row).join('');
+    if (ws.length > 6) h += '<div class="hiddenmore" hidden>' + ws.slice(6).map(row).join('') + '</div><button class="more" data-allworks="' + (ws.length - 6) + '">모두 보기 (+' + (ws.length - 6) + ')</button>';
+    return h + '</div>';
+  }
+
+  function personPanel(n) {
+    var ns = nameSize(n.id), h = head(n);
+    h += '<div class="meta">' + esc(n.born || '생년 미상') + ' – ' + esc(n.died || (n.born ? '' : '사망 미상')) + (n.field && n.field.length ? ' · ' + esc(n.field.join(', ')) : '') + '</div>';
+    h += '<div>' + schoolPills(n.schools) + '</div>';
+    h += personSummary(n);
+    h += personWorks(n);
+
+    h += '<details class="pdetails"><summary>자세히 보기 <span class="note">tier · 관계 수 · Wikidata · 재직 원문 · 전체 관계 · 경향 · 작품 · 텍스트</span></summary>';
+    h += '<div class="meta">' + (n.tier ? 'tier ' + esc(n.tier) : 'tier 미기재') + '</div>';
+    h += '<div class="sizeline">이 아카이브에 기록된 관계 ' + ns.degree + '건 → 이름 크기 ' + ns.tier + '단계. 관계 수 ≠ 중요도: 관계 수는 중요도가 아니라 기록량입니다.</div>';
+    h += websiteHtml(n.website);
+    if (n.wikidata) h += '<div class="meta">Wikidata: ' + wdLink(n.wikidata) + '</div>';
+
+    var tn = tenures(n.id), tl = '';
+    Object.keys(tn).forEach(function (sc) {
+      tn[sc].forEach(function (s) {
+        var st = schoolStyle(sc), o = byId[s.org];
+        tl += '<div class="item" data-edge-key="' + esc(edgeKey(s.edge)) + '">' + chip(s.conf) + glyphSvg(st.shape, 12, st.color) + ' <b>' + esc(sc) + '</b> · ' + esc(typeKo(s.type)) + (o ? ' · ' + selLink(o.id, o.name) : '') + '<br>' + esc(AAOS.format.yearsOf(s.edge)) + (s.a == null && s.b == null ? ' <span class="q">(흐름도에 배치하지 않음)</span>' : '') + '<br>' + srcLink(s.source) + (s.quote ? '<div class="q">“' + esc(s.quote) + '”</div>' : '') + noteBlock(s.edge.note_public, s.edge.notes) + '</div>';
+      });
+    });
+    h += sec('재직', tl || empty('학교 소속 재직 기록 없음'), ' ' + factTag(false));
+
+    var all = AAOS.model.edgesOf(n.id).slice().sort(function (a, b) { return (yStart(a.from) || 9999) - (yStart(b.from) || 9999); });
+    var rels = all.filter(function (e) { return !(e.type === 'associated_with' && e.source_id === n.id && byId[e.target] && byId[e.target].kind === 'concept') && !(TENURE_TYPES[e.type] && e.source_id === n.id && orgById[e.target] && orgById[e.target].schools.length); });
+    h += sec('관계 (' + rels.length + ')', rels.length ? rels.map(function (e) { return relItem(e, n.id); }).join('') : empty('재직 외 관계 없음'));
+
+    var ca = all.filter(function (e) { return e.type === 'associated_with' && e.source_id === n.id && byId[e.target] && byId[e.target].kind === 'concept'; });
+    var cs = '';
+    ca.forEach(function (e) {
+      cs += '<div class="item" data-edge-key="' + esc(edgeKey(e)) + '">' + chip(e.conf) + selLink(e.target, byId[e.target].name) + ' ' + esc(byId[e.target].name_ko || '') +
+        '<br>누가 불렀나: ' + esc(e.attributed_by || NO_CLASSIFIER) + ' <span class="q">(' + esc(ATTR_KO[e.attribution] || e.attribution || '') + ')</span><br>' + srcLink(e.source) + (e.quote ? '<div class="q">“' + esc(e.quote) + '”</div>' : '') + '</div>';
+    });
+
+    tendencies.concat(nodes.filter(function (x) { return x.kind === 'concept' && x.concept_kind !== 'tendency'; })).forEach(function (c) {
+      var ci = conceptInfo(c.id); if (!ci || !ci.step1[n.id]) return;
+      cs += '<div class="item">' + factTag(false) + selLink(c.id, c.name) + ' 정의 사실: ' + ci.step1[n.id].map(function (x) { return esc(typeKo(x.type)) + ' → ' + esc(byId[x.target] ? byId[x.target].name : (textById[x.target] ? textById[x.target].title : x.target)); }).join(', ') + '</div>';
+    });
+    h += sec('경향', cs || empty('경향으로 귀속되거나 경향 정의 사건에 참여한 기록 없음'), ' ' + factTag(true));
+
+    var ws = worksOfPerson(n.id);
+    h += sec('작품 (' + ws.length + ')', ws.length ? ws.map(function (w) { return '<div class="item">' + chip(w.conf) + selLink(w.id, w.title_ko || w.title) + ' <span class="note">' + esc(w.title_ko ? w.title : '') + '</span><br>' + esc(w.years || w.year || '연도 미상') + ' · ' + esc(w.status || '') + (w.place ? ' · ' + esc(w.place) : '') + '<br>' + srcLink(w.source) + '</div>'; }).join('') : empty('등록된 작품 없음'));
+
+    var tx = n.texts || [], first = tx.slice(0, 8), rest = tx.slice(8);
+    function trow(t) { return '<div class="item">' + esc(t.year || '?') + ' · ' + (t.url ? '<a href="' + safeUrl(t.url) + '" target="_blank" rel="noopener noreferrer">' + esc(t.title) + ' ↗</a>' : esc(t.title)) + (t.venue ? ' <span class="note">· ' + esc(byId[t.venue] ? byId[t.venue].name : t.venue) + '</span>' : '') + (t.role_unsure ? ' <span class="note">(저자/편자 미확정)</span>' : '') + '</div>'; }
+    h += sec('텍스트 (' + tx.length + ')', tx.length ? first.map(trow).join('') + (rest.length ? '<div class="hiddenmore" hidden>' + rest.map(trow).join('') + '</div><button class="more" data-more>더 보기 (' + rest.length + ')</button>' : '') : empty('연결된 텍스트 없음'));
+
+    if (state.filters.leads && AAOS.model.leads().length) {
+      var ls = AAOS.model.leads().filter(function (l) { return (l.subject === n.id || l.object === n.id) && l.status !== 'rejected'; });
+      if (ls.length) h += sec('미검증 lead (' + ls.length + ')', ls.map(function (l) { return '<div class="item"><span class="tag int">미검증</span>' + esc(nm(l.subject)) + ' · ' + esc(l.type) + ' · ' + esc(nm(l.object)) + '<div class="q">' + esc(l.claim_text) + ' (origin ' + esc(l.origin) + ', ' + esc(l.status) + ')</div></div>'; }).join(''));
+    }
+    if (n.note_public || n.notes) h += sec('메모', noteBlock(n.note_public, n.notes));
+    return h + '</details>';
+  }
+  function stubPanel(n) {
+    return head(n, null) + '<div class="meta">아직 항목이 없는 ' + esc(n.type || '대상') + (n.external_person ? ' · 이 묶음 밖의 인물' : '') + '</div>' + noteBlock(null, n.why) +
+      sec('이 이름과 연결된 관계 (' + AAOS.model.edgesOf(n.id).length + ')', AAOS.model.edgesOf(n.id).map(function (e) { return relItem(e, n.id); }).join('') || empty('없음'));
+  }
+  function memberList(list, selfId) {
+    return list.map(function (e) { return relItem(e, selfId); }).join('') || empty('없음');
+  }
+  function orgPanel(n) {
+    var h = head(n);
+    h += '<div class="kindline">' + glyphSvg('hexagon', 14, 'none', '#171512') + '기관 · ' + esc(n.org_kind || '') + (n.city ? ' · ' + esc(n.city) : '') + '</div>';
+    h += '<div class="meta">' + esc(n.founded || '?') + ' ~ ' + esc(n.dissolved || '') + (n.parent && byId[n.parent] ? ' · 상위: ' + selLink(n.parent, byId[n.parent].name) : '') + '</div>';
+    if (n.schools && n.schools.length) h += '<div>' + schoolPills(n.schools) + '</div>';
+    h += websiteHtml(n.website);
+    if (n.wikidata) h += '<div class="meta">Wikidata: ' + wdLink(n.wikidata) + '</div>';
+    var es = AAOS.model.edgesOf(n.id).slice().sort(function (a, b) { return (yStart(a.from) || 9999) - (yStart(b.from) || 9999); });
+    h += sec('연결된 관계 (' + es.length + ')', memberList(es, n.id));
+    h += sec('출처', (n.sources || []).map(function (u) { return '<div class="item">' + srcLink(u, u) + '</div>'; }).join('') || empty('출처 없음'));
+    if (n.note_public || n.notes) h += sec('메모', noteBlock(n.note_public, n.notes));
+    return h;
+  }
+  function eventPanel(n) {
+    var h = head(n);
+    h += '<div class="kindline">' + glyphSvg('diamond', 14, '#8E3720', '#8E3720') + '사건 · ' + esc(n.event_kind || '') + ' · ' + esc(n.year || '') + (n.place ? ' · ' + esc(n.place) : '') + '</div>';
+    if (n.org && byId[n.org]) h += '<div class="meta">기관: ' + selLink(n.org, byId[n.org].name) + '</div>';
+    if (n.url) h += '<div class="meta">' + srcLink(n.url, '링크 ↗ ' + host(n.url)) + '</div>';
+    if (n.quote) h += '<div class="q">“' + esc(n.quote) + '”</div>';
+    var defs = nodes.filter(function (c) { return c.kind === 'concept' && (c.defining_events || []).indexOf(n.id) >= 0; });
+    if (defs.length) h += sec('이 사건이 정의한 경향', defs.map(function (c) { return '<div class="item">' + selLink(c.id, c.name) + '</div>'; }).join(''));
+    var es = AAOS.model.edgesOf(n.id);
+    h += sec('데이터 안의 참여 관계 (' + es.length + ')', memberList(es, n.id), ' ' + factTag(false));
+    if (n.participants_as_stated && n.participants_as_stated.length) h += sec('출처에 적힌 참여자 (' + n.participants_as_stated.length + ')', '<div class="item">' + n.participants_as_stated.map(esc).join(', ') + (n.participants_source ? '<br>' + srcLink(n.participants_source) : '') + noteBlock(null, n.participants_source_note) + '</div>');
+    if (n.catalogue) { var t = textById[n.catalogue]; h += sec('도록', '<div class="item">' + esc(t ? t.title : n.catalogue) + '</div>'); }
+    h += sec('출처', (n.sources || []).map(function (u) { return '<div class="item">' + srcLink(u, u) + '</div>'; }).join('') || empty('출처 없음'));
+    if (n.note_public || n.notes) h += sec('메모', noteBlock(n.note_public, n.notes));
+    return h;
+  }
+
+  function conceptNamers(n) {
+    var by = {}, order = [], EVK = { exhibition: '전시' }, TXK = { catalogue: '도록' };
+    function add(pid, r) { if (!by[pid]) { by[pid] = { pid: pid, reasons: [] }; order.push(pid); } by[pid].reasons.push(r); }
+    (n.defining_events || []).forEach(function (eid) {
+      var ev = byId[eid]; if (!ev) return;
+      edges.forEach(function (e) {
+        if (e.type !== 'curated' || e.target !== eid || !byId[e.source_id] || byId[e.source_id].kind !== 'person') return;
+        var s = bestSource(e);
+        add(e.source_id, { act: (EVK[ev.event_kind] || '사건') + ' 기획', year: ev.year, full: (ev.year || '') + ' ‘' + ev.name + '’ ' + (EVK[ev.event_kind] || '사건') + ' 기획', conf: e.conf, url: s.url, y: yStart(ev.year) || 9999 });
+      });
+    });
+    (n.defining_texts || []).forEach(function (tid) {
+      var t = textById[tid]; if (!t) return;
+      (textAuthors[tid] || []).forEach(function (pid) {
+        add(pid, { act: (TXK[t.kind] || '텍스트') + ' 저술', year: t.year, full: (t.year || '') + ' ‘' + t.title + '’ ' + (TXK[t.kind] || '텍스트') + ' 저술' + (t.role_unsure ? ' (저자/편자 미확정)' : ''), conf: null, url: t.url, y: yStart(t.year) || 9999 });
+      });
+    });
+    order.forEach(function (pid) { by[pid].reasons.sort(function (a, b) { var ca = a.conf ? CONF_ORD[a.conf] : 3, cb = b.conf ? CONF_ORD[b.conf] : 3; return ca - cb || a.y - b.y; }); });
+    return order.map(function (p) { return by[p]; }).sort(function (a, b) { var ra = a.reasons[0], rb = b.reasons[0], ca = ra.conf ? CONF_ORD[ra.conf] : 3, cb = rb.conf ? CONF_ORD[rb.conf] : 3; return ca - cb || a.reasons[0].y - b.reasons[0].y || (nm(a.pid) < nm(b.pid) ? -1 : 1); });
+  }
+
+  var PERSON_NAMES = null;
+  function attrSubject(w) {
+    var t = w.text || '', none = !w.edges[0] || !w.edges[0].attributed_by;
+    if (none) return { html: '<b>' + NO_CLASSIFIER + '</b>', year: '' };
+    if (!PERSON_NAMES) PERSON_NAMES = nodes.filter(function (x) { return x.kind === 'person' && x.name; }).sort(function (a, b) { return b.name.length - a.name.length; });
+    var pre = t.split('(')[0], ym = pre.match(/\b(1[5-9]\d\d|20\d\d)\b/), year = ym ? ym[1] : '';
+    if (!year) { var fr = w.edges.map(function (e) { return yStart(e.from); }).filter(function (v) { return v != null; }); if (fr.length) year = String(Math.floor(Math.min.apply(null, fr))); }
+    for (var i = 0; i < PERSON_NAMES.length; i++) if (t.indexOf(PERSON_NAMES[i].name) >= 0) return { html: '<b class="who">' + selLink(PERSON_NAMES[i].id, PERSON_NAMES[i].name) + '</b>', year: year };
+    var head = pre.split(',')[0].replace(/\s*\b(1[5-9]\d\d|20\d\d)\b\s*$/, '').trim();
+    return { html: '<b class="who">' + esc(head || t) + '</b>', year: year };
+  }
+
+  function attrGroups(list) {
+    var gs = [], idx = {};
+    list.forEach(function (w) {
+      var sj = attrSubject(w), none = !w.edges[0] || !w.edges[0].attributed_by;
+      var key = none ? '__none__' + w.attribution : sj.html.replace(/<[^>]*>/g, '') + '|' + sj.year;
+      var g = idx[key]; if (!g) { g = idx[key] = { sj: sj, attribution: w.attribution, none: none, srcs: [], tg: {}, order: [] }; gs.push(g); }
+      g.srcs.push(w);
+      w.persons.forEach(function (p, i) { if (!g.tg[p]) { g.tg[p] = []; g.order.push(p); } g.tg[p].push({ conf: w.conf[i], text: w.text }); });
+    });
+    return gs;
+  }
+  function attrRow(g) {
+    var srcs = g.srcs.map(function (w) {
+      var s = bestSource(w.edges[0]);
+      return '<div class="a2 note">' + (g.none ? '' : esc(w.text) + ' ') + (s.url ? '<a class="srclink" href="' + safeUrl(s.url) + '" target="_blank" rel="noopener noreferrer">출처 ↗</a>' : '<span class="q">출처 없음</span>') + '</div>';
+    }).join('');
+    var tgs = g.order.map(function (p) {
+      var xs = g.tg[p], best = xs[0].conf;
+      xs.forEach(function (x) { if ((CONF_ORD[x.conf] != null ? CONF_ORD[x.conf] : 9) < (CONF_ORD[best] != null ? CONF_ORD[best] : 9)) best = x.conf; });
+      var differ = xs.some(function (x) { return x.conf !== best; });
+      var c = chip(best);
+      if (differ) c = '<span title="' + esc('출처별 확신도: ' + xs.map(function (x) { return x.conf + ' (' + x.text + ')'; }).join(' / ') + ' — 가장 높은 것을 표시') + '">' + c + '</span>';
+      return selLink(p) + ' ' + c;
+    }).join(' · ');
+    return '<div class="sumrow int arow">' +
+      '<div class="a1">' + g.sj.html + (g.sj.year ? ' <span class="ayr">' + esc(g.sj.year) + '</span>' : '') + (g.attribution === 'self' ? ' <span class="note">(본인)</span>' : '') + '</div>' +
+      srcs + '<div class="a3"><span class="note">분류한 대상:</span> ' + tgs + '</div></div>';
+  }
+  function conceptPanel(n) {
+    var ci = conceptInfo(n.id), h = head(n);
+    var cst = AAOS.codes.conceptStyle(n.id), cpid = 'pn' + Math.random().toString(36).slice(2, 7);
+    h += '<div class="kindline"><svg width="26" height="16" aria-hidden="true" style="vertical-align:middle;margin-right:6px"><defs>' + AAOS.codes.conceptPattern(n.id, cpid, 'dark') + '</defs><rect x="1" y="1" width="24" height="14" rx="7" fill="url(#' + cpid + ')" stroke="' + cst.color + '" stroke-width="1.6" stroke-dasharray="' + cst.dash + '" stroke-linecap="' + cst.cap + '"/></svg>경향 덩어리 · 해석 층 · ' + esc(n.concept_kind || '') + ' · ' + cst.name + '</div>';
+
+    var nms = conceptNamers(n);
+    h += '<div class="lead"><b>이 이름을 붙인/쓴 사람</b> <span class="note">(데이터상 이 이름의 전시 기획자·도록 저자만)</span></div>';
+    if (nms.length) {
+      h += nms.map(function (x) {
+        var g = {}, ord = [];
+        x.reasons.forEach(function (r) { if (!g[r.act]) { g[r.act] = []; ord.push(r.act); } if (r.year && g[r.act].indexOf(r.year) < 0) g[r.act].push(r.year); });
+        ord.forEach(function (a) { g[a].sort(); }); var br = x.reasons[0];
+        return '<div class="sumrow">' + selLink(x.pid) + ' <span class="note">' + esc(ord.map(function (a) { return a + (g[a].length ? ' ' + g[a].join('·') : ''); }).join(' · ')) + '</span> ' + (br.conf ? chip(br.conf) + ' ' : '') + (br.url ? '<a class="srclink" href="' + safeUrl(br.url) + '" target="_blank" rel="noopener noreferrer">출처 ↗</a>' : '') + '</div>';
+      }).join('');
+    } else h += '<div class="sumrow"><b>자료 없음</b> <span class="note">· 정의 출처만 있음:</span> ' + srcLink(n.definition_source, '출처 ↗') + '</div>';
+
+    var s1 = ci ? Object.keys(ci.step1) : [];
+    h += '<h3 class="sub">직접 참여 ' + factTag(false) + ' <span class="note">전시 기획·참여, 도록 저술 (' + s1.length + '명)</span></h3>';
+    h += s1.map(function (p) {
+      var xs = ci.step1[p], ty = [], bestE = null;
+      xs.forEach(function (x) { var k = typeKo(x.type); if (ty.indexOf(k) < 0) ty.push(k); if (x.edge && (!bestE || cmpEdge(x.edge, bestE) < 0)) bestE = x.edge; });
+      var s = bestE ? bestSource(bestE) : { url: xs[0].text && xs[0].text.url, conf: null };
+      return '<div class="sumrow">' + selLink(p) + ' <span class="note">' + esc(ty.join(' · ')) + '</span> ' + (s.conf ? chip(s.conf) + ' ' : '') + (s.url ? '<a class="srclink" href="' + safeUrl(s.url) + '" target="_blank" rel="noopener noreferrer">출처 ↗</a>' : '') + '</div>';
+    }).join('') || '<div class="sumrow q">없음</div>';
+
+    var who = ci ? ci.who.slice().sort(function (a, b) { return cmpEdge(a.edges[0], b.edges[0]); }) : [];
+    var w2 = attrGroups(who.filter(function (w) { return w.attribution !== 'scholarly'; })), w3 = attrGroups(who.filter(function (w) { return w.attribution === 'scholarly'; }));
+    h += '<h3 class="sub">당시 이 이름을 쓴 사람 ' + factTag(true) + ' <span class="note">동시대 귀속 · ② (' + w2.length + ')</span></h3>' + (w2.map(attrRow).join('') || '<div class="sumrow"><b>자료 없음</b></div>');
+    h += '<h3 class="sub">나중에 분류한 연구자 ' + factTag(true) + ' <span class="note">학술 귀속 · ③ (' + w3.length + ')</span></h3>' + (w3.map(attrRow).join('') || '<div class="sumrow"><b>자료 없음</b></div>');
+
+    h += '<details class="pdetails"><summary>자세히 보기 <span class="note">이름 근거 전체 · 정의 출처 · 시간 범위 · 3단 구조 · 정의 사건·텍스트</span></summary>';
+    if (nms.length) h += sec('이 이름을 붙인/쓴 근거 (전체)', nms.map(function (x) { return '<div class="item">' + selLink(x.pid) + x.reasons.map(function (r) { return '<br>' + esc(r.full) + ' ' + (r.conf ? chip(r.conf) + ' ' : '') + (r.url ? '<a class="srclink" href="' + safeUrl(r.url) + '" target="_blank" rel="noopener noreferrer">출처 ↗</a>' : ''); }).join('') + '</div>'; }).join(''));
+    if (n.quote) h += '<div class="q">“' + esc(n.quote) + '”</div>';
+    h += sec('정의 출처', '<div class="item">' + srcLink(n.definition_source) + noteBlock(null, n.definition_source_note) + '</div>');
+    if (ci && ci.range) {
+      h += sec('시간 위 범위 (사실에서만)', '<div class="item"><b>' + ci.range.from + '–' + ci.range.to + '</b> <span class="note">귀속 연도는 위치에 쓰지 않음</span></div>' +
+        ci.parts.map(function (p) { return '<div class="item"><span class="pill">' + esc({ event: '사건', relation: '사실 관계', text: '텍스트', period: '정의 기간' }[p.kind]) + '</span>' + esc(p.label) + '</div>'; }).join('') +
+        (n.defining_period ? '<div class="item">' + srcLink(n.defining_period.source, '정의 기간 출처 ↗ ' + host(n.defining_period.source)) + '<div class="q">“' + esc(n.defining_period.quote) + '”</div></div>' : ''));
+    } else h += sec('시간 위 범위', empty('범위를 정할 사실 연도가 없어 흐름도에 덩어리를 그리지 않음'));
+    if (ci && ci.who.length) h += sec('누가 묶었나 (귀속, 해석)', ci.who.map(function (w) { return '<div class="item">' + factTag(true) + esc(w.text) + ' <span class="q">(' + esc(ATTR_KO[w.attribution] || w.attribution || '') + ')</span><br>→ ' + w.persons.map(function (p, i) { return selLink(p) + ' ' + chip(w.conf[i]); }).join(', ') + '</div>'; }).join(''));
+    h += sec('①사실로 연결된 인물 (' + s1.length + ')', s1.map(function (p) { return '<div class="item">' + selLink(p) + ' <span class="note">' + ci.step1[p].map(function (x) { return esc(typeKo(x.type)); }).join(', ') + '</span></div>'; }).join('') || empty('없음'), ' ' + factTag(false));
+    var ts = meta.tendency_stats && meta.tendency_stats[n.id];
+    if (ts) h += sec('3단 구조 건수', '<div class="item">① 사실 ' + ts.step1_facts + '건(' + ts.step1_persons + '명)<br>② 동시대·본인 귀속 ' + ts.step2_total + '건<br>③ 후대 연구자 귀속 ' + ts.step3_scholarly + '건</div>');
+    if ((n.defining_events || []).length) h += sec('정의 사건', n.defining_events.map(function (id) { return '<div class="item">' + selLink(id, byId[id] ? byId[id].name + ' (' + byId[id].year + ')' : id) + '</div>'; }).join(''));
+    if ((n.defining_texts || []).length) h += sec('정의 텍스트', n.defining_texts.map(function (id) { var t = textById[id]; return '<div class="item">' + (t ? (t.url ? srcLink(t.url, (t.year || '') + ' ' + t.title + ' ↗') : esc(t.title)) : esc(id) + ' <span class="note">(저자가 이 데이터에 없음)</span>') + '</div>'; }).join(''));
+    if (n.note_public || n.notes) h += sec('메모', noteBlock(n.note_public, n.notes));
+    return h + '</details>';
+  }
+  function workPanel(w) {
+    var h = '<button class="close" data-close>닫기</button><h2>' + esc(w.title) + '</h2>' + (w.title_ko ? '<div class="ko">' + esc(w.title_ko) + '</div>' : '');
+    h += '<div class="kindline">' + glyphSvg('invtriangle', 14, 'none', '#171512') + '작품 · ' + esc(w.status || '') + '</div>';
+
+    h += '<div class="locline ' + (w.coords ? 'on' : 'off') + '">' + (w.coords
+      ? '<b>위치: 확인됨</b> (' + srcLink(w.coords.source, '좌표 출처 ↗') + ') ' + mapBtn(w.id)
+      : '<b>위치: 미확정</b> — ' + esc(w.coords_note_public || '주소 자료를 아직 찾지 못함')) + '</div>';
+    if (!w.coords && w.coords_note) h += noteBlock(null, w.coords_note);
+    h += '<div class="meta">' + chip(w.conf) + esc(w.years || w.year || '연도 미상') + (w.place ? ' · ' + esc(w.place) : '') + '</div>';
+    var des = (w.designed_by || []).concat(w.people.filter(function (p) { return (w.designed_by || []).indexOf(p) < 0; }));
+    h += sec('설계', des.map(function (id) { return '<div class="item">' + selLink(id, byId[id] ? byId[id].name : id) + '</div>'; }).join('') || empty('설계자 기록 없음'));
+    h += sec('출처', '<div class="item">' + srcLink(w.source) + '</div>');
+    if (w.coords) h += sec('좌표', '<div class="item">' + esc(w.coords.lat) + ', ' + esc(w.coords.lon) + ' · 정밀도 ' + esc(w.coords.precision || '?') + '<br>' + srcLink(w.coords.source, '좌표 출처 ↗ ' + host(w.coords.source)) + '</div>');
+    if (w.wikidata) h += '<div class="meta">Wikidata: ' + wdLink(w.wikidata) + '</div>';
+    return h;
+  }
+  function idlePanel() {
+    return '<h2>aaos</h2><div class="ko">스위스 건축 교육 계보</div><div class="meta">인물 ' + meta.people_count + '명 · 관계 ' + meta.relations_merged + '건 · 작품 ' + meta.works_count + '건 · 사건 ' + meta.event_count + '개 · 경향 ' + tendencies.length + '개</div>' +
+      '<p><b>이름을 누르세요.</b> 한국어 이름, 재직, 관계, 경향, 작품과 텍스트가 이 자리에 열리고, 모든 항목에서 출처 링크로 한 번 더 가면 닿습니다. 보기를 바꿔도 선택은 유지됩니다.</p>' +
+      sec('사실 층과 해석 층', '<p>' + factTag(false) + ' 실선과 꽉 찬 면: 출처가 있는 사실(재직, 사제·조교 관계, 전시 참여).</p><p>' + factTag(true) + ' 점선과 빗금: 해석(경향 귀속). 인물이 그 경향에 속한다는 단정이 아니라, 그렇게 부른 사람의 주장입니다. 덩어리마다 “누가 묶었나”를 적습니다.</p>') +
+      sec('이 아카이브의 한계', '<p>데이터에 기록된 것만 그립니다. 관계가 적은 인물은 덜 중요해서가 아니라 기록이 적어서 작게 보일 수 있습니다. 연도가 없는 재직은 흐름도에 배치하지 않습니다.</p>');
+  }
+  function renderPanel() {
+    var s = state.sel, h;
+    if (!s) h = idlePanel();
+    else if (s.kind === 'work') h = workPanel(workById[s.id]);
+    else {
+      var n = byId[s.id];
+      h = n.kind === 'person' ? personPanel(n) : n.kind === 'stub' ? stubPanel(n) : n.kind === 'org' ? orgPanel(n) : n.kind === 'event' ? eventPanel(n) : n.kind === 'concept' ? conceptPanel(n) : head(n);
+    }
+    panelEl.innerHTML = h; panelEl.scrollTop = 0;
+  }
+
+  AAOS.focusRelation = function (e) {
+    if (!e || !panelEl) return;
+    var sl = state.sel, has = sl && (sl.id === e.source_id || sl.id === e.target);
+    if (!has) { var k = kindOfId(e.source_id); if (k) AAOS.select(k, e.source_id); }
+    var d = panelEl.querySelector('details.pdetails'); if (d) d.open = true;
+    var key = edgeKey(e), els = panelEl.querySelectorAll('[data-edge-key]'), el = null;
+    for (var i = 0; i < els.length; i++) if (els[i].getAttribute('data-edge-key') === key) { el = els[i]; break; }
+    if (!el) return;
+    el.scrollIntoView({ block: 'center' });
+    el.classList.add('hl'); setTimeout(function () { el.classList.remove('hl'); }, 2400);
+  };
+
+  var filtersEl, legendEl, resultsEl, searchEl;
+  function buildFilters() {
+    var h = '<div class="grp"><span class="lbl">학교</span>' + SCHOOLS.map(function (c) { var st = schoolStyle(c); return '<button class="tg" data-school="' + c + '" aria-pressed="true">' + glyphSvg(st.shape, 13, st.color) + c + '</button>'; }).join('') + '</div>';
+    h += '<div class="grp"><span class="lbl">확신도</span>' + ['A', 'B', 'C'].map(function (c) { return '<button class="tg" data-conf="' + c + '" aria-pressed="true">' + chip(c) + '</button>'; }).join('') + '</div>';
+    h += '<div class="grp"><button class="tg" data-interp aria-pressed="true" title="점선·빗금으로 그리는 해석 층(경향 귀속, 연관)">' + '<span class="tag int">&nbsp;&nbsp;&nbsp;</span>해석 층 표시</button></div>';
+    if (!meta.public && AAOS.model.leads().length) h += '<div class="grp"><button class="tg" data-leads aria-pressed="false" title="검증 전 단서(leads). 비공개 빌드에서만 있고 기본은 숨김">미검증 leads</button></div>';
+    h += '<div class="grp"><span class="lbl">추천 경로</span>' + Object.keys(routes).map(function (r) { return '<button class="rt" data-route="' + r + '" aria-pressed="false">' + esc(routes[r].label) + '</button>'; }).join('') + '<button class="rt reset" data-route="">경로 해제</button></div>';
+    h += '<div id="routeNote"></div>';
+    filtersEl.innerHTML = h;
+  }
+  function syncShell() {
+    var f = state.filters;
+    document.querySelectorAll('#tabs button').forEach(function (b) { b.setAttribute('aria-selected', !state.page && b.dataset.view === state.view ? 'true' : 'false'); });
+    document.querySelectorAll('#pagebtns button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.page === state.page ? 'true' : 'false'); });
+    document.body.classList.toggle('on-page', !!state.page);
+    renderPage();
+    document.querySelectorAll('[data-school]').forEach(function (b) { b.setAttribute('aria-pressed', f.schools.indexOf(b.dataset.school) >= 0); });
+    document.querySelectorAll('[data-conf]').forEach(function (b) { b.setAttribute('aria-pressed', !!f.conf[b.dataset.conf]); });
+    var bi = document.querySelector('[data-interp]'); if (bi) bi.setAttribute('aria-pressed', f.interp);
+    var bl = document.querySelector('[data-leads]'); if (bl) bl.setAttribute('aria-pressed', f.leads);
+    document.querySelectorAll('button.rt[data-route]').forEach(function (b) { b.setAttribute('aria-pressed', !!b.dataset.route && b.dataset.route === state.route); });
+    var rn = document.getElementById('routeNote');
+    if (rn) rn.textContent = state.route ? routes[state.route].note : '';
+    renderPanel(); renderLegend();
+  }
+  var pageEl;
+  function renderPage() {
+    if (!pageEl) return;
+    pageEl.hidden = !state.page;
+    if (!state.page) { pageEl.innerHTML = ''; pageEl.dataset.page = ''; return; }
+    if (pageEl.dataset.page === state.page) return;
+    pageEl.dataset.page = state.page;
+    var fn = state.page === 'about' ? AAOS.aboutHtml : AAOS.introHtml;
+    pageEl.innerHTML = fn ? fn() : '<p>안내 쪽을 불러오지 못했습니다.</p>';
+  }
+  function renderLegend() {
+    var v = views[state.view], extra = v && v.def.legend ? (typeof v.def.legend === 'function' ? v.def.legend(state) : v.def.legend) : '';
+    var key = state.view + '|' + (v && v.def.legend ? 1 : 0);
+    var open = legendEl.querySelector('details') ? legendEl.querySelector('details').open : false;
+    var sw = function (inner, w) { return '<svg width="' + (w || 46) + '" height="16" aria-hidden="true">' + inner + '</svg>'; };
+    var band = function (inner) { return sw('<rect width="46" height="16" rx="4" fill="#171512"/>' + inner); };
+    var ln = function (x1, x2, op, wd, da) { return '<line x1="' + x1 + '" x2="' + x2 + '" y1="8" y2="8" stroke="#F1EAD8" stroke-width="' + wd + '" stroke-opacity="' + op + '"' + (da ? ' stroke-dasharray="' + da + '"' : '') + '/>'; };
+    var tiers = SIZE_PX.map(function (px, i) {
+      var rng = i === 0 ? '≤' + (SIZE_CUTS[0] - 1) : (i === SIZE_PX.length - 1 ? '≥' + SIZE_CUTS[SIZE_CUTS.length - 1] : SIZE_CUTS[i - 1] + '–' + (SIZE_CUTS[i] - 1));
+      return '<span style="font:600 ' + px + 'px var(--font-lat);text-transform:uppercase;margin-right:7px">' + (i + 1) + '단계 ' + rng + '</span>';
+    }).join('');
+    var sumRange = SIZE_PX.map(function (px, i) { return i === 0 ? '≤' + (SIZE_CUTS[0] - 1) : (i === SIZE_PX.length - 1 ? '≥' + SIZE_CUTS[SIZE_CUTS.length - 1] : SIZE_CUTS[i - 1] + '–' + (SIZE_CUTS[i] - 1)); }).join(' / ');
+    var tcount = tierCount.map(function (n, i) { return (i + 1) + '단계 ' + n + '명'; }).join(' · ');
+    var sg = SCHOOLS.map(function (c) { var st = schoolStyle(c); return glyphSvg(st.shape, 14, st.color) + ' ' + c; }).join(' &nbsp;') + ' &nbsp;' + glyphSvg('pentagon', 14, '#554E40') + ' 복수·기타';
+    var html = '<details' + (open ? ' open' : '') + '><summary>읽는 법 · 범례 &nbsp;—&nbsp; 이름 크기 = 기록된 관계 수(' + sumRange + '건, 관계 수 ≠ 중요도) · 실선·면 = 사실, 점선·빗금 = 해석 · 색은 좋고 나쁨을 뜻하지 않음 (펼치기)</summary><div class="lg">' +
+      '<div>' + band(ln(3, 14, 1, 2.6) + ln(17, 28, .68, 2.1) + ln(31, 43, .4, 1.6)) + '<span>선·막대 진하기 A · B · C = 확신도</span></div>' +
+      '<div>' + band(ln(3, 43, 1, 2.2)) + sw('<path d="M2 12 Q22 -2 44 11" fill="none" stroke="#8E3720" stroke-width="2.2"/>') + '<span>실선·꽉 찬 면 = 사실(출처 있음)</span></div>' +
+      '<div>' + sw('<path d="M2 12 Q22 -2 44 11" fill="none" stroke="#8E3720" stroke-width="2.2" stroke-dasharray="2 4.5" stroke-linecap="round"/>') + glyphSvg('pill', 22, 'none', '#8E3720') + '<span>점선·빗금 = 해석(누가 그렇게 묶었는가)</span></div>' +
+      '<div>' + sg.replace(/ &nbsp;/g, '&nbsp; ') + '</div>' +
+      '<div style="grid-column:span 2"><span>이름 크기 = 이 아카이브에 기록된 관계 수(관계 수 ≠ 중요도): ' + tiers + '<br>' + tcount + ' (관계 = 인물이 source 또는 target인 병합 간선)</span></div>' +
+      '<div>' + glyphSvg('hexagon', 14, 'none', '#171512') + ' 기관 ' + glyphSvg('diamond', 14, '#8E3720') + ' 사건 ' + glyphSvg('pill', 20, 'none', '#8E3720') + ' 경향 ' + glyphSvg('invtriangle', 14, 'none', '#171512') + ' 작품</div>' +
+      (extra || '') +
+      '<div class="warn">색은 좋고 나쁨을 뜻하지 않습니다. 사실과 해석은 색이 아니라 모양(실선·면 / 점선·빗금)으로 구분합니다.</div></div></details>';
+    legendEl.innerHTML = html;
+  }
+
+  var searchIndex = null;
+  function buildSearch() {
+    searchIndex = [];
+    nodes.forEach(function (n) {
+      var k = (n.kind === 'stub') ? 'person' : n.kind;
+      searchIndex.push({ kind: k, id: n.id, label: n.name, sub: n.name_ko || '', key: norm([n.name, n.name_ko, n.id].concat(n.aliases || [], n.aliases_ko || []).join(' ')), tag: { person: '인물', org: '기관', event: '사건', concept: '경향' }[k] || k });
+    });
+    worksList.forEach(function (w) { searchIndex.push({ kind: 'work', id: w.id, label: w.title, sub: w.title_ko || '', key: norm([w.title, w.title_ko, w.id].join(' ')), tag: '작품' }); });
+  }
+  AAOS.search = function (q, limit) {
+    q = norm(q.trim()); if (!q) return [];
+    var out = [];
+    var q2 = q.replace(/\s+/g, '');
+    searchIndex.forEach(function (x) { var i = x.key.indexOf(q); if (i < 0 && q2) { if (!x.key2) x.key2 = x.key.replace(/\s+/g, ''); if (x.key2.indexOf(q2) >= 0) i = 1; } if (i >= 0) out.push({ x: x, score: (i === 0 ? 0 : 1) + (x.kind === 'person' ? 0 : .5) }); });
+    out.sort(function (a, b) { return a.score - b.score || a.x.label.localeCompare(b.x.label); });
+    return out.slice(0, limit || 12).map(function (o) { return o.x; });
+  };
+  function runSearch() {
+    var r = AAOS.search(searchEl.value);
+    if (!searchEl.value.trim()) { resultsEl.classList.remove('open'); return; }
+    resultsEl.innerHTML = r.length ? r.map(function (x, i) { return '<button role="option" data-pick="' + x.kind + ':' + esc(x.id) + '"' + (i === 0 ? ' class="on"' : '') + '><span class="k">' + x.tag + '</span><span>' + esc(x.label) + (x.sub ? ' · ' + esc(x.sub) : '') + '</span></button>'; }).join('') : '<div class="none">일치하는 항목 없음</div>';
+    resultsEl.classList.add('open');
+  }
+
+  var views = {};
+  AAOS.registerView = function (name, def) { views[name] = { def: def, mounted: false, el: null }; };
+  function activateView() {
+    VIEWS.forEach(function (v) {
+      var el = document.getElementById('view-' + v); if (!el) return;
+      el.classList.toggle('active', v === state.view);
+    });
+  }
+  function updateActive(changed) {
+    if (state.page) return;
+    var v = views[state.view]; if (!v) return;
+    var el = document.getElementById('view-' + state.view);
+    if (!v.mounted) { v.mounted = true; v.el = el; try { v.def.mount(el); } catch (e) { console.error(e); } }
+    try { v.def.update(state, changed); } catch (e) { console.error(e); }
+  }
+  AAOS.on('change', function (st, changed) { updateActive(changed); });
+
+  AAOS.start = function () {
+    panelEl = document.getElementById('panel'); filtersEl = document.getElementById('filters'); legendEl = document.getElementById('legend');
+    resultsEl = document.getElementById('results'); searchEl = document.getElementById('search'); pageEl = document.getElementById('page');
+    document.getElementById('counts').textContent = '인물 ' + meta.people_count + '명 · 관계 ' + meta.relations_merged + '건' + (meta.public ? '' : ' · 비공개 빌드');
+    if (AAOS.stageText && AAOS.stageText()) { var sb = document.createElement('span'); sb.className = 'stage-badge'; sb.textContent = AAOS.stageText(); document.querySelector('#brand small').appendChild(sb); }
+    buildFilters(); buildSearch();
+    applyParsed(parseHash());
+    activateView();
+
+    document.getElementById('pagebtns').addEventListener('click', function (e) { var b = e.target.closest('button[data-page]'); if (b) AAOS.showPage(b.dataset.page === state.page ? '' : b.dataset.page); });
+    pageEl.addEventListener('click', function (e) {
+      var en = e.target.closest('[data-enter]'); if (en) { var p = en.dataset.enter.split(':'); AAOS.enter(p[0], p[1] || ''); return; }
+      var pg = e.target.closest('[data-showpage]'); if (pg) { AAOS.showPage(pg.dataset.showpage); return; }
+      var a = e.target.closest('[data-sel]'); if (a) { var q = a.dataset.sel.split(/:(.+)/); AAOS.enter(state.view, ''); AAOS.select(q[0], q[1]); }
+    });
+    document.getElementById('tabs').addEventListener('click', function (e) { var b = e.target.closest('button[data-view]'); if (b) AAOS.setView(b.dataset.view); });
+    filtersEl.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      var f = state.filters;
+      if (b.dataset.school) { var s = f.schools.slice(), i = s.indexOf(b.dataset.school); if (i >= 0) s.splice(i, 1); else s.push(b.dataset.school); AAOS.setFilters({ schools: SCHOOLS.filter(function (c) { return s.indexOf(c) >= 0; }) }); }
+      else if (b.dataset.conf) { var p = {}; p[b.dataset.conf] = !f.conf[b.dataset.conf]; AAOS.setFilters({ conf: p }); }
+      else if ('interp' in b.dataset) AAOS.setFilters({ interp: !f.interp });
+      else if ('leads' in b.dataset) AAOS.setFilters({ leads: !f.leads });
+      else if ('route' in b.dataset) AAOS.setRoute(b.dataset.route);
+    });
+    panelEl.addEventListener('click', function (e) {
+      var a = e.target.closest('[data-sel]'); if (a) { var p = a.dataset.sel.split(/:(.+)/); AAOS.select(p[0], p[1]); return; }
+      if (e.target.closest('[data-close]')) { AAOS.select(null); return; }
+      var sm = e.target.closest('[data-showmap]'); if (sm) { AAOS.select('work', sm.dataset.showmap); AAOS.setView('map'); return; }
+      var aw = e.target.closest('[data-allworks]'); if (aw) { var wb = aw.previousElementSibling; wb.hidden = !wb.hidden; aw.textContent = wb.hidden ? '모두 보기 (+' + aw.dataset.allworks + ')' : '접기'; return; }
+      var m = e.target.closest('[data-more]'); if (m) { var box = m.previousElementSibling; box.hidden = !box.hidden; m.textContent = box.hidden ? '더 보기' : '접기'; }
+    });
+    panelEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') { var a = e.target.closest('[data-sel]'); if (a) { var p = a.dataset.sel.split(/:(.+)/); AAOS.select(p[0], p[1]); } } });
+
+    (function () {
+      var host = document.getElementById('viewhost'), before = '', origin = null;
+      var sigOf = function (el) { var d = {}; Object.keys(el.dataset || {}).forEach(function (k) { d[k] = el.dataset[k]; }); return { cls: (el.getAttribute('class') || ''), d: d }; };
+      var findBack = function (o) {
+        if (!o) return null; var v = document.getElementById('view-' + state.view); if (!v) return null;
+        var c = o.cls.split(/\s+/)[0], list = c ? v.querySelectorAll('.' + c) : [];
+        for (var i = 0; i < list.length; i++) { var ok = true; for (var k in o.d) if (list[i].dataset[k] !== o.d[k]) { ok = false; break; } if (ok) return list[i]; }
+        return null;
+      };
+      document.querySelector('.skip').addEventListener('click', function (e) { var a = e.target.closest('a[data-skip]'); if (!a) return; e.preventDefault(); var t = document.getElementById(a.dataset.skip); if (t) t.focus({ preventScroll: true }); });
+      var isKey = function (e) { return e.key === 'Enter' || e.key === ' '; };
+      host.addEventListener('keydown', function (e) { if (isKey(e)) { before = JSON.stringify(state.sel); origin = sigOf(e.target); } }, true);
+      host.addEventListener('keydown', function (e) {
+        if (!isKey(e) || !state.sel || JSON.stringify(state.sel) === before) return;
+        if (e.target.closest && e.target.closest('input,textarea')) return;
+        setTimeout(function () { panelEl.focus({ preventScroll: true }); }, 0);
+      });
+      panelEl.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { var b = findBack(origin); if (b) { e.preventDefault(); e.stopPropagation(); b.focus(); } return; }
+        if (isKey(e) && e.target.closest('[data-sel]')) { before = JSON.stringify(state.sel); setTimeout(function () { if (JSON.stringify(state.sel) !== before) panelEl.focus({ preventScroll: true }); }, 0); }
+      }, true);
+    })();
+    searchEl.addEventListener('input', runSearch);
+    searchEl.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { searchEl.value = ''; runSearch(); }
+      if (e.key === 'Enter') { var b = resultsEl.querySelector('button'); if (b) b.click(); }
+    });
+    resultsEl.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-pick]'); if (!b) return;
+      var p = b.dataset.pick.split(/:(.+)/); AAOS.select(p[0], p[1]);
+      searchEl.value = ''; resultsEl.classList.remove('open');
+    });
+    document.addEventListener('click', function (e) { if (!e.target.closest('#searchbox')) resultsEl.classList.remove('open'); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && document.activeElement !== searchEl && state.sel) AAOS.select(null); });
+    var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { updateActive(['resize']); }, 120); });
+    pushHash(true);
+    emit(['init']);
+  };
+})();
