@@ -30,3 +30,33 @@
 .map-offtoggle:hover{background:var(--paper2)}
 
 .map-schoolpin.glyph { transform: translate(-50%, -50%); padding: 2px; gap: 0; border-width: 1.6px; }
+
+.map-ringw { background: none; border: 0; pointer-events: none; }
+.map-ring { position: relative; display: block; width: 44px; height: 44px; margin: 8px; box-sizing: border-box; border-radius: 50%; border: 4px solid #171512; box-shadow: 0 0 0 2px #F1EAD8, inset 0 0 0 2px #F1EAD8; pointer-events: none; }
+.map-ring i { position: absolute; left: -4px; top: -4px; right: -4px; bottom: -4px; border-radius: 50%; border: 3px solid #8E3720; opacity: 0; pointer-events: none; }
+.map-ring.pulse i { animation: map-pulse .75s ease-out 1 both; }
+.map-ring.pulse i + i { animation-delay: .75s; }
+@keyframes map-pulse { 0% { transform: scale(1); opacity: .85; } 100% { transform: scale(1.9); opacity: 0; } }
+.map-ring.apx { border-style: dashed; width: 40px; height: 40px; margin: 10px; }
+.map-flw { background: none; border: 0; pointer-events: none; }
+.map-flabel { position: absolute; left: 30px; top: 0; transform: translateY(-50%); white-space: nowrap; max-width: 240px; overflow: hidden; text-overflow: ellipsis; padding: 3px 9px; background: #F1EAD8; color: #171512; border: 2px solid #171512; border-radius: 3px; font: 700 13px/1.35 var(--font-ko, system-ui, sans-serif); box-shadow: 2px 2px 0 rgba(23,21,18,.35); pointer-events: none; }
+.map-flabel.left { left: auto; right: 30px; }
+.map-flabel small { display: block; font: 500 11px/1.3 var(--font-ko, system-ui, sans-serif); color: #554E40; }
+.map-edge { white-space: nowrap; position: absolute; z-index: 900; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 7px; padding: 6px 12px; background: #171512; color: #F1EAD8; border: 2px solid #F1EAD8; border-radius: 18px; font: 700 13px/1.2 var(--font-ko, system-ui, sans-serif); cursor: pointer; box-shadow: 0 2px 6px rgba(23,21,18,.5); }
+.map-edge[hidden] { display: none; }
+.map-edge:hover, .map-edge:focus-visible { background: #8E3720; outline: 2px solid #171512; outline-offset: 2px; }
+.map-edgearrow { display: inline-block; font-size: 15px; line-height: 1; }
+
+.map-apxw { background: none; border: 0; }
+.map-apxg { display: inline-block; min-width: 22px; height: 20px; padding: 0 3px; box-sizing: border-box; text-align: center; font: 700 15px/16px system-ui, sans-serif; color: #171512; background: #F1EAD8; border: 1.5px dashed #171512; border-radius: 3px; cursor: pointer; }
+.map-apxg.sel { border-style: solid; border-width: 2.5px; }
+.map-apxg sub { font-size: 9px; vertical-align: baseline; margin-left: 1px; }
+.map-apxw.dim { opacity: .4; }
+.map-offapx { display: block; font: 600 11px/1.4 var(--font-ko, system-ui, sans-serif); color: #171512; border-left: 2px dashed #171512; padding-left: 6px; margin-top: 2px; }
+.map-apxpop .leaflet-popup-content { font: 500 13px/1.5 var(--font-ko, system-ui, sans-serif); margin: 9px 12px; }
+.map-apxbtn { display: block; width: 100%; margin: 4px 0 0; padding: 3px 8px; text-align: left; font: 600 12px var(--font-ko, system-ui, sans-serif); color: #171512; background: #F1EAD8; border: 1px dashed #171512; border-radius: 3px; cursor: pointer; }
+.map-apxbtn:hover { background: #fff; }
+@media (prefers-reduced-motion: reduce) { .map-ring i { animation: none !important; opacity: 0; } }
+
+.map-apxw .map-apxtag { position: absolute; left: 0; top: 2px; transform: translateX(-50%); white-space: nowrap; padding: 1px 6px; background: rgba(241,234,216,.94); color: #171512; border: 0; font: 700 12px/1.3 var(--font-ko, system-ui, sans-serif); cursor: pointer; }
+.map-apxw .map-apxtag.sel { font-size: 13px; text-decoration: underline; text-underline-offset: 2px; }

@@ -19,6 +19,10 @@
   var offAll = new URLSearchParams(location.search).get('moff') === 'all';
   var offPersonKey = null;
   var LAB_OLD = new URLSearchParams(location.search).get('mlab') === 'old';
+  var AP = window.AAOS_APPROX || { areas: {}, works: {}, rCity: 5 };
+  var apxLayer = null, apxRenderer = null, focusLayer = null, apxGroups = [], apxCache = {}, lastCls = [], focusTarget = null, edgeEl = null;
+  var selT0 = 0, selT0Id = null, clickSel = null, focusSeq = 0, focusBusy = false, pulsePending = false, lastFocus = { id: null, t: 0 };
+  var REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   var mkBoxes = [], mkZoom = -1, SCHOOL_GLYPH_Z = 7;
 
   (function () { try { var l = document.createElement('link'); l.rel = 'preconnect'; l.href = 'https://wmts.geo.admin.ch'; l.crossOrigin = ''; document.head.appendChild(l); } catch (e) {} })();
@@ -221,6 +225,7 @@
       '<div>' + glyph({ size: 26, r: 7, shape: 'circle', color: e.color, status: 'built', opacity: 1 }) + glyph({ size: 26, r: 7, shape: 'circle', color: e.color, status: 'built', opacity: .68 }) + glyph({ size: 26, r: 7, shape: 'circle', color: e.color, status: 'built', opacity: .4 }) + '<span>진하기 A · B · C = 작품 출처 확신도</span></div>' +
       '<div><span class="map-cl lg">3</span><span>숫자 원 = 가까이 겹친 작품 묶음. 누르면 확대·펼침 (선택한 작품·인물의 작품은 묶이지 않음)</span></div>' +
       '<div><span class="map-schoolpin"><span class="map-pg">' + C.glyphSvg('circle', 12, '#1B3560') + '</span>ETH</span><span>학교 위치(기관 좌표가 있는 학교만)</span></div>' +
+      '<div><svg width="54" height="34" viewBox="0 0 54 34" aria-hidden="true" style="overflow:visible"><defs><pattern id="lg-hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#554E40" stroke-width="1.1" stroke-opacity=".65"/></pattern></defs><path d="M3 18 L9 5 L24 3 L29 15 L16 23 Z" fill="url(#lg-hatch)" stroke="#554E40" stroke-width="1.8" stroke-dasharray="7 4"/><circle cx="42" cy="13" r="10" fill="url(#lg-hatch)" stroke="#554E40" stroke-width="1.8" stroke-dasharray="7 4"/><text x="27" y="33" text-anchor="middle" font-size="9" font-weight="700" fill="#171512">≈ 이름</text></svg><span>대략 위치(시·읍 단위, 정확한 주소 미확정): 굵은 점선 윤곽+빗금 면(스위스 자치체) 또는 점선 원(해외 도시). 가장자리의 “≈ 이름” 글자표만 붙고 점·고리는 없음. 면 안 어디인지는 모름</span></div>' +
       '<div>' + glyph({ size: 26, r: 7, shape: 'circle', color: e.color, status: 'built', sel: true }) + '<span>선택한 작품·인물의 작품 (나머지는 흐려짐). 좌표가 없는 작품은 지도 옆 목록에만 있음 (도시 중심으로 추정해 찍지 않음)</span></div>';
   }
 
@@ -237,7 +242,8 @@
         '<span class="map-count" id="map-count" role="status"></span>' +
       '</div>' +
       '<div class="map-guide" id="map-guide" role="status" hidden></div>' +
-      '<div class="map-main"><div class="map-cwrap"><div class="map-canvas" id="map-canvas"></div><div class="map-loading" id="map-loading" role="status"><i></i>지도 불러오는 중</div></div>' +
+      '<div class="map-main"><div class="map-cwrap"><div class="map-canvas" id="map-canvas"></div><div class="map-loading" id="map-loading" role="status"><i></i>지도 불러오는 중</div>' +
+      '<button type="button" class="map-edge" id="map-edge" hidden><span class="map-edgearrow" aria-hidden="true">➤</span><span>선택한 작품으로 이동</span></button></div>' +
       '<aside class="map-off" id="map-off" aria-label="지도에 없는 작품" tabindex="-1"></aside></div>' +
       '</div>';
     var fi = el.querySelector('#map-from'), ti = el.querySelector('#map-to');
@@ -269,6 +275,9 @@
       return;
     }
     loadEl = el.querySelector('#map-loading');
+    edgeEl = el.querySelector('#map-edge');
+    edgeEl.addEventListener('click', function () { var sl = A.state.sel; if (sl && sl.kind === 'work') focusWork(sl.id, { force: true }); });
+    el.querySelector('#map-canvas').addEventListener('click', function (ev) { var b = ev.target.closest && ev.target.closest('[data-apxw]'); if (b) { if (map) map.closePopup(); clickSel = null; A.select('work', b.getAttribute('data-apxw')); } });
     ensureFilter();
     tryCreate();
     if (window.ResizeObserver) new ResizeObserver(function () { settle(); }).observe(el.querySelector('#map-canvas'));
@@ -319,9 +328,21 @@
       { pane: 'feather', interactive: false, stroke: false, fillColor: P, fillOpacity: 1, fillRule: 'evenodd', smoothFactor: 0, noClip: false }).addTo(map);
     L.svgOverlay(sv, TILE_BOUNDS, { pane: 'feather', interactive: false }).addTo(map);
     addWorld();
+
+    map.createPane('approx'); map.getPane('approx').style.zIndex = 300;
+    apxRenderer = L.svg({ pane: 'approx', padding: 0.5 }).addTo(map);
+    try {
+      var dfs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+      dfs.innerHTML = '<pattern id="aaos-hatch" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="7" height="7" fill="#F1EAD8" fill-opacity=".55"/><line x1="0" y1="0" x2="0" y2="7" stroke="#171512" stroke-width="1.7" stroke-opacity=".8"/></pattern>';
+      apxRenderer._container.insertBefore(dfs, apxRenderer._container.firstChild);
+    } catch (e) {}
+    apxLayer = L.layerGroup().addTo(map);
+    if (Object.keys(AP.areas).length) map.attributionControl.addAttribution('Gemeindegrenzen &copy; swisstopo');
     schoolLayer = L.layerGroup().addTo(map);
     layer = L.layerGroup().addTo(map);
     spiderLayer = L.layerGroup().addTo(map);
+    focusLayer = L.layerGroup().addTo(map);
+    map.on('move zoomend resize', updateEdge);
     map.on('zoomend', function () { draw(true); });
     map.on('zoomstart click', clearSpider);
     render(false);
@@ -355,7 +376,7 @@
     });
     var m = L.marker(ll || o.c, { icon: icon, title: w.title, alt: w.title, zIndexOffset: o.isSel ? 2000 : (o.mine ? 1000 : (cs.ink === 1 ? 100 : 0)), riseOnHover: true });
     m.bindTooltip(tipHtml(w), { direction: 'top', offset: [0, -12], className: 'map-tip' });
-    m.on('click', function () { A.select('work', w.id); });
+    m.on('click', function () { clickSel = w.id; A.select('work', w.id); });
     return m;
   }
   function clearSpider() { if (spiderLayer) spiderLayer.clearLayers(); }
@@ -378,7 +399,7 @@
   }
   function draw(noWorld) {
     if (!map) return;
-    layer.clearLayers(); clearSpider(); markers = {};
+    layer.clearLayers(); clearSpider(); markers = {}; lastCls = [];
     var z = map.getZoom(), R = z >= 17 ? 5 : CL_R, cls = [];
     mkBoxes = []; mkZoom = z;
     items.slice().sort(function (a, b) { return a.w.id < b.w.id ? -1 : 1; }).forEach(function (o) {
@@ -406,8 +427,12 @@
       });
       m.addTo(layer);
     });
+    lastCls = cls.filter(function (c) { return c.list.length > 1; });
+    drawApprox(z);
+    if (!focusBusy) drawFocus(false);
     drawSchools();
     if (!noWorld) worldRedraw();
+    updateEdge();
   }
   function worldRedraw() { if (worldTop && map) worldTop._update(); if (worldBase && map) worldBase._update(); }
 
@@ -442,6 +467,143 @@
     });
     try { var ds = map.getContainer().dataset; ds.schoolPins = nPin; ds.schoolOverlapCluster = nOv; ds.schoolGlyphOnly = glyphOnly ? 1 : 0; } catch (e) {}
   }
+
+  function apxArea(key) {
+    if (apxCache[key]) return apxCache[key];
+    var a = AP.areas[key]; if (!a) return null;
+    var o = { key: key, a: a, cen: a.c, bounds: null, polys: null };
+    if (a.k === 'muni') {
+      o.polys = a.p.map(function (poly) { return poly.map(function (flat) { var r = []; for (var i = 0; i < flat.length; i += 2) r.push([flat[i], flat[i + 1]]); return r; }); });
+      o.bounds = L.latLngBounds([a.b[0], a.b[1]], [a.b[2], a.b[3]]);
+      var big = null, ba = -1;
+      o.polys.forEach(function (poly) { var r = poly[0], ar = 0, cx = 0, cy = 0; for (var i = 0; i < r.length; i++) { var q = r[i], n = r[(i + 1) % r.length], f = q[1] * n[0] - n[1] * q[0]; ar += f; cx += (q[1] + n[1]) * f; cy += (q[0] + n[0]) * f; } if (Math.abs(ar) > ba) { ba = Math.abs(ar); big = ar ? [cy / (3 * ar), cx / (3 * ar)] : r[0]; } });
+      if (big) o.cen = [Math.round(big[0] * 1e4) / 1e4, Math.round(big[1] * 1e4) / 1e4];
+    } else o.bounds = L.latLng(a.c[0], a.c[1]).toBounds(AP.rCity * 1000 * 2.4);
+    return (apxCache[key] = o);
+  }
+  function metersPerPx(lat, z) { return 40075016.686 * Math.cos(lat * Math.PI / 180) / (256 * Math.pow(2, z)); }
+  function apxTagText(g) {
+    var o = g.area, n = g.list.length, sel = g.list.filter(function (x) { return x.isSel; })[0];
+    return '≈ ' + esc(o.a.n) + (sel ? ' — ' + esc(sel.w.title_ko || sel.w.title) : n > 1 ? ' · ' + n + '건' : '');
+  }
+  function apxTagPos(g, z) {
+    var o = g.area, a = o.a;
+    if (a.k === 'muni') {
+      var best = null, ba = -1;
+      o.polys.forEach(function (poly) { var r = poly[0], mx = 0, my = 0; r.forEach(function (q) { mx = Math.max(mx, q[1]); my = Math.max(my, q[0]); }); var ext = r.reduce(function (n, q) { return Math.max(n, q[0]); }, -90) - r.reduce(function (n, q) { return Math.min(n, q[0]); }, 90); if (ext > ba) { ba = ext; best = r; } });
+      var top = best[0]; best.forEach(function (q) { if (q[0] > top[0]) top = q; });
+      return L.latLng(top[0], top[1]);
+    }
+    var c = map.project(L.latLng(a.c[0], a.c[1]), z), rpx = Math.max(17, AP.rCity * 1000 / metersPerPx(a.c[0], z));
+    return map.unproject(L.point(c.x, c.y - rpx), z);
+  }
+  function apxTip(g) {
+    return '<b>≈ 대략 위치 · ' + esc(g.area.a.n) + ' 일대</b><br>' + g.list.slice(0, 5).map(function (o) { return esc(o.w.title_ko || o.w.title); }).join('<br>') + (g.list.length > 5 ? '<br>…' : '') + '<br><i>정확한 주소 미확정</i>';
+  }
+  function apxPick(g, ll) {
+    if (g.list.length === 1) { clickSel = g.list[0].w.id; A.select('work', g.list[0].w.id); return; }
+    L.popup({ className: 'map-apxpop', offset: [0, -6] }).setLatLng(ll || g.area.cen).setContent('<b>≈ ' + esc(g.area.a.n) + ' 일대</b> — 정확한 주소 미확정<br>' + g.list.map(function (o) { return '<button type="button" class="map-apxbtn" data-apxw="' + esc(o.w.id) + '">' + esc(o.w.title_ko || o.w.title) + '</button>'; }).join('')).openOn(map);
+  }
+  function drawApprox(z) {
+    if (!apxLayer) return;
+    apxLayer.clearLayers();
+    apxGroups.forEach(function (g) {
+      var o = g.area, a = o.a, hi = g.isSel || g.mine;
+      var st = { pane: 'approx', renderer: apxRenderer, color: '#171512', weight: g.isSel ? 6 : hi ? 4 : 3, opacity: g.dim ? .5 : 1, dashArray: g.isSel ? '14 6' : '10 5', lineCap: 'butt',
+        fillColor: 'url(#aaos-hatch)', fillOpacity: g.dim ? .4 : 1, interactive: true, bubblingMouseEvents: false };
+      var shape;
+      if (a.k === 'muni') shape = L.polygon(o.polys, st);
+      else { var rpx = Math.max(17, AP.rCity * 1000 / metersPerPx(a.c[0], z)); shape = L.circleMarker(a.c, L.extend({ radius: rpx }, st)); }
+      shape.bindTooltip(apxTip(g), { sticky: true, direction: 'top', className: 'map-tip' });
+      shape.on('click', function (ev) { apxPick(g, ev.latlng); });
+      shape.addTo(apxLayer);
+      var tp = apxTagPos(g, z), txt = apxTagText(g);
+      var gm = L.marker(tp, { icon: L.divIcon({ className: 'map-apxw' + (g.dim ? ' dim' : ''), iconSize: [0, 0], html: '<span class="map-apxtag' + (g.isSel ? ' sel' : '') + '">' + txt + '</span>' }),
+        title: '대략 위치: ' + o.a.n + ' 일대 (' + g.list.map(function (x) { return x.w.title; }).join(', ') + ')', alt: '대략 위치 ' + o.a.n, zIndexOffset: -500 + (g.isSel ? 100 : 0) });
+      gm.on('click', function () { apxPick(g); }); gm.bindTooltip(apxTip(g), { direction: 'top', offset: [0, -14], className: 'map-tip' });
+      gm.addTo(apxLayer);
+            var cp = map.project(tp, z); mkBoxes.push({ x: cp.x, y: cp.y + 9, w: 4 + txt.length * 3.2, h: 9, t: 'a' });
+    });
+  }
+
+  function targetOf(id) {
+    for (var i = 0; i < items.length; i++) if (items[i].w.id === id) {
+      var o = items[i], c = o.c, pr = o.w.coords.precision, inCH = TILE_BOUNDS[0][0] <= c[0] && c[0] <= TILE_BOUNDS[1][0] && TILE_BOUNDS[0][1] <= c[1] && c[1] <= TILE_BOUNDS[1][1];
+      return { ll: L.latLng(c[0], c[1]), bounds: null, kind: 'exact', w: o.w, abroad: !inCH, z: !inCH ? 11 : pr === 'wikidata' ? 14 : 16 };
+    }
+    for (var j = 0; j < apxGroups.length; j++) for (var k = 0; k < apxGroups[j].list.length; k++) if (apxGroups[j].list[k].w.id === id) {
+      var g = apxGroups[j], ar = g.area;
+      return { ll: L.latLng(ar.cen[0], ar.cen[1]), bounds: ar.bounds, kind: 'approx', w: apxGroups[j].list[k].w, z: ar.a.k === 'muni' ? Math.max(9, Math.min(13, map.getBoundsZoom(ar.bounds, false, L.point(90, 90)))) : 11, group: g };
+    }
+    return null;
+  }
+  function inView(t) {
+    var vb = map.getBounds().pad(-0.12);
+    return t.bounds ? vb.contains(t.bounds) || (vb.contains(t.ll) && map.getBounds().contains(t.bounds)) : vb.contains(t.ll);
+  }
+  function setDs(k, v) { try { map.getContainer().dataset[k] = v; } catch (e) {} }
+  function focusWork(id, opt) {
+    opt = opt || {};
+    if (!map || !id) return false;
+    var t = targetOf(id); if (!t) { focusTarget = null; updateEdge(); return false; }
+    var now = performance.now(), t0 = (selT0Id === id && now - selT0 < 4000) ? selT0 : now, seq = ++focusSeq;
+    lastFocus = { id: id, t: now };
+    focusBusy = true; pulsePending = true; userMoved = true; hideEdge();
+    var an = !REDUCED, dur = 0.7;
+    var need = opt.force ? true : (opt.fromMap ? !inView(t) : (!inView(t) || map.getZoom() < t.z - 0.01));
+    var finished = false, onEnd = null, tStart = performance.now();
+    function arrive() {
+      if (finished || seq !== focusSeq) return; finished = true; focusBusy = false; if (typeof onEnd === 'function') map.off('moveend', onEnd);
+      var vis = t.bounds ? map.getBounds().intersects(t.bounds) : map.getBounds().contains(t.ll);
+      drawFocus(true); pulsePending = false;
+      if (t.kind === 'exact') openNearCluster(t);
+      var ms = Math.round((performance.now() - t0) * 10) / 10;
+      setDs('focusId', id); setDs('focusMs', ms); setDs('focusMode', t.kind); setDs('focusMoved', need ? 1 : 0); setDs('focusVisible', vis ? 1 : 0); setDs('focusZoom', map.getZoom());
+      updateEdge();
+    }
+    if (!need) { arrive(); return true; }
+    onEnd = function () { if (an && performance.now() - tStart < 640) return; map.off('moveend', onEnd); setTimeout(arrive, 0); };
+    map.on('moveend', onEnd);
+    setTimeout(arrive, 1600);
+
+    if (t.bounds && t.kind === 'approx') {
+      if (an) map.flyToBounds(t.bounds, { padding: [90, 90], maxZoom: t.z, duration: dur }); else map.fitBounds(t.bounds, { padding: [90, 90], maxZoom: t.z, animate: false });
+    } else {
+      var cz = map.getZoom(), z = (t.abroad || cz < t.z) ? t.z : Math.min(cz, t.z + 3);
+      if (an) map.flyTo(t.ll, z, { duration: dur }); else map.setView(t.ll, z, { animate: false });
+    }
+    return true;
+  }
+  function openNearCluster(t) {
+    var p = map.latLngToContainerPoint(t.ll), best = null, bd = 1e9;
+    lastCls.forEach(function (cl) { var q = map.latLngToContainerPoint(cl.ll), d = p.distanceTo(q); if (d < bd) { bd = d; best = cl; } });
+    if (best && bd < 26) spiderfy(best);
+  }
+  function drawFocus(pulse) {
+    if (!focusLayer || !map) return;
+    focusLayer.clearLayers();
+    var sel = A.state.sel; if (!sel || sel.kind !== 'work') { focusTarget = null; return; }
+    var t = targetOf(sel.id); focusTarget = t; if (!t || t.kind === 'approx') return;
+    var cls = 'map-ring' + (pulse && !REDUCED ? ' pulse' : '') + (t.kind === 'approx' ? ' apx' : '');
+    L.marker(t.ll, { icon: L.divIcon({ className: 'map-ringw', iconSize: [60, 60], iconAnchor: [30, 30], html: '<span class="' + cls + '"><i></i><i></i></span>' }), interactive: false, keyboard: false, zIndexOffset: 3400 }).addTo(focusLayer);
+    var size = map.getSize(), p = map.latLngToContainerPoint(t.ll), left = p.x > size.x - 260;
+    L.marker(t.ll, { icon: L.divIcon({ className: 'map-flw', iconSize: [0, 0], html: '<span class="map-flabel' + (left ? ' left' : '') + '">' + (t.kind === 'approx' ? '≈ ' : '') + esc(t.w.title_ko || t.w.title) + (t.kind === 'approx' ? '<small>' + esc(t.group.area.a.n) + ' 일대 · 정확한 주소 미확정</small>' : '') + '</span>' }), interactive: false, keyboard: false, zIndexOffset: 3500 }).addTo(focusLayer);
+  }
+  function hideEdge() { if (edgeEl) edgeEl.hidden = true; }
+  function updateEdge() {
+    if (!edgeEl || !map) return;
+    var t = focusTarget, sel = A.state.sel;
+    if (!t || !sel || sel.kind !== 'work' || focusBusy) { edgeEl.hidden = true; return; }
+    var vis = t.bounds ? map.getBounds().intersects(t.bounds) : map.getBounds().contains(t.ll);
+    if (vis) { edgeEl.hidden = true; return; }
+    var sz = map.getSize(), p = map.latLngToContainerPoint(t.ll);
+    var x = Math.max(150, Math.min(sz.x - 110, p.x)), y = Math.max(28, Math.min(sz.y - 46, p.y));
+    var ang = Math.atan2(p.y - y, p.x - x) * 180 / Math.PI;
+    if (Math.abs(p.x - x) < 1 && Math.abs(p.y - y) < 1) { edgeEl.hidden = true; return; }
+    edgeEl.hidden = false; edgeEl.style.left = x + 'px'; edgeEl.style.top = y + 'px';
+    edgeEl.querySelector('.map-edgearrow').style.transform = 'rotate(' + ang + 'deg)';
+    edgeEl.setAttribute('data-vis', '0');
+  }
   function render(allowMove) {
     var st = A.state, hl = A.highlight();
     var sel = st.sel;
@@ -452,6 +614,17 @@
       var c = coordsOf(w);
       if (c) withC.push({ w: w, c: c }); else without.push(w);
     });
+    apxGroups = [];
+    var gmap = {};
+    without.forEach(function (w) {
+      var ar = w.approx && AP.areas[w.approx.key]; if (!ar || noL) return;
+      var o = apxArea(w.approx.key); if (!o) return;
+      var isSel0 = !!(sel && sel.kind === 'work' && sel.id === w.id), mine0 = !!(dimMode && hl.has(w.id));
+      var g = gmap[o.key] || (gmap[o.key] = { area: o, list: [], isSel: false, mine: false, dim: false }); if (!gmap[o.key].added) { gmap[o.key].added = 1; apxGroups.push(g); }
+      g.list.push({ w: w, isSel: isSel0, mine: mine0 }); g.isSel = g.isSel || isSel0; g.mine = g.mine || mine0 || isSel0;
+    });
+    apxGroups.forEach(function (g) { g.dim = !!(dimMode && !g.mine); });
+    var apxN = apxGroups.reduce(function (n, g) { return n + g.list.length; }, 0);
     var selMine = [];
     var isPerson = !!(sel && sel.kind === 'person');
     var pKey = isPerson ? sel.id : null;
@@ -469,7 +642,8 @@
 
     var cov = (M.meta || {}).map_coverage;
     var cnt = rootEl.querySelector('#map-count');
-    cnt.textContent = '지도 ' + withC.length + '점 · 지도 밖 ' + without.length + '건' + (cov ? ' (전체 좌표 ' + cov.with_coords + '/' + cov.works_total + ')' : '');
+    cnt.textContent = '지도 ' + withC.length + '점 · 지도 밖 ' + without.length + '건' + (cov ? ' (전체 좌표 ' + cov.with_coords + '/' + cov.works_total + ')' : '') + (apxN ? ' · 대략 ' + apxN + '건' : '');
+    cnt.title = '대략 위치 = 좌표는 없지만 출처에 시·읍 이름이 있어 점선 영역으로만 표시한 작품(정확 좌표 집계에 넣지 않음)' + ((M.meta || {}).map_approx != null ? ' · 전체 ' + M.meta.map_approx + '건' : '');
     var off = rootEl.querySelector('#map-off');
     var guide = rootEl.querySelector('#map-guide');
     var listing = without, head = '지도 밖 작품 (' + without.length + ')', tog = '';
@@ -478,10 +652,11 @@
       var mineOn = withC.filter(function (o) { return hl.has(o.w.id); }).length;
       var mineOff = without.filter(function (w) { return hl.has(w.id); });
       var total = M.works.filter(function (w) { return hl.has(w.id); }).length;
+      var apxMineN = mineOff.filter(function (w) { return w.approx && AP.areas[w.approx.key]; }).length;
       guide.hidden = false;
       guide.className = 'map-guide' + (total ? '' : ' none');
       guide.innerHTML = '<b>' + esc(pname) + '의 작품:</b> ' + (total ?
-        '지도 위 <b>' + mineOn + '</b> · <button type="button" class="map-goff" data-goff="1" title="지도 밖 목록으로 이동">지도 밖 <b>' + mineOff.length + '</b> ↓</button>' :
+        '지도 위 <b>' + mineOn + '</b> · <button type="button" class="map-goff" data-goff="1" title="지도 밖 목록으로 이동">지도 밖 <b>' + mineOff.length + '</b>' + (apxMineN ? ' (그중 대략 위치 ' + apxMineN + ')' : '') + ' ↓</button>' :
         '등록된 작품 없음');
       if (total) {
         listing = offAll ? without : mineOff;
@@ -489,13 +664,14 @@
         tog = '<button type="button" class="map-offtoggle" data-offtoggle="1" aria-pressed="' + offAll + '">' + (offAll ? esc(pname) + '의 작품만 보기' : '전체 보기 (' + without.length + ')') + '</button>';
       }
     } else { guide.hidden = true; guide.innerHTML = ''; }
-    off.innerHTML = '<h3>' + esc(head) + '</h3>' + tog + '<p class="map-offnote">좌표를 확정하지 못한 작품입니다. 도시 중심 좌표로 추정해 찍지 않습니다. 현재 필터가 적용됩니다.</p>' +
+    off.innerHTML = '<h3>' + esc(head) + '</h3>' + tog + '<p class="map-offnote">좌표를 확정하지 못한 작품입니다. 도시 중심 좌표로 추정해 점으로 찍지 않습니다. 출처에 시·읍 이름이 있는 작품(≈ 표시)만 점선 영역으로 대략 보여 줍니다. 현재 필터가 적용됩니다.</p>' +
       (isPerson && !listing.length ? '<p class="map-offnote">지도 밖 작품이 없습니다.</p>' : '') +
       listing.map(function (w) {
         var isSel = sel && sel.kind === 'work' && sel.id === w.id, mine = dimMode && hl.has(w.id);
         return '<button type="button" class="map-offitem' + (isSel ? ' on' : '') + (mine ? ' mine' : '') + (dimMode && !mine ? ' dim' : '') + '" data-w="' + esc(w.id) + '">' +
           '<span class="map-offt">' + esc(w.title) + '</span> <span class="map-offy">' + esc(w.years || w.year || '연도 미상') + '</span>' +
           '<span class="map-offd">' + esc(designers(w).map(nm).join(', ')) + ' · ' + esc(w.status || '') + '</span>' +
+          (w.approx && AP.areas[w.approx.key] ? '<span class="map-offapx">≈ 대략 위치 · ' + esc(w.approx.name) + ' 일대 (지도에 점선 영역으로 표시, 정확한 주소 미확정)</span>' : '') +
           (w.coords_note_public ? '<span class="map-offn">' + esc(w.coords_note_public) + '</span>' :  '<span class="map-offn">주소 자료를 아직 찾지 못함</span>') + '</button>';
       }).join('');
     var onEl = off.querySelector('.on'); if (onEl && onEl.scrollIntoView) onEl.scrollIntoView({ block: 'nearest' });
@@ -504,11 +680,12 @@
       var key = sel ? sel.kind + ':' + sel.id : '';
       if (key !== lastSelKey) {
         lastSelKey = key;
-        if (sel && sel.kind === 'person' && selMine.length) {
-          map.fitBounds(selMine, { padding: [60, 60], maxZoom: 12, animate: false });
-        } else if (sel && sel.kind === 'work' && markers[sel.id]) {
-          var ll = markers[sel.id].getLatLng();
-          if (!map.getBounds().contains(ll)) map.setView(ll, Math.max(map.getZoom(), 10), { animate: false });
+        var apxMine = apxGroups.filter(function (g) { return g.mine; }).map(function (g) { return g.area.cen; });
+        if (sel && sel.kind === 'person' && (selMine.length || apxMine.length)) {
+          map.fitBounds(selMine.concat(apxMine), { padding: [60, 60], maxZoom: 12, animate: false });
+        } else if (sel && sel.kind === 'work') {
+          var fm = clickSel === sel.id; clickSel = null;
+          focusWork(sel.id, { fromMap: fm });
         } else if (sel && sel.kind === 'org') {
           var n = M.byId[sel.id];
           if (n && n.coords) map.setView([Number(n.coords.lat), Number(n.coords.lon)], Math.max(map.getZoom(), 9), { animate: false });
@@ -517,6 +694,8 @@
     }
   }
 
+  A.mapFocus = function (id) { if (!id || (lastFocus.id === id && performance.now() - lastFocus.t < 500)) return; if (map) focusWork(id, { force: true }); };
+  (function () { var sel0 = A.select; A.select = function (k, id) { if (k === 'work') { selT0 = performance.now(); selT0Id = id; } return sel0.apply(A, arguments); }; })();
   A.registerView('map', {
     mount: mount,
     update: function (state, changed) {

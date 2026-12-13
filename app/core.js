@@ -571,14 +571,14 @@
   function mapBtn(wid) { return '<button type="button" class="wmap" data-showmap="' + esc(wid) + '">' + glyphSvg('invtriangle', 11, '#8E3720', '#8E3720') + '지도에서 보기</button>'; }
   function personWorks(n) {
     var ws = worksOfPerson(n.id).slice();
-    var on = ws.filter(function (w) { return !!w.coords; }).length;
+    var on = ws.filter(function (w) { return !!w.coords; }).length, apx = ws.filter(function (w) { return !w.coords && w.approx; }).length;
     var h = '<div class="sumbox workbox"><div class="sumttl">작품</div>';
     if (!ws.length) return h + '<div class="sumrow q">등록된 작품 없음</div></div>';
     ws.sort(function (a, b) { return (yStart(a.years || a.year) || 9999) - (yStart(b.years || b.year) || 9999) || (a.title < b.title ? -1 : 1); });
-    h += '<div class="worksum">설계한 작품 <b>' + ws.length + '</b> · 지도 위 <b>' + on + '</b> · 위치 미확정 <b>' + (ws.length - on) + '</b></div>';
+    h += '<div class="worksum">설계한 작품 <b>' + ws.length + '</b> · 지도 위 <b>' + on + '</b> · 위치 미확정 <b>' + (ws.length - on - apx) + '</b>' + (apx ? ' · 대략 위치 <b>' + apx + '</b>' : '') + '</div>';
     function row(w) {
       return '<div class="sumrow wrow"><div>' + selLink(w.id, w.title_ko || w.title) + ' <span class="note">' + esc((w.years || w.year || '연도 미상') + (w.coords && w.place ? ' · ' + w.place : '')) + '</span></div>' +
-        '<div class="wstat">' + (w.coords ? mapBtn(w.id) : '<span class="wnomap">지도에 없음 · 위치 미확정</span>' + (w.place ? ' <span class="wcity">도시: ' + esc(w.place) + ' (정확한 주소 미확정)</span>' : '')) + '</div></div>';
+        '<div class="wstat">' + (w.coords ? mapBtn(w.id) : w.approx ? '<span class="wnomap">대략 위치 · ' + esc(w.approx.name) + ' 일대 (정확한 주소 미확정)</span> ' + mapBtn(w.id) : '<span class="wnomap">지도에 없음 · 위치 미확정</span>' + (w.place ? ' <span class="wcity">도시: ' + esc(w.place) + ' (정확한 주소 미확정)</span>' : '')) + '</div></div>';
     }
     h += ws.slice(0, 6).map(row).join('');
     if (ws.length > 6) h += '<div class="hiddenmore" hidden>' + ws.slice(6).map(row).join('') + '</div><button class="more" data-allworks="' + (ws.length - 6) + '">모두 보기 (+' + (ws.length - 6) + ')</button>';
@@ -788,14 +788,16 @@
     var h = '<button class="close" data-close>닫기</button><h2>' + esc(w.title) + '</h2>' + (w.title_ko ? '<div class="ko">' + esc(w.title_ko) + '</div>' : '');
     h += '<div class="kindline">' + glyphSvg('invtriangle', 14, 'none', '#171512') + '작품 · ' + esc(w.status || '') + '</div>';
 
-    h += '<div class="locline ' + (w.coords ? 'on' : 'off') + '">' + (w.coords
+    h += '<div class="locline ' + (w.coords ? 'on' : w.approx ? 'apx' : 'off') + '">' + (w.coords
       ? '<b>위치: 확인됨</b> (' + srcLink(w.coords.source, '좌표 출처 ↗') + ') ' + mapBtn(w.id)
+      : w.approx ? '<b>위치: 대략(' + esc(w.approx.name) + ' 일대)</b> — 정확한 주소 미확정 · ' + srcLink(w.source, '출처 ↗') + ' ' + mapBtn(w.id)
       : '<b>위치: 미확정</b> — ' + esc(w.coords_note_public || '주소 자료를 아직 찾지 못함')) + '</div>';
     if (!w.coords && w.coords_note) h += noteBlock(null, w.coords_note);
     h += '<div class="meta">' + chip(w.conf) + esc(w.years || w.year || '연도 미상') + (w.place ? ' · ' + esc(w.place) : '') + '</div>';
     var des = (w.designed_by || []).concat(w.people.filter(function (p) { return (w.designed_by || []).indexOf(p) < 0; }));
     h += sec('설계', des.map(function (id) { return '<div class="item">' + selLink(id, byId[id] ? byId[id].name : id) + '</div>'; }).join('') || empty('설계자 기록 없음'));
     h += sec('출처', '<div class="item">' + srcLink(w.source) + '</div>');
+    if (!w.coords && w.approx) h += sec('대략 위치', '<div class="item">' + esc(w.approx.name) + (w.approx.kind === 'muni' ? ' 자치체 경계(swisstopo swissBOUNDARIES3D)' : ' 도시 중심 점 주변 점선 원(고정 반경, 시 경계 아님)') + ' · 출처에 적힌 지명 “' + esc(w.place || '') + '”<br>' + srcLink(w.approx.src, '지명·경계 근거 ↗ ' + host(w.approx.src)) + '</div>');
     if (w.coords) h += sec('좌표', '<div class="item">' + esc(w.coords.lat) + ', ' + esc(w.coords.lon) + ' · 정밀도 ' + esc(w.coords.precision || '?') + '<br>' + srcLink(w.coords.source, '좌표 출처 ↗ ' + host(w.coords.source)) + '</div>');
     if (w.wikidata) h += '<div class="meta">Wikidata: ' + wdLink(w.wikidata) + '</div>';
     return h;
@@ -959,7 +961,7 @@
     panelEl.addEventListener('click', function (e) {
       var a = e.target.closest('[data-sel]'); if (a) { var p = a.dataset.sel.split(/:(.+)/); AAOS.select(p[0], p[1]); return; }
       if (e.target.closest('[data-close]')) { AAOS.select(null); return; }
-      var sm = e.target.closest('[data-showmap]'); if (sm) { AAOS.select('work', sm.dataset.showmap); AAOS.setView('map'); return; }
+      var sm = e.target.closest('[data-showmap]'); if (sm) { AAOS.select('work', sm.dataset.showmap); AAOS.setView('map'); if (AAOS.mapFocus) AAOS.mapFocus(sm.dataset.showmap); return; }
       var aw = e.target.closest('[data-allworks]'); if (aw) { var wb = aw.previousElementSibling; wb.hidden = !wb.hidden; aw.textContent = wb.hidden ? '모두 보기 (+' + aw.dataset.allworks + ')' : '접기'; return; }
       var m = e.target.closest('[data-more]'); if (m) { var box = m.previousElementSibling; box.hidden = !box.hidden; m.textContent = box.hidden ? '더 보기' : '접기'; }
     });

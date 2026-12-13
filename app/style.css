@@ -276,5 +276,7 @@ body.on-page #app{grid-template-columns:1fr;grid-template-rows:auto 1fr;grid-tem
 .pg .site-notice ul.notice{margin:0}
 .pg ul.notice li{margin:2px 0}
 
-.stage-badge{display:block;margin-top:2px;color:var(--ink,#222);font-weight:600}
-.stage-line{margin:.2em 0 1em;padding:.35em .6em;border:1px dashed currentColor;display:inline-block;font-size:13px}
+.stage-badge{display:block;margin-top:2px;color:var(--ink,#222);font-weight:600;white-space:normal}
+.stage-line{margin:.2em 0 1em;padding:.35em .6em;border:1px dashed currentColor;display:block;width:fit-content;max-width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;font-size:13px}
+
+#panel .locline.apx{border-style:dashed;border-color:var(--ink)}

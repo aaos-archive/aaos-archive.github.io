@@ -19,6 +19,13 @@
   }
   A.noticeHtml = noticeHtml;
 
+  A.CHANGELOG = [
+    { date: '2026-12-14', text: '첫 공개. 같은 날 시작한 베타를 마치고 검색엔진 색인을 허용했습니다. 공개 시점 규모: 인물 78명 · 관계 396건 · 작품 180건 · 사건 5개 · 경향 2개.' }
+  ];
+  function changelogHtml() {
+    return '<p>현재 데이터 기준일: ' + esc(asOf()) + '</p><ul class="plain changelog">' + A.CHANGELOG.map(function (c) { return '<li><b>' + esc(c.date) + '</b> ' + esc(c.text) + '</li>'; }).join('') + '</ul>';
+  }
+
   A.stageText = function () {
     var s = A.meta && A.meta.site; if (!s || !s.beta) return '';
     return '베타 · 데이터 기준일 ' + asOf() + ' · 정정 요청 ' + SITE.correction;
@@ -46,13 +53,13 @@
       '<h2 tabindex="-1">스위스 건축 교육 계보</h2>' + A.stageHtml() +
 
       '<p class="lead">ETH Zürich 건축과를 중심으로 EPFL, USI(멘드리시오)까지, 누가 누구에게서 배우고 가르쳤는지를 <b>출처와 확신도와 함께</b> 기록한 아카이브입니다. 모든 관계에는 기간·출처·확신도가 붙고, 해석(경향 귀속)은 사실과 나누어 보입니다.</p>' +
-      '<p class="stat">' + schools + ' &nbsp; 인물 ' + esc(m.people_count) + '명 · 관계 ' + esc(m.relations_merged) + '건 · 작품 ' + esc(m.works_count) + '건 · 사건 ' + esc(m.event_count) + '개 · 경향 ' + esc(A.model.tendencies.length) + '개 <span class="note">(시범 규모, 방법론의 데이터 한계 참조)</span></p>' +
+      '<p class="stat">' + schools + ' &nbsp; 인물 ' + esc(m.people_count) + '명 · 관계 ' + esc(m.relations_merged) + '건 · 작품 ' + esc(m.works_count) + '건 · 사건 ' + esc(m.event_count) + '개 · 경향 ' + esc(A.model.tendencies.length) + '개 <span class="note">(ETH 중심 시범판, 1970–현재 · 방법론의 데이터 한계 참조)</span></p>' +
       '<h3>세 입구</h3>' +
 
       '<div class="doors">' +
       '<button type="button" class="door" data-enter="flow"><b>흐름도</b><span>시간 위에 학교(ETH · EPFL · USI)별 재직 기간과 경향 덩어리를 놓습니다. “언제 무엇이 있었나”</span></button>' +
       '<button type="button" class="door" data-enter="net"><b>관계망</b><span>사제·조교·공동 작업 관계를 선으로 이은 그래프. 이름을 누르면 그 사람의 관계가 강조됩니다. “누가 누구에게서 배웠나”</span></button>' +
-      '<button type="button" class="door" data-enter="map"><b>지도</b><span>작품의 위치와 학교의 위치. 좌표가 없는 작품은 지도 밖 목록에 따로 보입니다. “어디에 무엇을 지었나”</span></button>' +
+      '<button type="button" class="door" data-enter="map"><b>지도</b><span>작품의 위치와 학교의 위치. 좌표가 없는 작품은 지도 밖 목록에 따로 보이고, 출처에 시·읍 이름이 있으면 점선 영역으로 대략 표시됩니다. “어디에 무엇을 지었나”</span></button>' +
       '</div>' +
       '<h3>추천 경로</h3><p class="note">경로는 데이터에 있는 관계만 따라갑니다. 흐름도에서 열리고, 위쪽 줄에서 해제할 수 있습니다.</p>' +
       '<div class="routes">' + routeBtns + '</div>' +
@@ -72,7 +79,7 @@
     var h = '<div class="pg pg-about">' +
       '<h2 tabindex="-1">방법론</h2>' +
       '<p class="lead">이 화면이 무엇을 어떤 기준으로 그리는지, 어디까지가 사실이고 어디부터가 해석인지, 무엇이 비어 있는지를 적습니다. 아래 문장은 모두 프로젝트 문서에서 가져왔고, 문단마다 근거 문서를 HTML 주석으로 달았습니다.</p>' +
-      '<nav class="toc" aria-label="이 페이지의 차례"><a href="#" data-jump="a1">원칙</a> · <a href="#" data-jump="a2">수록 기준</a> · <a href="#" data-jump="a3">확신도</a> · <a href="#" data-jump="a4">사실과 해석</a> · <a href="#" data-jump="a5">날짜 근거</a> · <a href="#" data-jump="a6">출처와 인용</a> · <a href="#" data-jump="a7">저작권</a> · <a href="#" data-jump="a8">공개·내부 메모</a> · <a href="#" data-jump="a9">표기</a> · <a href="#" data-jump="a10">한계</a> · <a href="#" data-jump="a11">자료 출처와 이용 조건</a> · <a href="#" data-jump="a12">사이트 고지</a></nav>' +
+      '<nav class="toc" aria-label="이 페이지의 차례"><a href="#" data-jump="a1">원칙</a> · <a href="#" data-jump="a2">수록 기준</a> · <a href="#" data-jump="a3">확신도</a> · <a href="#" data-jump="a4">사실과 해석</a> · <a href="#" data-jump="a5">날짜 근거</a> · <a href="#" data-jump="a6">출처와 인용</a> · <a href="#" data-jump="a7">저작권</a> · <a href="#" data-jump="a8">공개·내부 메모</a> · <a href="#" data-jump="a9">표기</a> · <a href="#" data-jump="a10">한계</a> · <a href="#" data-jump="a11">자료 출처와 이용 조건</a> · <a href="#" data-jump="a12">사이트 고지</a> · <a href="#" data-jump="a13">변경 기록</a></nav>' +
 
       '<section id="a1"><h3>1. 원칙</h3>' +
       '<ul class="plain"><li>사실은 기록하고, 글은 요약하며, 이미지는 링크합니다.</li>' +
@@ -149,6 +156,7 @@
       '<li><b>“없다”가 아니라 “받은 문서에 없다”입니다.</b> 이 화면에 없는 사람이나 관계는 없었다는 뜻이 아니라, 이번에 모은 문서에서 확인되지 않았다는 뜻입니다.</li>' +
       '<li><b>이름 크기는 기록량입니다.</b> 관계가 적은 인물은 덜 중요해서가 아니라 기록이 적어서 작게 보일 수 있습니다.</li>' +
       '<li>재직 연도가 없는 인물은 흐름도에 배치하지 못합니다.</li>' +
+      '<li><b>지도의 위치는 두 종류입니다.</b> 정확한 좌표(건물·주소·위키데이터)가 있는 작품은 점 모양 표지로 찍습니다. 좌표가 없어도 <b>출처에 시·읍 이름이 적혀 있고 작품 확신도가 A 또는 B</b>이면 그 자치체(스위스) 또는 도시(해외) 전체를 <b>굵은 점선 윤곽과 빗금 면(해외는 점선 원)</b>으로 대략 보여 줍니다. 면의 가장자리에 “≈ 이름” 글자표만 붙고 점이나 고리는 찍지 않습니다. 이 영역은 작품이 그 안 어딘가에 있다는 뜻일 뿐 정확한 위치가 아니며, 개인 주택도 시·읍 단위보다 세밀하게 표시하지 않습니다. 출처에 지명이 없거나 지명을 자료로 확인하지 못한 작품은 지도에 올리지 않고 “지도 밖” 목록에 둡니다. 도시 중심 좌표로 추정한 점은 찍지 않으며, 정확 좌표 비율(지도 표시율)에도 이 영역을 넣지 않습니다. (2026-12-14, 사용자 요청으로 규칙을 바꿈. 이전 규칙은 지명만 있는 작품을 지도에 올리지 않는 것이었습니다.)</li>' +
       '<li>연차보고서 인용문은 OCR 텍스트라 원문의 OCR 오류가 그대로 남아 있을 수 있습니다.</li>' +
       '<li>경향은 출처가 분명한 것만 다루며, 경향 귀속은 저자마다 다를 수 있어 어느 쪽이 맞는지 판정하지 않습니다.</li>' +
       '<li>다른 인물과의 직접 관계가 없는 인물(고립 지표 <code>isolated_direct</code>)이 있습니다. 기관·사건을 다른 인물과 공유하는지는 <code>isolated_shared</code>로 따로 셉니다.</li></ul>' +
@@ -159,11 +167,13 @@
       '<li>e-periodica 기사는 복제하지 않고 출처 페이지로 연결합니다(개인·비상업 이용과 링크 허용 조건).</li>' +
       '<li>gta Archiv 자료는 “gta Archiv / ETH Zürich, 소장 단위, 청구기호” 형식으로 인용합니다.</li>' +
       '<li>식별자는 Wikidata(CC0)를, 짧은 인용은 Wikipedia(CC BY-SA 4.0)를 출처와 함께 씁니다.</li>' +
+      '<li>대략 위치 영역의 스위스 자치체 경계는 swisstopo(swissBOUNDARIES3D, 무료 공개 지리데이터)를 geo.admin.ch API로 받아 단순화한 것이며 화면에 “Gemeindegrenzen © swisstopo”를 표시합니다. 이 데이터의 이용 조건은 모든 목적의 무료 이용과 출처 표시입니다. 해외 도시 중심 점은 Natural Earth(퍼블릭 도메인) 또는 Wikidata(CC0)입니다.</li>' +
       '<li>지도 바탕은 swisstopo(“© Data: swisstopo”)와 Natural Earth(퍼블릭 도메인)입니다. swisstopo 타일의 이용 조건은 기관에 확인을 요청해 두었고, 답이 오면 이 절을 고칩니다.</li>' +
       '<li>글꼴 Oswald·Pretendard는 SIL Open Font License 1.1, 지도 라이브러리 Leaflet은 BSD 2-Clause 라이선스입니다.</li>' +
       '<li>이용 조건 확인일은 2026-12-13입니다. ETH Research Collection과 gta Archiv 온라인 목록의 재사용 조건, swisstopo 타일 조건은 아직 확인하지 못했습니다.</li></ul></section>' +
 
       '<section id="a12"><h3>12. 사이트 고지</h3>' + noticeHtml() + '</section>' +
+      '<section id="a13"><h3>13. 변경 기록</h3>' + changelogHtml() + '</section>' +
       '<p class="more"><button type="button" class="rt" data-showpage="intro">소개로 돌아가기</button> <button type="button" class="rt" data-enter="flow">흐름도 열기</button></p>' +
       '</div>';
     return h;
