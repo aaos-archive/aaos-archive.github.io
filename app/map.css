@@ -15,7 +15,9 @@
 .map-cl.dim { opacity: .45; }
 .map-cl.lg { width: 26px; height: 26px; line-height: 22px; cursor: default; vertical-align: middle; margin-right: 4px; }
 
+
 .map-offn-int{border-left:2px dashed #554E40;padding-left:6px;display:block}
+
 
 .map-guide{flex:none;padding:6px 18px;background:var(--ink);color:var(--paper);font:500 13px/1.4 var(--font-ko);border-bottom:1px solid var(--rule)}
 .map-guide[hidden]{display:none}
@@ -29,7 +31,9 @@
 .map-offtoggle{display:block;margin:0 0 6px;padding:3px 9px;font:600 12px var(--font-ko);color:var(--ink);background:var(--paper);border:1px solid var(--ink);border-radius:12px;cursor:pointer}
 .map-offtoggle:hover{background:var(--paper2)}
 
+
 .map-schoolpin.glyph { transform: translate(-50%, -50%); padding: 2px; gap: 0; border-width: 1.6px; }
+
 
 .map-ringw { background: none; border: 0; pointer-events: none; }
 .map-ring { position: relative; display: block; width: 44px; height: 44px; margin: 8px; box-sizing: border-box; border-radius: 50%; border: 4px solid #171512; box-shadow: 0 0 0 2px #F1EAD8, inset 0 0 0 2px #F1EAD8; pointer-events: none; }
@@ -47,6 +51,7 @@
 .map-edge:hover, .map-edge:focus-visible { background: #8E3720; outline: 2px solid #171512; outline-offset: 2px; }
 .map-edgearrow { display: inline-block; font-size: 15px; line-height: 1; }
 
+
 .map-apxw { background: none; border: 0; }
 .map-apxg { display: inline-block; min-width: 22px; height: 20px; padding: 0 3px; box-sizing: border-box; text-align: center; font: 700 15px/16px system-ui, sans-serif; color: #171512; background: #F1EAD8; border: 1.5px dashed #171512; border-radius: 3px; cursor: pointer; }
 .map-apxg.sel { border-style: solid; border-width: 2.5px; }
@@ -57,6 +62,7 @@
 .map-apxbtn { display: block; width: 100%; margin: 4px 0 0; padding: 3px 8px; text-align: left; font: 600 12px var(--font-ko, system-ui, sans-serif); color: #171512; background: #F1EAD8; border: 1px dashed #171512; border-radius: 3px; cursor: pointer; }
 .map-apxbtn:hover { background: #fff; }
 @media (prefers-reduced-motion: reduce) { .map-ring i { animation: none !important; opacity: 0; } }
+
 
 .map-apxw .map-apxtag { position: absolute; left: 0; top: 2px; transform: translateX(-50%); white-space: nowrap; padding: 1px 6px; background: rgba(241,234,216,.94); color: #171512; border: 0; font: 700 12px/1.3 var(--font-ko, system-ui, sans-serif); cursor: pointer; }
 .map-apxw .map-apxtag.sel { font-size: 13px; text-decoration: underline; text-underline-offset: 2px; }

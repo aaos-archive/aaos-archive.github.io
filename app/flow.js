@@ -2,8 +2,8 @@
 (function () {
   'use strict';
   var A = window.AAOS, M = A.model, C = A.codes, U = A.util, P = C.palette;
-  var Y0 = 1950, Y1 = 2026, mL = 108, mR = 26, HH = 78, EVY = 50;
-  var wrap, headSvg, svg, unplacedEl, L = null, lastKey = '';
+  var Y0 = 1950, Y1 = 2027, mL = 108, mR = 26, HH = 78, EVY = 50;
+  var wrap, headSvg, svg, unplacedEl, curEl, L = null, lastKey = '';
   var collapsed = {};
   var scrollTo = null;
   try { var cm = /[#&?]cb=([^&]+)/.exec(location.hash); if (cm) decodeURIComponent(cm[1]).split(',').forEach(function (k) { collapsed[k] = true; }); } catch (e) {}
@@ -34,13 +34,16 @@
     if (cur.trim()) lines.push(cur.trim());
     return lines;
   }
+  var CUR_MK = 30;
   var schoolOrg = {};
   M.nodes.forEach(function (n) { if (n.kind === 'org' && n.org_kind === 'school' && n.schools && n.schools.length === 1 && !n.parent) schoolOrg[n.schools[0]] = n.id; });
+
 
   function buildItems() {
     var items = [];
     M.people.forEach(function (p) {
-      var tn = M.tenures(p.id);
+      if (A.isListOnly(p.id)) return;
+      var tn = M.tenures(p.id), curSc = p.current && M.orgById[p.current.org] && M.orgById[p.current.org].schools[0];
       Object.keys(tn).forEach(function (sc) {
         if (!A.passSchool(sc)) return;
         var segs = tn[sc].filter(function (s) { return (s.a != null || s.b != null) && A.passConf(s.conf); });
@@ -50,17 +53,19 @@
           var o = { a: s.a, b: s.b, ab: s.from_basis, bb: s.to_basis, conf: s.conf, type: s.type };
           o.da = s.a != null ? s.a : s.b - 4;
           o.db = s.b != null ? s.b : Math.min(s.a + 6, Y1);
+          if (s.b == null && s.a != null && p.current && sc === curSc) o.db = 2026.95;
           o.point = s.a != null && s.b != null && Math.abs(s.b - s.a) < 0.02;
           o.da = Math.max(o.da, Y0 - 1); o.db = Math.min(o.db, Y1);
           lo = Math.min(lo, o.da); hi = Math.max(hi, o.db);
           return o;
         });
         var ns = C.nameSize(p.id);
-        items.push({ pid: p.id, school: sc, segs: segs, lo: lo, hi: hi, size: ns.px, tier: ns.tier, text: p.name.toUpperCase() });
+        items.push({ pid: p.id, school: sc, segs: segs, lo: lo, hi: hi, size: ns.px, tier: ns.tier, text: p.name.toUpperCase(), cur: !!(p.current && sc === curSc) });
       });
     });
     return items;
   }
+
 
   function layout(W, items, concepts, showTags) {
     var xs = function (y) { return mL + (y - Y0) / (Y1 - Y0) * (W - mL - mR); };
@@ -68,7 +73,7 @@
     var slotOff = function (k) { return (k % 2 === 1) ? -((k + 1) / 2) : k / 2; };
     var byPid = {};
     items.forEach(function (it) {
-      it.tw = textW(it.text, it.size);
+      it.tw = textW(it.text, it.size); it.ext = it.tw + (it.cur ? CUR_MK : 0);
       var ay = it.lo;
 
       it.inC = null;
@@ -76,9 +81,9 @@
         if (it.inC || !cc.info.members[it.pid]) return;
         if (it.lo < cc.info.range.b && it.hi > cc.info.range.a) { it.inC = cc.c.id; ay = Math.max(it.lo, cc.info.range.a); }
       });
-      it.x0 = Math.min(xs(ay), W - 8 - it.tw);
+      it.x0 = Math.min(xs(ay), W - 8 - it.ext);
       it.xb0 = xs(it.lo); it.xb1 = xs(it.hi);
-      it.l = Math.min(it.x0, it.xb0); it.r = Math.max(it.xb1, it.x0 + it.tw) + 4;
+      it.l = Math.min(it.x0, it.xb0); it.r = Math.max(it.xb1, it.x0 + it.ext) + 4;
       (byPid[it.pid] = byPid[it.pid] || []).push(it);
     });
     var bands = [], cursor = 0, top0 = 0;
@@ -179,6 +184,7 @@
     return { W: W, xs: xs, bands: bands, tags: tags, total: total, byPid: byPid, axisH: axisH, evY: evY, barY: barY, concepts: concepts };
   }
 
+
   var relMap = {};
   function bez(cv, t) {
     var u = 1 - t, a = cv.a, p1 = cv.p1, p2 = cv.p2, b = cv.b;
@@ -187,7 +193,7 @@
   function relChips(cands, selP, W) {
     relMap = {};
     var CH = 18, nameBoxes = [], placed = [], out = '';
-    L.bands.forEach(function (b) { b.items.forEach(function (it) { nameBoxes.push({ x0: it.x0 - 4, x1: it.x0 + it.tw + 4, y0: it.rc - it.size * .85 - 3, y1: it.rc + 3 }); }); });
+    L.bands.forEach(function (b) { b.items.forEach(function (it) { nameBoxes.push({ x0: it.x0 - 4, x1: it.x0 + it.ext + 4, y0: it.rc - it.size * .85 - 3, y1: it.rc + 3 }); }); });
     var hit = function (a, b) { return Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 0 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 0; };
     var TS = [.5, .42, .58, .34, .66, .26, .74, .18, .82, .12, .88], OFS = [0, 1.1, -1.1, 2.2, -2.2, 3.3, -3.3, 4.4, -4.4];
     cands.forEach(function (c) {
@@ -227,6 +233,8 @@
     else { var sel = A.state.sel, o = sel && sel.id === e.source_id ? e.target : e.source_id, n = M.byId[o]; A.select(n && n.kind !== 'stub' ? n.kind : 'person', o); }
   }
 
+
+
   function curve(a, b, da, db) {
     var dx = b.x - a.x, dy = b.y - a.y, k = Math.min(70, Math.max(16, Math.sqrt(dx * dx + dy * dy) * .33)), va = DV[da], vb = DV[db];
     var p1 = { x: a.x + va[0] * k, y: a.y + va[1] * k }, p2 = { x: b.x + vb[0] * k, y: b.y + vb[1] * k };
@@ -265,6 +273,7 @@
     return o + '</defs>';
   }
 
+
   function blobSvg(id, cid, rects) {
     var st = C.conceptStyle(cid), x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     rects.forEach(function (r) { x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y); x1 = Math.max(x1, r.x + r.w); y1 = Math.max(y1, r.y + r.h); });
@@ -279,6 +288,14 @@
       '<mask id="gk' + id + '" ' + mk + '><g filter="url(#gr' + id + ')">' + rs + '</g></mask></defs>' +
       '<rect x="' + bx.toFixed(1) + '" y="' + by.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" fill="url(#hat-' + cid + ')" mask="url(#gm' + id + ')" opacity=".72" pointer-events="none"/>' +
       '<rect x="' + bx.toFixed(1) + '" y="' + by.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" fill="url(#ring-' + cid + ')" mask="url(#gk' + id + ')" pointer-events="none"/>';
+  }
+
+
+  function curTag(it) {
+    if (!it.cur) return '';
+    var b = A.curBadge(it.pid), tx = it.x0 + it.tw + 4, ty = it.rc + 2, h = 13;
+    return '<g class="flow-curtag"><title>' + esc(b ? b.label : '현직') + '</title><rect x="' + tx.toFixed(1) + '" y="' + (ty - 11).toFixed(1) + '" width="' + (CUR_MK - 6) + '" height="' + h + '" rx="6.5" fill="' + P.paper + '" stroke="' + P.ink + '" stroke-width="1" stroke-dasharray="' + (b && b.vis ? '2.5 2' : '0') + '"/>' +
+      '<text class="ko" x="' + (tx + (CUR_MK - 6) / 2).toFixed(1) + '" y="' + (ty - 1.2).toFixed(1) + '" text-anchor="middle" font-size="10" font-weight="700" fill="' + P.ink + '">' + (b && b.vis ? '객원' : '현직') + '</text></g>';
   }
 
   function render(changed) {
@@ -306,7 +323,7 @@
     o += '<rect width="' + W + '" height="' + VH + '" filter="url(#blotch)" opacity=".5" pointer-events="none"/><rect width="' + W + '" height="' + VH + '" filter="url(#paperTex)" opacity=".45" pointer-events="none"/>';
 
     var grid = '', over = '', hd = '<rect width="' + W + '" height="' + HH + '" fill="' + P.paper + '"/><rect width="' + W + '" height="' + HH + '" filter="url(#paperTex)" opacity=".45" pointer-events="none"/>';
-    for (var y = 1950; y <= 2025; y += 5) {
+    for (var y = 1950; y <= 2025; y += 5) { if (y === 2025) { var x25 = xs(y).toFixed(1); grid += '<line x1="' + x25 + '" x2="' + x25 + '" y1="' + HH + '" y2="' + bottom + '" stroke="' + P.ink + '" stroke-opacity=".15" stroke-width=".8"/>'; over += '<line x1="' + x25 + '" x2="' + x25 + '" y1="0" y2="' + bottom + '" stroke="' + P.paper + '" stroke-opacity=".15" stroke-width=".8"/>'; hd += '<line x1="' + x25 + '" x2="' + x25 + '" y1="29" y2="' + HH + '" stroke="' + P.ink + '" stroke-opacity=".15" stroke-width=".8"/>'; continue; }
       var x = xs(y).toFixed(1), major = y % 10 === 0;
       grid += '<line x1="' + x + '" x2="' + x + '" y1="' + HH + '" y2="' + bottom + '" stroke="' + P.ink + '" stroke-opacity="' + (major ? .32 : .15) + '" stroke-width="' + (major ? 1.3 : .8) + '"/>';
       over += '<line x1="' + x + '" x2="' + x + '" y1="0" y2="' + bottom + '" stroke="' + P.paper + '" stroke-opacity="' + (major ? .3 : .15) + '" stroke-width="' + (major ? 1.2 : .8) + '"/>';
@@ -314,6 +331,10 @@
       if (major) hd += '<text x="' + x + '" y="17" text-anchor="middle" font-size="15" font-weight="700" fill="' + P.ink + '">' + y + '</text>';
       else hd += '<text x="' + x + '" y="26" text-anchor="middle" font-size="10" fill="' + P.muted + '">' + y + '</text>';
     }
+    { var x26 = xs(2026.5).toFixed(1);
+      grid += '<line x1="' + x26 + '" x2="' + x26 + '" y1="' + HH + '" y2="' + bottom + '" stroke="' + P.ink + '" stroke-opacity=".32" stroke-width="1.3" stroke-dasharray="4 4"/>';
+      over += '<line x1="' + x26 + '" x2="' + x26 + '" y1="0" y2="' + bottom + '" stroke="' + P.paper + '" stroke-opacity=".3" stroke-width="1.2"/>';
+      hd += '<line x1="' + x26 + '" x2="' + x26 + '" y1="22" y2="' + HH + '" stroke="' + P.ink + '" stroke-opacity=".32" stroke-width="1.3" stroke-dasharray="4 4"/><text x="' + x26 + '" y="36" text-anchor="end" font-size="13" font-weight="700" fill="' + P.ink + '">2026</text>'; }
     o += grid;
 
     var stripTxt = '';
@@ -359,7 +380,8 @@
     });
 
     namesStart = o.length;
-    var focusDim = function (pid) { if (!hl.kind) return ''; if (hl.has(pid)) return ''; return route ? ' dimr' : ' dims'; };
+    var curOnly = !!f.current;
+    var focusDim = function (pid) { if (curOnly && !A.isCurrent(pid)) return ' dimc'; if (!hl.kind) return ''; if (hl.has(pid)) return ''; return route ? ' dimr' : ' dims'; };
     L.bands.forEach(function (b) {
       b.items.forEach(function (it) {
         var p = M.byId[it.pid], isel = sel && sel.kind === 'person' && sel.id === it.pid, segs = '', rc = it.rc;
@@ -391,7 +413,7 @@
           }
           segs += '<g opacity="' + op + '">' + g + '</g>';
         });
-        var w = Math.max(it.r - it.x0, it.tw), mk = '', mi = 0;
+        var w = Math.max(it.r - it.x0, it.ext), mk = '', mi = 0;
         L.concepts.forEach(function (cc) {
           if (!cc.info.members[it.pid] || it.inC === cc.c.id) return;
           var cs = C.conceptStyle(cc.c.id), mx = it.x0 - 12 - mi * 14;
@@ -401,7 +423,7 @@
         o += '<g class="lab flow-lab' + focusDim(it.pid) + '" data-pid="' + esc(it.pid) + '" tabindex="0" role="button" aria-label="' + esc(p.name) + '">' +
           '<title>' + esc(p.name) + (p.name_ko ? ' · ' + esc(p.name_ko) : '') + ' · ' + it.school + ' · 기록된 관계 ' + M.degree(it.pid) + '건</title>' +
           '<rect class="hit" x="' + (it.x0 - 4).toFixed(1) + '" y="' + (rc - 14) + '" width="' + (w + 8).toFixed(1) + '" height="24" fill="' + (isel ? 'rgba(241,234,216,.2)' : 'transparent') + '" stroke="' + (isel ? P.paper : 'none') + '" stroke-width="1.6" rx="5"/>' +
-          '<text x="' + it.x0.toFixed(1) + '" y="' + (rc + 2) + '" font-size="' + it.size + '" font-weight="600" letter-spacing=".02em" fill="' + P.paper + '" stroke="' + P.ink + '" stroke-width="2.6" stroke-linejoin="round" paint-order="stroke">' + esc(it.text) + '</text>' + mk + segs + '</g>';
+          '<text x="' + it.x0.toFixed(1) + '" y="' + (rc + 2) + '" font-size="' + it.size + '" font-weight="600" letter-spacing=".02em" fill="' + P.paper + '" stroke="' + P.ink + '" stroke-width="2.6" stroke-linejoin="round" paint-order="stroke">' + esc(it.text) + '</text>' + curTag(it) + mk + segs + '</g>';
       });
     });
     svg.setAttribute('data-outside', JSON.stringify(outside));
@@ -419,6 +441,7 @@
       if (!isGen && !isEv && !isCon) return;
       if (!A.passEdge(e)) return;
       if (!strong && !isGen) return;
+      if (curOnly && !strong && !A.isCurrent(e.source_id) && !A.isCurrent(e.target)) return;
       var la = L.byPid[e.source_id]; if (!la) return;
       var a, b, lw, op, dash, cap;
       var st = C.lineStyle(e);
@@ -507,11 +530,13 @@
     measure();
 
     var un = M.people.filter(function (p) {
+      if (A.isListOnly(p.id)) return false;
       var tn = M.tenures(p.id), has = false;
       Object.keys(tn).forEach(function (sc) { tn[sc].forEach(function (s) { if (s.a != null || s.b != null) has = true; }); });
       return !has;
     });
-    unplacedEl.innerHTML = '<details><summary>흐름도에 배치하지 않은 인물 ' + un.length + '명 (재직 연도가 데이터에 없음)</summary>' + un.map(function (p) { return '<a class="name" data-pid="' + esc(p.id) + '" tabindex="0">' + esc(p.name) + '</a>'; }).join(', ') + '</details>';
+    var lo = M.people.filter(function (p) { return A.isListOnly(p.id); }).length;
+    unplacedEl.innerHTML = (lo ? '<div class="flow-curnote">현직이지만 다른 인물과 이어진 기록이 없어 흐름도에 놓지 않은 인물 ' + lo + '명 · <button type="button" class="flow-curopen" data-curopen>현직 명단 열기</button></div>' : '') + '<details><summary>흐름도에 배치하지 않은 인물 ' + un.length + '명 (재직 연도가 데이터에 없음)</summary>' + un.map(function (p) { return '<a class="name" data-pid="' + esc(p.id) + '" tabindex="0">' + esc(p.name) + '</a>'; }).join(', ') + '</details>';
 
     if (changed && (changed.indexOf('sel') >= 0 || changed.indexOf('init') >= 0) && sel && sel.kind === 'person') {
       var its = L.byPid[sel.id];
@@ -558,12 +583,47 @@
       '<div><svg width="46" height="16"><rect width="46" height="16" rx="4" fill="#171512"/><rect x="2" y="2" width="20" height="12" rx="6" fill="url(#legHat)" stroke="#EE8D6C" stroke-width="1.4" stroke-dasharray="6 2.5"/><rect x="24" y="2" width="20" height="12" rx="6" fill="url(#legDot)" stroke="#BAC468" stroke-width="1.6" stroke-dasharray="0.1 3.6" stroke-linecap="round"/></svg><span><b>경향 구분(색 없이도)</b>: 빗금 + 긴 파선 윤곽 = Tendenza, 점무늬 + 짧은 점선 윤곽 = Analoge Architektur. 이름 윤곽·이름표 아이콘·막대·기간 밖 표지·관계망 고리에 같은 모양. 해석 층: 그 기간 안에 이름이 놓인 구성원만 감쌈. 이름은 기간 안에 걸치는 재직이면 기간 시작 지점에 놓임</span></div>';
   }
 
+
+  function curUnits(p, sc) {
+    var out = [];
+    M.edgesOf(p.id).forEach(function (e) {
+      if (e.source_id !== p.id || !{ taught_at: 1, directed: 1, founded: 1, worked_at: 1 }[e.type] || e.to) return;
+      var o = M.orgById[e.target]; if (!o || (o.org_kind !== 'institute' && o.org_kind !== 'chair') || (o.schools || [])[0] !== sc) return;
+      if (out.indexOf(o.name) < 0) out.push(o.name);
+    });
+    return out;
+  }
+  function renderCurList(state) {
+    if (!curEl) return;
+    curEl.hidden = !state.curList;
+    if (!state.curList) { curEl.innerHTML = ''; return; }
+    var ppl = M.people.filter(function (p) { return p.current; }), groups = {};
+    ppl.forEach(function (p) { var o = M.orgById[p.current.org], sc = (o && o.schools[0]) || '기타'; (groups[sc] = groups[sc] || []).push(p); });
+    var cc = A.meta.current_counts || {}, h = '<div class="cl-head"><h2>현직 명단</h2><button type="button" class="cl-close" data-curclose>닫기 (Esc)</button></div>' +
+      '<p class="cl-note">공식 교수 명단 기준, 확인일 ' + esc((cc.checked || []).join(', ') || '미기재') + ' · 매년 다시 확인합니다. 전체 ' + ppl.length + '명 중 흐름도에도 놓인 사람 ' + (cc.on_flow != null ? cc.on_flow : '?') + '명, 다른 인물과 이어진 기록이 없어 이 명단에만 있는 사람 ' + (cc.list_only != null ? cc.list_only : '?') + '명. USI는 공식 명단에 접근하지 못해 포함하지 않았습니다. 이름을 누르면 인물 패널이 열립니다.</p>';
+    C.schools.concat(Object.keys(groups).filter(function (k) { return C.schools.indexOf(k) < 0; })).forEach(function (sc) {
+      var list = groups[sc]; if (!list) return;
+      list.sort(function (a, b) { var va = A.curBadge(a.id).vis ? 1 : 0, vb = A.curBadge(b.id).vis ? 1 : 0; return va - vb || a.name.localeCompare(b.name); });
+      var st = C.schoolStyle(sc);
+      h += '<details class="cl-group" open><summary>' + C.glyphSvg(st.shape, 14, st.color) + ' <b>' + esc(sc) + '</b> <span class="cl-n">' + list.length + '명</span></summary><ul>' + list.map(function (p) {
+        var b = A.curBadge(p.id), units = curUnits(p, sc), on = !A.isListOnly(p.id);
+        return '<li><button type="button" class="cur-row" data-pid="' + esc(p.id) + '"><span class="cr-who"><span class="cr-name">' + esc(p.name) + '</span>' + (p.name_ko ? '<span class="cr-ko">' + esc(p.name_ko) + '</span>' : '') + '</span>' +
+          '<span class="cr-title">' + (b.rank ? esc(b.rank) + ' · ' : '') + esc(b.title) + (units.length ? ' · ' + esc(units.join(', ')) : '') + '</span>' +
+          '<span class="cr-badge"><span class="tag cur' + (b.vis ? ' vis' : '') + '">' + esc(b.label) + '</span>' + (on ? '<span class="cr-on">흐름도에도 표시</span>' : '') + '</span></button></li>';
+      }).join('') + '</ul></details>';
+    });
+    curEl.innerHTML = h;
+  }
+
   A.registerView('flow', {
     mount: function (el) {
-      el.innerHTML = '<div class="flow-wrap" id="flowWrap"><svg id="flowHead" class="flow-head" xmlns="http://www.w3.org/2000/svg" aria-label="연도 축과 사건"></svg><svg id="flowSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="1950–2025 학교별 재직 흐름도"></svg><div class="flow-unplaced" id="flowUnplaced"></div></div>' +
+      el.innerHTML = '<div class="flow-wrap" id="flowWrap"><svg id="flowHead" class="flow-head" xmlns="http://www.w3.org/2000/svg" aria-label="연도 축과 사건"></svg><svg id="flowSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="1950–2026 학교별 재직 흐름도"></svg><div class="flow-unplaced" id="flowUnplaced"></div></div><div class="flow-curlist" id="flowCur" role="region" aria-label="현직 명단" hidden></div>' +
         '<svg width="0" height="0" style="position:absolute"><defs><pattern id="legHat" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#EE8D6C" stroke-width="1.9"/></pattern><pattern id="legDot" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.8" fill="#BAC468"/></pattern><pattern id="legBarD" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#8E3720"/><line x1="0" y1="0" x2="0" y2="6" stroke="#F1EAD8" stroke-width="2"/></pattern></defs></svg>';
-      wrap = el.querySelector('#flowWrap'); headSvg = el.querySelector('#flowHead'); svg = el.querySelector('#flowSvg'); unplacedEl = el.querySelector('#flowUnplaced');
+      wrap = el.querySelector('#flowWrap'); headSvg = el.querySelector('#flowHead'); svg = el.querySelector('#flowSvg'); unplacedEl = el.querySelector('#flowUnplaced'); curEl = el.querySelector('#flowCur');
       el.addEventListener('click', function (e) {
+        if (e.target.closest('[data-curopen]')) { A.setCurList(true); return; }
+        if (e.target.closest('[data-curclose]')) { A.setCurList(false); var cb0 = document.querySelector('[data-curlist]'); if (cb0) cb0.focus(); return; }
+        var cr = e.target.closest('.cur-row'); if (cr) { A.select('person', cr.dataset.pid); return; }
         var rl = e.target.closest('.flow-rel'); if (rl) { relClick(rl.dataset.ek); return; }
         var lab = e.target.closest('.flow-lab'); if (lab) { A.select('person', lab.dataset.pid); return; }
         var pn = e.target.closest('a[data-pid]'); if (pn) { A.select('person', pn.dataset.pid); return; }
@@ -575,13 +635,14 @@
         if (e.target === svg || e.target.tagName === 'rect') {   }
       });
       el.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && curEl && !curEl.hidden && curEl.contains(e.target)) { e.stopPropagation(); A.setCurList(false); var cb1 = document.querySelector('[data-curlist]'); if (cb1) cb1.focus(); return; }
         if (e.key !== 'Enter' && e.key !== ' ') return;
         var t = e.target.closest('.flow-lab, .flow-rel, .flow-ev, .flow-con, .flow-bandlab, .flow-bandtog, a[data-pid]'); if (!t) return;
         e.preventDefault(); t.dispatchEvent(new MouseEvent('click', { bubbles: true }));
       });
       if (document.fonts) document.fonts.ready.then(function () { if (A.state.view === 'flow') render([]); });
     },
-    update: function (state, changed) { render(changed || []); },
+    update: function (state, changed) { render(changed || []); renderCurList(state); },
     legend: legend
   });
 })();

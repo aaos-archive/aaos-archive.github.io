@@ -27,6 +27,7 @@
 
   (function () { try { var l = document.createElement('link'); l.rel = 'preconnect'; l.href = 'https://wmts.geo.admin.ch'; l.crossOrigin = ''; document.head.appendChild(l); } catch (e) {} })();
 
+
   var TILE_MINZ = 7, LAND = '#DDD3B6', INK = '#554E40', SEA = '#E9E2CE';
   var worldData = null;
   function wMerc(lon, lat) { lat = Math.max(-85.05, Math.min(85.05, lat)); var s = Math.sin(lat * Math.PI / 180); return [(lon + 180) / 360, 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)]; }
@@ -182,6 +183,7 @@
     if (!worldBase && tilesOk === 0 && tilesBad >= 3 && map && WorldRenderer && window.AAOS_WORLD) worldBase = new WorldRenderer({ pane: 'worldbase', masked: false }).addTo(map);
   }
 
+
   function wYears(w) {
     var m = String(w.years || w.year || '').match(/\d{4}/g);
     return m ? [parseInt(m[0], 10), parseInt(m[m.length - 1], 10)] : null;
@@ -214,6 +216,7 @@
     return y[1] >= yFrom && y[0] <= yTo;
   }
 
+
   function glyph(o) {
     var s = o.size || 30, c = s / 2, r = o.r || 8.5, col = o.color;
     var op = o.opacity == null ? 1 : o.opacity;
@@ -239,6 +242,7 @@
       '<div><svg width="54" height="34" viewBox="0 0 54 34" aria-hidden="true" style="overflow:visible"><defs><pattern id="lg-hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#554E40" stroke-width="1.1" stroke-opacity=".65"/></pattern></defs><path d="M3 18 L9 5 L24 3 L29 15 L16 23 Z" fill="url(#lg-hatch)" stroke="#554E40" stroke-width="1.8" stroke-dasharray="7 4"/><circle cx="42" cy="13" r="10" fill="url(#lg-hatch)" stroke="#554E40" stroke-width="1.8" stroke-dasharray="7 4"/><text x="27" y="33" text-anchor="middle" font-size="9" font-weight="700" fill="#171512">≈ 이름</text></svg><span>대략 위치(시·읍 단위, 정확한 주소 미확정): 굵은 점선 윤곽+빗금 면(스위스 자치체) 또는 점선 원(해외 도시). 가장자리의 “≈ 이름” 글자표만 붙고 점·고리는 없음. 면 안 어디인지는 모름</span></div>' +
       '<div>' + glyph({ size: 26, r: 7, shape: 'circle', color: e.color, status: 'built', sel: true }) + '<span>선택한 작품·인물의 작품 (나머지는 흐려짐). 좌표가 없는 작품은 지도 옆 목록에만 있음 (도시 중심으로 추정해 찍지 않음)</span></div>';
   }
+
 
   function mount(el) {
     rootEl = el;
@@ -295,6 +299,7 @@
     window.addEventListener('resize', settle);
   }
 
+
   function ensureFilter() {
     if (document.getElementById('aaos-paper-svg')) return;
     var d = document.createElement('div');
@@ -303,6 +308,7 @@
     d.innerHTML = '<svg width="0" height="0" focusable="false"><filter id="aaos-paper" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="PR 0 0 0 0  0 PG 0 0 0  0 0 PB 0 0  0 0 0 1 0"/></filter></svg>'.replace('PR', '0.9260').replace('PG', '0.8980').replace('PB', '0.8340');
     document.body.appendChild(d);
   }
+
 
   function tryCreate() {
     if (map || noL || !rootEl) return;
@@ -359,6 +365,7 @@
     render(false);
   }
 
+
   function settle() {
     if (fixTimer) clearTimeout(fixTimer);
     var run = function () {
@@ -371,6 +378,7 @@
     };
     requestAnimationFrame(function () { requestAnimationFrame(run); fixTimer = setTimeout(run, 160); });
   }
+
 
   function tipHtml(w) {
     var ds = designers(w).map(nm).join(', ');
@@ -536,6 +544,7 @@
             var cp = map.project(tp, z); mkBoxes.push({ x: cp.x, y: cp.y + 9, w: 4 + txt.length * 3.2, h: 9, t: 'a' });
     });
   }
+
 
   function targetOf(id) {
     for (var i = 0; i < items.length; i++) if (items[i].w.id === id) {

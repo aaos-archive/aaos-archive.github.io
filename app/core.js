@@ -13,6 +13,8 @@
   AAOS.coordCredit = function (u) { try { return AAOS.COORD_CREDITS[new URL(u).hostname.replace(/^www\./, '')] || null; } catch (e) { return null; } };
   var SCHOOLS = ['ETH', 'EPFL', 'USI'];
 
+
+
   function noteBlock(pub, internal) {
     var h = pub ? '<div class="note">' + esc(pub) + '</div>' : '';
 
@@ -35,6 +37,7 @@
   function yEnd(s) { var p = yparse(s); if (!p) return null; return p.prec === 'y' ? p.y + 1 : (p.prec === 'm' ? p.y + p.m / 12 : ynum(p) + 1 / 372); }
   function yearInt(s) { var p = yparse(s); return p ? p.y : null; }
   AAOS.util = { esc: esc, safeUrl: safeUrl, host: host, norm: norm, yStart: yStart, yEnd: yEnd, yearInt: yearInt };
+
 
   var nodes = D.nodes, edges = D.edges, meta = D.meta;
   var byId = {}; nodes.forEach(function (n) { byId[n.id] = n; });
@@ -90,6 +93,7 @@
   function typeKo(t) { return TYPE_KO[t] || t; }
   function isInterp(e) { return !!INTERP_TYPES[e.type]; }
 
+
   var TENURE_TYPES = { taught_at: 1, directed: 1, founded: 1, worked_at: 1 };
   var tenureCache = {};
   function tenures(pid) {
@@ -107,6 +111,8 @@
     });
     return (tenureCache[pid] = out);
   }
+
+
 
   var conceptCache = {};
   function conceptInfo(cid) {
@@ -162,6 +168,7 @@
   }
   var tendencies = nodes.filter(function (n) { return n.kind === 'concept' && n.concept_kind === 'tendency'; });
 
+
   var routes = {};
   function nm(id) { return byId[id] ? byId[id].name : id; }
   function edgeSentence(e) { return nm(e.source_id) + ' → ' + typeKo(e.type) + ' → ' + nm(e.target) + ' (' + e.conf + ')'; }
@@ -210,10 +217,11 @@
   buildEventRoute('tend75', 'Tendenzen 1975', 'tendenza', ['tendenzen-1975'], []);
   buildEventRoute('analog', 'Analoge Architektur 1987 · 1989', 'analoge-architektur', ['analoge-architektur-1987', 'architecture-analogue-archizoom-1989'], ['analoge-architektur-katalog-1987']);
 
+
   var VIEWS = ['flow', 'net', 'map'];
   var SEL_KEY = { person: 'p', concept: 'c', event: 'e', org: 'o', work: 'w' };
-  var DEF_FILTERS = function () { return { schools: SCHOOLS.slice(), interp: true, conf: { A: true, B: true, C: true }, leads: false }; };
-  var state = { view: 'flow', page: '', sel: null, route: '', filters: DEF_FILTERS() };
+  var DEF_FILTERS = function () { return { schools: SCHOOLS.slice(), interp: true, conf: { A: true, B: true, C: true }, leads: false, current: false }; };
+  var state = { view: 'flow', page: '', sel: null, route: '', filters: DEF_FILTERS(), curList: false };
   var listeners = { change: [] };
   AAOS.state = state;
   AAOS.on = function (ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); };
@@ -241,11 +249,13 @@
     var cf = ['A', 'B', 'C'].filter(function (c) { return f.conf[c]; }).join('');
     if (cf !== 'ABC') q.push('cf=' + (cf || '-'));
     if (f.leads) q.push('l=1');
+    if (f.current) q.push('cur=1');
+    if (state.curList && state.view === 'flow') q.push('cl=1');
     return q.join('&');
   }
   function parseHash() {
     var q = new URLSearchParams(location.hash.replace(/^#/, ''));
-    var s = { view: 'flow', page: '', sel: null, route: '', filters: DEF_FILTERS() };
+    var s = { view: 'flow', page: '', sel: null, route: '', filters: DEF_FILTERS(), curList: false };
     var v = q.get('v'); if (VIEWS.indexOf(v) >= 0) s.view = v;
     if (v === 'about') s.page = 'about';
     else if (!location.hash.replace(/^#/, '')) s.page = 'intro';
@@ -258,9 +268,11 @@
     if (q.get('i') === '0') s.filters.interp = false;
     if (q.has('cf')) { var cf = q.get('cf'); s.filters.conf = { A: cf.indexOf('A') >= 0, B: cf.indexOf('B') >= 0, C: cf.indexOf('C') >= 0 }; }
     if (q.get('l') === '1') s.filters.leads = true;
+    if (q.get('cur') === '1') s.filters.current = true;
+    if (q.get('cl') === '1' && s.view === 'flow' && s.page !== 'about') s.curList = true;
     return s;
   }
-  function applyParsed(s) { state.view = s.view; state.page = s.page; state.sel = s.sel; state.route = s.route; state.filters = s.filters; }
+  function applyParsed(s) { state.view = s.view; state.page = s.page; state.sel = s.sel; state.route = s.route; state.filters = s.filters; state.curList = !!s.curList; }
   function pushHash(replace) {
     var q = serialize(), h = q ? '#' + q : '';
     if (location.hash === h) return;
@@ -279,7 +291,7 @@
   AAOS.clearSelection = function () { AAOS.select(null); };
   AAOS.setView = function (v) {
     if (VIEWS.indexOf(v) < 0 || (v === state.view && !state.page)) return;
-    var leaving = !!state.page; state.page = ''; state.view = v; pushHash(false); activateView(); emit(leaving ? ['page', 'view', 'resize'] : ['view']);
+    var leaving = !!state.page; state.page = ''; state.view = v; if (v !== 'flow') state.curList = false; pushHash(false); activateView(); emit(leaving ? ['page', 'view', 'resize'] : ['view']);
   };
 
   AAOS.showPage = function (p) {
@@ -301,9 +313,18 @@
     if (patch.interp != null) f.interp = !!patch.interp;
     if (patch.conf) f.conf = Object.assign({}, f.conf, patch.conf);
     if (patch.leads != null) f.leads = !!patch.leads;
+    if (patch.current != null) f.current = !!patch.current;
     pushHash(true); emit(['filters']);
   };
 
+  var isoSharedSet = {}; (meta.isolated_shared || []).forEach(function (id) { isoSharedSet[id] = 1; });
+  AAOS.isCurrent = function (id) { var n = byId[id]; return !!(n && n.kind === 'person' && n.current); };
+  AAOS.isListOnly = function (id) { return AAOS.isCurrent(id) && !!isoSharedSet[id]; };
+  AAOS.setCurList = function (on) {
+    on = !!on; if (on === state.curList && state.view === 'flow' && !state.page) return;
+    state.page = ''; state.curList = on; if (on) state.view = 'flow';
+    pushHash(false); activateView(); emit(['curlist', 'view', 'resize']);
+  };
   AAOS.passSchool = function (code) { return state.filters.schools.indexOf(code) >= 0; };
   AAOS.passConf = function (c) { return !!state.filters.conf[c]; };
   AAOS.passEdge = function (e) { return AAOS.passConf(e.conf) && (state.filters.interp || !isInterp(e)); };
@@ -314,6 +335,7 @@
     if (!sc.length) return state.filters.schools.length === SCHOOLS.length;
     return sc.some(function (c) { return AAOS.passSchool(c); });
   };
+
 
   AAOS.highlight = function () {
     var ids = {}, es = [], kind = null;
@@ -331,6 +353,7 @@
     }
     return { kind: kind, ids: ids, edges: es, has: function (x) { return !!ids[x]; } };
   };
+
 
   var SCHOOL_STYLE = {
     ETH:  { color: '#1B3560', light: '#A9C8EE', shape: 'circle',   label: 'ETH Zürich' },
@@ -391,6 +414,7 @@
     interpTypes: Object.keys(INTERP_TYPES)
   };
 
+
   AAOS.data = D; AAOS.meta = meta;
   AAOS.model = {
     nodes: nodes, edges: edges, people: people, byId: byId, orgById: orgById, works: worksList, workById: workById,
@@ -400,6 +424,7 @@
   };
   AAOS.routes = routes;
   AAOS.format = { yearsOf: function (e) { if (!e.from && !e.to) return '연도 미기재'; var inf = (e.from_basis === 'inferred' || e.to_basis === 'inferred') ? '(추정)' : ''; if (e.from && e.to && e.to === e.from) return e.from + inf; return (e.from || '?') + ' – ' + (e.to || '?') + inf; } };
+
 
   var panelEl;
   function chip(c) { return '<span class="chip ' + esc(c) + '" title="확신도 ' + esc(c) + '">' + esc(c || '–') + '</span>'; }
@@ -449,6 +474,8 @@
   function sec(title, inner, tags) { return '<h3>' + title + (tags || '') + '</h3>' + inner; }
   function empty(t) { return '<div class="item q">' + t + '</div>'; }
   function schoolPills(list) { return (list || []).map(function (c) { var st = schoolStyle(c); return '<span class="pill">' + glyphSvg(st.shape, 12, st.color) + ' ' + esc(c) + '</span>'; }).join(''); }
+
+
 
   function edgeKey(e) { return [e.source_id, e.type, e.target, e.from == null ? '' : e.from].join('|'); }
   AAOS.edgeKey = edgeKey;
@@ -563,6 +590,24 @@
     var s = bestSource(srcEdge || e);
     return '<div class="sumrow' + (isInterp(e) ? ' int' : '') + '">' + factTag(isInterp(e)) + html + ' ' + chip(s.conf || e.conf) + ' ' + (s.url ? '<a class="srclink" href="' + safeUrl(s.url) + '" target="_blank" rel="noopener noreferrer">출처 ↗</a>' : '<span class="q">출처 없음</span>') + '</div>';
   }
+
+  var RANK_KO = { full: '정교수', associate: '부교수', assistant: '조교수' };
+  function curBadge(n) {
+    var c = n && n.current; if (!c) return null;
+    var vis = c.visiting === true || c.rank === 'visiting', chk = c.checked || '확인일 미기재';
+    var label = vis ? '객원 (' + (c.semester ? c.semester + ', ' : '') + chk + ' 확인)' : '현직 (' + chk + ' 확인)';
+    var rk = !vis && RANK_KO[c.rank] ? RANK_KO[c.rank] : '';
+    return { vis: vis, label: label, rank: rk, title: c.title || '', org: c.org, source: c.source, checked: c.checked };
+  }
+  AAOS.curBadge = function (id) { return curBadge(byId[id]); };
+  function curBlock(n) {
+    var b = curBadge(n); if (!b) return '';
+    var o = orgById[b.org], listOnly = AAOS.isListOnly(n.id);
+    return '<div class="curbox"><span class="tag cur' + (b.vis ? ' vis' : '') + '">' + esc(b.label) + '</span> ' +
+      (b.rank ? '<b>' + esc(b.rank) + '</b>' + (b.title ? ' · ' : '') : '') + (b.title ? esc(b.title) : '') +
+      (o ? ' · ' + selLink(o.id, o.name) : '') + ' · ' + srcLink(b.source, '출처 ↗ ' + host(b.source)) +
+      '<div class="note">공식 명단·인물 페이지 기준. 매년 다시 확인합니다.' + (listOnly ? ' 이 인물은 다른 인물과 이어진 기록이 없어 흐름도에는 놓지 않고 “현직 명단”에만 둡니다.' : '') + '</div></div>';
+  }
   function personSummary(n) {
     var picks = summaryPicks(n.id);
     if (!picks.length) return '<div class="sumbox"><div class="sumttl">핵심 관계</div><div class="q">요약할 관계 기록 없음</div></div>';
@@ -575,6 +620,7 @@
     });
     return '<div class="sumbox"><div class="sumttl">핵심 관계 <span class="note">· 전체 ' + AAOS.model.edgesOf(n.id).length + '건은 아래 “자세히 보기”</span></div>' + rows.join('') + '</div>';
   }
+
 
   function mapBtn(wid) { return '<button type="button" class="wmap" data-showmap="' + esc(wid) + '">' + glyphSvg('invtriangle', 11, '#8E3720', '#8E3720') + '지도에서 보기</button>'; }
   function personWorks(n) {
@@ -597,6 +643,7 @@
     var ns = nameSize(n.id), h = head(n);
     h += '<div class="meta">' + esc(n.born || '생년 미상') + ' – ' + esc(n.died || (n.born ? '' : '사망 미상')) + (n.field && n.field.length ? ' · ' + esc(n.field.join(', ')) : '') + '</div>';
     h += '<div>' + schoolPills(n.schools) + '</div>';
+    h += curBlock(n);
     h += personSummary(n);
     h += personWorks(n);
 
@@ -839,11 +886,13 @@
     el.classList.add('hl'); setTimeout(function () { el.classList.remove('hl'); }, 2400);
   };
 
+
   var filtersEl, legendEl, resultsEl, searchEl;
   function buildFilters() {
     var h = '<div class="grp"><span class="lbl">학교</span>' + SCHOOLS.map(function (c) { var st = schoolStyle(c); return '<button class="tg" data-school="' + c + '" aria-pressed="true">' + glyphSvg(st.shape, 13, st.color) + c + '</button>'; }).join('') + '</div>';
     h += '<div class="grp"><span class="lbl">확신도</span>' + ['A', 'B', 'C'].map(function (c) { return '<button class="tg" data-conf="' + c + '" aria-pressed="true">' + chip(c) + '</button>'; }).join('') + '</div>';
     h += '<div class="grp"><button class="tg" data-interp aria-pressed="true" title="점선·빗금으로 그리는 해석 층(경향 귀속, 연관)">' + '<span class="tag int">&nbsp;&nbsp;&nbsp;</span>해석 층 표시</button></div>';
+    h += '<div class="grp" id="curGrp"><button class="tg opt" data-cur aria-pressed="false" aria-label="현직 인물만 보기: 흐름도에서 현직이 아닌 이름을 흐리게 합니다" title="흐름도에서 현직이 아닌 이름을 흐리게 합니다"><span class="tag cur" aria-hidden="true">현직</span>인물만 보기</button><button class="tg opt" data-curlist aria-pressed="false" title="현직 교수 명단(학교별)을 엽니다">현직 명단</button></div>';
     if (!meta.public && AAOS.model.leads().length) h += '<div class="grp"><button class="tg" data-leads aria-pressed="false" title="검증 전 단서(leads). 비공개 빌드에서만 있고 기본은 숨김">미검증 leads</button></div>';
     h += '<div class="grp"><span class="lbl">추천 경로</span>' + Object.keys(routes).map(function (r) { return '<button class="rt" data-route="' + r + '" aria-pressed="false">' + esc(routes[r].label) + '</button>'; }).join('') + '<button class="rt reset" data-route="">경로 해제</button></div>';
     h += '<div id="routeNote"></div>';
@@ -859,6 +908,9 @@
     document.querySelectorAll('[data-conf]').forEach(function (b) { b.setAttribute('aria-pressed', !!f.conf[b.dataset.conf]); });
     var bi = document.querySelector('[data-interp]'); if (bi) bi.setAttribute('aria-pressed', f.interp);
     var bl = document.querySelector('[data-leads]'); if (bl) bl.setAttribute('aria-pressed', f.leads);
+    var cg = document.getElementById('curGrp'); if (cg) cg.hidden = state.view !== 'flow' || !!state.page;
+    var bc = document.querySelector('[data-cur]'); if (bc) bc.setAttribute('aria-pressed', f.current);
+    var bcl = document.querySelector('[data-curlist]'); if (bcl) bcl.setAttribute('aria-pressed', state.curList);
     document.querySelectorAll('button.rt[data-route]').forEach(function (b) { b.setAttribute('aria-pressed', !!b.dataset.route && b.dataset.route === state.route); });
     var rn = document.getElementById('routeNote');
     if (rn) rn.textContent = state.route ? routes[state.route].note : '';
@@ -900,6 +952,7 @@
     legendEl.innerHTML = html;
   }
 
+
   var searchIndex = null;
   function buildSearch() {
     searchIndex = [];
@@ -923,6 +976,7 @@
     resultsEl.innerHTML = r.length ? r.map(function (x, i) { return '<button role="option" data-pick="' + x.kind + ':' + esc(x.id) + '"' + (i === 0 ? ' class="on"' : '') + '><span class="k">' + x.tag + '</span><span>' + esc(x.label) + (x.sub ? ' · ' + esc(x.sub) : '') + '</span></button>'; }).join('') : '<div class="none">일치하는 항목 없음</div>';
     resultsEl.classList.add('open');
   }
+
 
   var views = {};
   AAOS.registerView = function (name, def) { views[name] = { def: def, mounted: false, el: null }; };
@@ -964,6 +1018,8 @@
       else if (b.dataset.conf) { var p = {}; p[b.dataset.conf] = !f.conf[b.dataset.conf]; AAOS.setFilters({ conf: p }); }
       else if ('interp' in b.dataset) AAOS.setFilters({ interp: !f.interp });
       else if ('leads' in b.dataset) AAOS.setFilters({ leads: !f.leads });
+      else if ('cur' in b.dataset) AAOS.setFilters({ current: !f.current });
+      else if ('curlist' in b.dataset) AAOS.setCurList(!state.curList);
       else if ('route' in b.dataset) AAOS.setRoute(b.dataset.route);
     });
     panelEl.addEventListener('click', function (e) {

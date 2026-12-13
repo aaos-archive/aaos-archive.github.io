@@ -3,6 +3,7 @@
   'use strict';
   var A = window.AAOS, esc = A.util.esc;
 
+
   var SITE = A.SITE = {
     operator: 'aaos 운영자',
     correction: 'aaos.archive@gmail.com',
@@ -20,6 +21,7 @@
   A.noticeHtml = noticeHtml;
 
   A.CHANGELOG = [
+    { date: '2026-12-14', text: '현직 교수층 추가: ETH·EPFL 공식 명단 기준 현직 ' + curCounts().total + '명(흐름도 ' + curCounts().on_flow + '명, 현직 명단에만 ' + curCounts().list_only + '명), 확인일 ' + ((curCounts().checked || []).join(', ') || '미기재') + ', ETH·EPFL. USI는 공식 명단에 접근하지 못해 아직 없습니다.' },
     { date: '2026-12-14', text: '첫 공개. 같은 날 시작한 베타를 마치고 검색엔진 색인을 허용했습니다. 공개 시점 규모: 인물 78명 · 관계 396건 · 작품 180건 · 사건 5개 · 경향 2개.' }
   ];
   function coordCreditCounts() {
@@ -28,6 +30,16 @@
     var W = window.AAOS_DATA && AAOS_DATA.works || {};
     Object.keys(W).forEach(function (k) { W[k].forEach(function (w) { if (seen[w.id] || !w.coords || !w.coords.source) return; seen[w.id] = 1; var h; try { h = new URL(w.coords.source).hostname.replace(/^www\./, ''); } catch (e) { return; } n[h] = (n[h] || 0) + 1; }); });
     return Object.keys(n).sort(function (a, b) { return n[b] - n[a]; }).map(function (h) { return esc(C[h] ? C[h].short : h) + ' ' + n[h] + '건'; }).join(', ');
+  }
+
+  function curCounts() { return (A.meta && A.meta.current_counts) || { total: 0, on_flow: 0, list_only: 0, visiting: 0, checked: [] }; }
+  function currentHtml() {
+    var c = curCounts(), chk = (c.checked || []).join(', ') || '미기재';
+    return '<ul class="plain">' +
+      '<li><b>범위:</b> ETH 건축학과와 EPFL 건축학과의 공식 교수 명단에서, 건축 설계·역사이론 계열의 정교수·부교수·조교수(tenure track 포함)를 넣었습니다. 객원교수는 “객원”으로 표시해 포함하고, 강사·연구원·명예교수는 넣지 않았습니다. 현재 ' + c.total + '명(그중 객원 ' + c.visiting + '명)입니다.</li>' +
+      '<li><b>확인일과 재확인:</b> 현직 표시는 확인일(' + esc(chk) + ') 기준이며, 매년 한 번 다시 확인합니다. 공식 명단이 직급을 적지 않은 경우(ETH)에는 직급을 추정하지 않고 명단의 직함을 그대로 보여 줍니다. 생존 인물은 공식 페이지의 직업 정보만 쓰고 사진은 쓰지 않습니다.</li>' +
+      '<li><b>USI는 아직 없습니다:</b> USI 건축학교(Accademia di architettura)의 공식 교수 명단 페이지에 접근하지 못해(첫 요청에서 차단됨) 현직 교수층에 포함하지 않았습니다. 접근 방법이 확인되면 같은 기준으로 더합니다.</li>' +
+      '<li><b>흐름도에 놓는 기준과 “현직 명단”:</b> 기존 인물·기관과 이어진 기록이 있는 현직 교수(' + c.on_flow + '명)는 흐름도에 놓고 이름 옆에 “현직”(객원은 “객원”) 표지를 붙입니다. 다른 인물과의 직접 관계도 없고 기관·사건을 다른 인물과 공유하지도 않는 현직 교수(' + c.list_only + '명, 고립 지표 <code>isolated_shared</code>)는 흐름도의 혼잡을 막기 위해 흐름도에 놓지 않고, 상단의 “현직 명단”(학교별 목록)에만 둡니다. 이름을 누르면 같은 인물 패널이 열립니다. “현직만 보기”를 켜면 흐름도에서 현직이 아닌 이름이 흐려집니다.</li></ul>';
   }
   function changelogHtml() {
     return '<p>현재 데이터 기준일: ' + esc(asOf()) + '</p><ul class="plain changelog">' + A.CHANGELOG.map(function (c) { return '<li><b>' + esc(c.date) + '</b> ' + esc(c.text) + '</li>'; }).join('') + '</ul>';
@@ -48,6 +60,7 @@
     return { m: m, conf: c, interp: it, edges: E.length };
   }
   function sw(shape, color) { return A.codes.glyphSvg(shape, 14, color || 'none', color || '#171512'); }
+
 
   A.introHtml = function () {
     var k = counts(), m = k.m, st = A.codes.schoolStyle;
@@ -80,13 +93,14 @@
       '</div>';
   };
 
+
   A.aboutHtml = function () {
     var k = counts(), m = k.m;
     var cf = ['A', 'B', 'C'].map(function (c) { return c + ' ' + k.conf[c] + '건'; }).join(' · ');
     var h = '<div class="pg pg-about">' +
       '<h2 tabindex="-1">방법론</h2>' +
       '<p class="lead">이 화면이 무엇을 어떤 기준으로 그리는지, 어디까지가 사실이고 어디부터가 해석인지, 무엇이 비어 있는지를 적습니다. 아래 문장은 모두 프로젝트 문서에서 가져왔고, 문단마다 근거 문서를 HTML 주석으로 달았습니다.</p>' +
-      '<nav class="toc" aria-label="이 페이지의 차례"><a href="#" data-jump="a1">원칙</a> · <a href="#" data-jump="a2">수록 기준</a> · <a href="#" data-jump="a3">확신도</a> · <a href="#" data-jump="a4">사실과 해석</a> · <a href="#" data-jump="a5">날짜 근거</a> · <a href="#" data-jump="a6">출처와 인용</a> · <a href="#" data-jump="a7">저작권</a> · <a href="#" data-jump="a8">공개·내부 메모</a> · <a href="#" data-jump="a9">표기</a> · <a href="#" data-jump="a10">한계</a> · <a href="#" data-jump="a11">자료 출처와 이용 조건</a> · <a href="#" data-jump="a12">사이트 고지</a> · <a href="#" data-jump="a13">변경 기록</a></nav>' +
+      '<nav class="toc" aria-label="이 페이지의 차례"><a href="#" data-jump="a1">원칙</a> · <a href="#" data-jump="a2">수록 기준</a> · <a href="#" data-jump="a3">확신도</a> · <a href="#" data-jump="a4">사실과 해석</a> · <a href="#" data-jump="a5">날짜 근거</a> · <a href="#" data-jump="a6">출처와 인용</a> · <a href="#" data-jump="a7">저작권</a> · <a href="#" data-jump="a8">공개·내부 메모</a> · <a href="#" data-jump="a9">표기</a> · <a href="#" data-jump="a10">한계</a> · <a href="#" data-jump="a11">자료 출처와 이용 조건</a> · <a href="#" data-jump="a12">현직 교수층</a> · <a href="#" data-jump="a13">사이트 고지</a> · <a href="#" data-jump="a14">변경 기록</a></nav>' +
 
       '<section id="a1"><h3>1. 원칙</h3>' +
       '<ul class="plain"><li>사실은 기록하고, 글은 요약하며, 이미지는 링크합니다.</li>' +
@@ -180,12 +194,14 @@
       '<li>글꼴 Oswald·Pretendard는 SIL Open Font License 1.1, 지도 라이브러리 Leaflet은 BSD 2-Clause 라이선스입니다.</li>' +
       '<li>이용 조건 확인일은 2026-12-14입니다. ETH Research Collection 메타데이터는 CC0, 본문은 비상업 이용 허용(InC-NC)입니다. gta Archiv 온라인 목록의 재사용 조건은 아직 확인하지 못했습니다(기관 문의 예정).</li></ul></section>' +
 
-      '<section id="a12"><h3>12. 사이트 고지</h3>' + noticeHtml() + '</section>' +
-      '<section id="a13"><h3>13. 변경 기록</h3>' + changelogHtml() + '</section>' +
+      '<section id="a12"><h3>12. 현직 교수층</h3>' + currentHtml() + '</section>' +
+      '<section id="a13"><h3>13. 사이트 고지</h3>' + noticeHtml() + '</section>' +
+      '<section id="a14"><h3>14. 변경 기록</h3>' + changelogHtml() + '</section>' +
       '<p class="more"><button type="button" class="rt" data-showpage="intro">소개로 돌아가기</button> <button type="button" class="rt" data-enter="flow">흐름도 열기</button></p>' +
       '</div>';
     return h;
   };
+
 
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a[data-jump]'); if (!a) return;
