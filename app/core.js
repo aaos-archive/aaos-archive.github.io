@@ -3,6 +3,14 @@
   'use strict';
   var D = window.AAOS_DATA;
   var AAOS = window.AAOS = {};
+
+  AAOS.COORD_CREDITS = {
+    'wikidata.org': { short: 'Wikidata (CC0)', html: '<a href="https://www.wikidata.org/wiki/Wikidata:Licensing" target="_blank" rel="noopener">Wikidata</a> (CC0)' },
+    'nominatim.openstreetmap.org': { short: '© OpenStreetMap contributors (ODbL)', html: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL)' },
+    'api3.geo.admin.ch': { short: '© swisstopo (geo.admin.ch)', html: '&copy; <a href="https://www.swisstopo.admin.ch/en/free-geodata-ogd" target="_blank" rel="noopener">swisstopo</a> (geo.admin.ch)' },
+    'api-adresse.data.gouv.fr': { short: 'Base Adresse Nationale (Licence Ouverte 2.0)', html: '<a href="https://www.data.gouv.fr/datasets/base-adresse-nationale" target="_blank" rel="noopener">Base Adresse Nationale</a> (<a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence" target="_blank" rel="noopener">Licence Ouverte 2.0</a>)' }
+  };
+  AAOS.coordCredit = function (u) { try { return AAOS.COORD_CREDITS[new URL(u).hostname.replace(/^www\./, '')] || null; } catch (e) { return null; } };
   var SCHOOLS = ['ETH', 'EPFL', 'USI'];
 
   function noteBlock(pub, internal) {
@@ -798,7 +806,7 @@
     h += sec('설계', des.map(function (id) { return '<div class="item">' + selLink(id, byId[id] ? byId[id].name : id) + '</div>'; }).join('') || empty('설계자 기록 없음'));
     h += sec('출처', '<div class="item">' + srcLink(w.source) + '</div>');
     if (!w.coords && w.approx) h += sec('대략 위치', '<div class="item">' + esc(w.approx.name) + (w.approx.kind === 'muni' ? ' 자치체 경계(swisstopo swissBOUNDARIES3D)' : ' 도시 중심 점 주변 점선 원(고정 반경, 시 경계 아님)') + ' · 출처에 적힌 지명 “' + esc(w.place || '') + '”<br>' + srcLink(w.approx.src, '지명·경계 근거 ↗ ' + host(w.approx.src)) + '</div>');
-    if (w.coords) h += sec('좌표', '<div class="item">' + esc(w.coords.lat) + ', ' + esc(w.coords.lon) + ' · 정밀도 ' + esc(w.coords.precision || '?') + '<br>' + srcLink(w.coords.source, '좌표 출처 ↗ ' + host(w.coords.source)) + '</div>');
+    if (w.coords) h += sec('좌표', '<div class="item">' + esc(w.coords.lat) + ', ' + esc(w.coords.lon) + ' · 정밀도 ' + esc(w.coords.precision || '?') + '<br>' + srcLink(w.coords.source, '좌표 출처 ↗ ' + host(w.coords.source)) + (AAOS.coordCredit(w.coords.source) ? '<br><span class="note">' + AAOS.coordCredit(w.coords.source).html + '</span>' : '') + '</div>');
     if (w.wikidata) h += '<div class="meta">Wikidata: ' + wdLink(w.wikidata) + '</div>';
     return h;
   }

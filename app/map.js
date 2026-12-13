@@ -163,6 +163,17 @@
     worldTop = new WorldRenderer({ pane: 'worldtop', masked: true }).addTo(map);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (worldTop && map) worldTop._update(); if (worldBase && map) worldBase._update(); });
     map.attributionControl.addAttribution('&copy; <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a>');
+
+    coordCreditsUsed().forEach(function (k) { map.attributionControl.addAttribution('좌표: ' + AAOS.COORD_CREDITS[k].html); });
+  }
+  function coordCreditsUsed() {
+    var seen = {}, out = [];
+    Object.keys(AAOS.COORD_CREDITS || {}).forEach(function (k) { seen[k] = false; });
+    (window.AAOS_DATA && AAOS_DATA.works ? Object.keys(AAOS_DATA.works).reduce(function (a, k) { return a.concat(AAOS_DATA.works[k]); }, []) : []).forEach(function (w) {
+      if (!w.coords || !w.coords.source) return; var h; try { h = new URL(w.coords.source).hostname.replace(/^www\./, ''); } catch (e) { return; }
+      if (seen[h] === false) { seen[h] = true; out.push(h); }
+    });
+    return out;
   }
   var worldTop = null, worldBase = null, tilesOk = 0, tilesBad = 0;
   function tileSeen(ok) {

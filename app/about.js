@@ -22,6 +22,13 @@
   A.CHANGELOG = [
     { date: '2026-12-14', text: '첫 공개. 같은 날 시작한 베타를 마치고 검색엔진 색인을 허용했습니다. 공개 시점 규모: 인물 78명 · 관계 396건 · 작품 180건 · 사건 5개 · 경향 2개.' }
   ];
+  function coordCreditCounts() {
+    var C = A.COORD_CREDITS || {}, n = {}, seen = {};
+
+    var W = window.AAOS_DATA && AAOS_DATA.works || {};
+    Object.keys(W).forEach(function (k) { W[k].forEach(function (w) { if (seen[w.id] || !w.coords || !w.coords.source) return; seen[w.id] = 1; var h; try { h = new URL(w.coords.source).hostname.replace(/^www\./, ''); } catch (e) { return; } n[h] = (n[h] || 0) + 1; }); });
+    return Object.keys(n).sort(function (a, b) { return n[b] - n[a]; }).map(function (h) { return esc(C[h] ? C[h].short : h) + ' ' + n[h] + '건'; }).join(', ');
+  }
   function changelogHtml() {
     return '<p>현재 데이터 기준일: ' + esc(asOf()) + '</p><ul class="plain changelog">' + A.CHANGELOG.map(function (c) { return '<li><b>' + esc(c.date) + '</b> ' + esc(c.text) + '</li>'; }).join('') + '</ul>';
   }
@@ -168,9 +175,10 @@
       '<li>gta Archiv 자료는 “gta Archiv / ETH Zürich, 소장 단위, 청구기호” 형식으로 인용합니다.</li>' +
       '<li>식별자는 Wikidata(CC0)를, 짧은 인용은 Wikipedia(CC BY-SA 4.0)를 출처와 함께 씁니다.</li>' +
       '<li>대략 위치 영역의 스위스 자치체 경계는 swisstopo(swissBOUNDARIES3D, 무료 공개 지리데이터)를 geo.admin.ch API로 받아 단순화한 것이며 화면에 “Gemeindegrenzen © swisstopo”를 표시합니다. 이 데이터의 이용 조건은 모든 목적의 무료 이용과 출처 표시입니다. 해외 도시 중심 점은 Natural Earth(퍼블릭 도메인) 또는 Wikidata(CC0)입니다.</li>' +
-      '<li>지도 바탕은 swisstopo(“© Data: swisstopo”)와 Natural Earth(퍼블릭 도메인)입니다. swisstopo 타일의 이용 조건은 기관에 확인을 요청해 두었고, 답이 오면 이 절을 고칩니다.</li>' +
+      '<li>작품 좌표는 출처마다 표기합니다: ' + coordCreditCounts() + '. 지도 출처 줄과 작품 패널의 좌표 항목에 같은 표기를 둡니다. OpenStreetMap 데이터는 ODbL 1.0으로 이용할 수 있습니다.</li>' +
+      '<li>지도 바탕은 swisstopo(“© Data: swisstopo”)와 Natural Earth(퍼블릭 도메인)입니다. swisstopo 지리데이터는 OGD 조건(모든 목적 무료 이용, 출처 표기 필수, 과도한 이용 금지)을 따릅니다.</li>' +
       '<li>글꼴 Oswald·Pretendard는 SIL Open Font License 1.1, 지도 라이브러리 Leaflet은 BSD 2-Clause 라이선스입니다.</li>' +
-      '<li>이용 조건 확인일은 2026-12-13입니다. ETH Research Collection과 gta Archiv 온라인 목록의 재사용 조건, swisstopo 타일 조건은 아직 확인하지 못했습니다.</li></ul></section>' +
+      '<li>이용 조건 확인일은 2026-12-14입니다. ETH Research Collection 메타데이터는 CC0, 본문은 비상업 이용 허용(InC-NC)입니다. gta Archiv 온라인 목록의 재사용 조건은 아직 확인하지 못했습니다(기관 문의 예정).</li></ul></section>' +
 
       '<section id="a12"><h3>12. 사이트 고지</h3>' + noticeHtml() + '</section>' +
       '<section id="a13"><h3>13. 변경 기록</h3>' + changelogHtml() + '</section>' +
