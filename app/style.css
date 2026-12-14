@@ -325,3 +325,12 @@ body.on-page #app{grid-template-columns:1fr;grid-template-rows:auto 1fr;grid-tem
   #panel .qtog{min-height:32px}
   body:has(.flow-curlist:not([hidden])) #panel{padding-bottom:calc(48vh + 30px)}
 }
+
+
+#panel .obsbox{margin:4px 0 2px 2px;font-size:12px;border-left:3px solid #a89d82;padding-left:8px}
+#panel .obsbox>summary{cursor:pointer;color:var(--ink);line-height:1.45}
+#panel .obsbox .obslab{font-weight:700;color:var(--muted)}
+#panel .obsbox .obsitem{margin:4px 0;padding:3px 0;border-bottom:1px dotted #c9bfa4}
+#panel .obsbox .obsitem:last-child{border-bottom:0}
+#panel .obsbox.obsonly{border-left-color:var(--brick)}
+#panel .tag.obsflag{border:1.5px dashed var(--brick);background:var(--paper);color:var(--ink);font-size:11px;white-space:normal}

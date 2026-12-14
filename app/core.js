@@ -25,6 +25,10 @@
   function host(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return '출처'; } }
   function norm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
 
+  function normDe(s) { return String(s || '').replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/Ä/g, 'Ae').replace(/Ö/g, 'Oe').replace(/Ü/g, 'Ue').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss').toLowerCase(); }
+  function normKey(s) { var a = norm(s), b = normDe(s); return a === b ? a : a + ' ' + b; }
+  AAOS.normKey = normKey;
+
   function yparse(s) {
     if (s == null) return null;
     var m = String(s).match(/^(\d{4})(?:-(\d\d)(?:-(\d\d))?)?/);
@@ -327,6 +331,16 @@
   var isoSharedSet = {}; (meta.isolated_shared || []).forEach(function (id) { isoSharedSet[id] = 1; });
   AAOS.isCurrent = function (id) { var n = byId[id]; return !!(n && n.kind === 'person' && n.current); };
   AAOS.isListOnly = function (id) { return AAOS.isCurrent(id) && !!isoSharedSet[id]; };
+
+  AAOS.isOutside = function (id) { var n = byId[id]; return !!(n && n.kind === 'person' && isoSharedSet[id]); };
+  AAOS.outReason = function (id) {
+    var es = edgesOf[id] || [], others = 0, stubs = 0;
+    es.forEach(function (e) { var o = byId[e.source_id === id ? e.target : e.source_id]; if (o && o.kind === 'stub') stubs++; else if (o && o.kind === 'person') others++; });
+    if (!es.length) return { word: '관계 기록 없음', full: '이 인물에게 걸린 관계 기록이 데이터에 없어 흐름도에 이을 곳이 없습니다.' };
+    if (!others && stubs) return { word: '미확정 인물과만 이어짐', full: '이어진 인물이 아직 인물로 확정되지 않았고, 다른 인물과 공유하는 기관·사건 기록도 없습니다.' };
+    if (!others) return { word: '다른 인물과 공유하는 기록 없음', full: '기관·사건 기록은 있지만 다른 인물과 같은 기관·사건을 공유하는 기록이 없습니다.' };
+    return { word: '다른 인물과 이어진 기록 없음', full: '다른 인물과 이어진 근거가 데이터에 없습니다.' };
+  };
   AAOS.setCurList = function (on) {
     on = !!on; if (on === state.curList && state.view === 'flow' && !state.page) return;
     state.page = ''; state.curList = on; if (on) state.view = 'flow';
@@ -552,6 +566,40 @@
     return (a != null ? a + '–' : '–' + b) + inf;
   }
   var CONF_ORD = { A: 0, B: 1, C: 2 };
+
+  function isObs(e) { return /웹 보관본/.test((e && e.note_public) || ''); }
+  AAOS.isObs = isObs;
+  function obsYearText(e) {
+    var a = yearInt(e.from), b = yearInt(e.to);
+    if (a == null && b == null) return '연도 미기재';
+    if (a != null && b != null) return a === b ? '' + a : a + '–' + b;
+    return a != null ? a + '–' : '–' + b;
+  }
+  function obsYears(list) {
+    var ys = [];
+    list.slice().sort(function (x, y) { return (yStart(x.from || x.to) || 9999) - (yStart(y.from || y.to) || 9999); }).forEach(function (e) { var t = obsYearText(e); if (ys.indexOf(t) < 0) ys.push(t); });
+    return ys.join('·');
+  }
+
+  function obsGroupHtml(list, official, tgtName) {
+    var label = '웹 보관본 명단 관측 ' + list.length + '회 (' + esc(obsYears(list)) + ')' + (tgtName ? ' <span class="note">· ' + esc(tgtName) + '</span>' : '');
+    var body = list.slice().sort(function (x, y) { return (yStart(x.from || x.to) || 9999) - (yStart(y.from || y.to) || 9999); }).map(function (e) {
+      return '<div class="item obsitem" data-edge-key="' + esc(edgeKey(e)) + '">' + chip(e.conf) + ' <span class="note">' + esc(AAOS.format.yearsOf(e)) + '</span>' + noteBlock(e.note_public, e.notes) + sources(e) + '</div>';
+    }).join('');
+    if (official) return '<details class="obsbox"><summary><span class="obslab">근거 보강</span> ' + label + '</summary>' + body + '</details>';
+    return '<details class="obsbox obsonly" open><summary>' + label + ' <span class="tag obsflag">재직 확인 시점(임용·퇴임일 아님)</span></summary>' + body + '</details>';
+  }
+
+  function splitObs(edges) {
+    var rest = [], gs = {}, order = [];
+    edges.forEach(function (e) {
+      if (!isObs(e)) { rest.push(e); return; }
+      var k = e.type + '|' + e.target; if (!gs[k]) { gs[k] = { key: k, type: e.type, target: e.target, list: [] }; order.push(k); }
+      gs[k].list.push(e);
+    });
+    return { rest: rest, groups: order.map(function (k) { return gs[k]; }) };
+  }
+  function hasStatedFor(rest, g) { return rest.some(function (e) { return e.type === g.type && e.target === g.target && e.from_basis === 'stated' && (e.from || e.to); }); }
   function bestSource(e) {
     var list = (e.sources && e.sources.length) ? e.sources : [{ source: e.source, conf: e.conf }];
     var best = null;
@@ -577,9 +625,11 @@
       cand.push({ rank: 5, e: e, out: out });
     });
     Object.keys(tenureBy).forEach(function (sc) {
-      var es = tenureBy[sc].slice().sort(cmpEdge), best = es[0], yrs = [];
+      var sp = splitObs(tenureBy[sc]), obsGs = sp.groups, official = sp.rest.length > 0, obsOnly = !official;
+      var pool = official ? sp.rest : tenureBy[sc];
+      var es = pool.slice().sort(cmpEdge), best = es[0], yrs = [];
       es.slice().sort(function (a, b) { return (yStart(a.from || a.to) || 9999) - (yStart(b.from || b.to) || 9999); }).forEach(function (e) { var y = yShort(e); if (y) y = y.replace(/^–/, '?–').replace(/–$/, '–?'); if (y && yrs.indexOf(y) < 0) yrs.push(y); });
-      cand.push({ rank: 3, e: best, out: true, tenure: { school: sc, years: yrs, n: es.length } });
+      cand.push({ rank: 3, e: best, out: true, tenure: { school: sc, years: obsOnly ? [] : yrs, n: es.length, obs: obsGs, rest: sp.rest, obsOnly: obsOnly, obsYears: obsOnly ? obsYears(tenureBy[sc]) : '' } });
     });
     function oname(c) { return nm(c.e.source_id === pid ? c.e.target : c.e.source_id); }
     cand.sort(function (a, b) {
@@ -612,9 +662,9 @@
       '<button type="button" class="qtog" data-qtog aria-expanded="' + open + '" aria-controls="' + id + '">' + (open ? '접기' : '펼치기') + '<span class="sr"> (인용 전문·출처)</span></button></div>' +
       '<div class="qfull" id="' + id + '"' + (open ? '' : ' hidden') + '><div class="qhead">‘' + esc(relName) + '’ 관계의 근거 인용</div>' + full + '</div>';
   }
-  function sumRow(html, e, srcEdge) {
+  function sumRow(html, e, srcEdge, extra, noQuote) {
     var s = bestSource(srcEdge || e);
-    return '<div class="sumrow' + (isInterp(e) ? ' int' : '') + '">' + factTag(isInterp(e)) + html + ' ' + chip(s.conf || e.conf) + ' ' + (s.url ? '<a class="srclink" href="' + safeUrl(s.url) + '" target="_blank" rel="noopener noreferrer">출처 ↗</a>' : '<span class="q">출처 없음</span>') + quoteBlock(srcEdge || e, typeKo((srcEdge || e).type)) + '</div>';
+    return '<div class="sumrow' + (isInterp(e) ? ' int' : '') + '">' + factTag(isInterp(e)) + html + ' ' + chip(s.conf || e.conf) + ' ' + (s.url ? '<a class="srclink" href="' + safeUrl(s.url) + '" target="_blank" rel="noopener noreferrer">출처 ↗</a>' : '<span class="q">출처 없음</span>') + (noQuote ? '' : quoteBlock(srcEdge || e, typeKo((srcEdge || e).type))) + (extra || '') + '</div>';
   }
 
   var RANK_KO = { full: '정교수', associate: '부교수', assistant: '조교수' };
@@ -632,15 +682,17 @@
     return '<div class="curbox"><span class="tag cur' + (b.vis ? ' vis' : '') + '">' + esc(b.label) + '</span> ' +
       (b.rank ? '<b>' + esc(b.rank) + '</b>' + (b.title ? ' · ' : '') : '') + (b.title ? esc(b.title) : '') +
       (o ? ' · ' + selLink(o.id, o.name) : '') + ' · ' + srcLink(b.source, '출처 ↗ ' + host(b.source)) +
-      '<div class="note">공식 명단·인물 페이지 기준. 매년 다시 확인합니다.' + (listOnly ? ' 이 인물은 다른 인물과 이어진 기록이 없어 흐름도에는 놓지 않고 “현직 명단”에만 둡니다.' : '') + '</div></div>';
+      '<div class="note">공식 명단·인물 페이지 기준. 매년 다시 확인합니다.' + (listOnly ? ' 이 인물은 다른 인물과 이어진 기록이 없어 흐름도에는 놓지 않고 상단 “흐름도 밖 인물” 패널(현직 탭)에만 둡니다.' : '') + '</div></div>';
   }
   function personSummary(n) {
     var picks = summaryPicks(n.id);
     if (!picks.length) return '<div class="sumbox"><div class="sumttl">핵심 관계</div><div class="q">요약할 관계 기록 없음</div></div>';
     var rows = picks.map(function (c) {
       if (c.tenure) {
-        var t = c.tenure, T = { r: t.school, h: esc(t.school) }, ex = { T: T, parts: t.years.length ? [t.years.join(', ')] : [] };
-        return sumRow(relSentence(c.e, n.id, ex), c.e);
+        var t = c.tenure, T = { r: t.school, h: esc(t.school) }, ex = { T: T, parts: t.obsOnly ? (t.obsYears ? ['관측 ' + t.obsYears] : []) : (t.years.length ? [t.years.join(', ')] : []) };
+
+        var og = (t.obs || []).map(function (g) { return obsGroupHtml(g.list, hasStatedFor(t.rest || [], g), g.target !== c.e.target ? (orgById[g.target] ? orgById[g.target].name : g.target) : ''); }).join('');
+        return sumRow(relSentence(c.e, n.id, ex), c.e, null, og, t.obsOnly);
       }
       return sumRow(relSentence(c.e, n.id), c.e);
     });
@@ -681,16 +733,23 @@
 
     var tn = tenures(n.id), tl = '';
     Object.keys(tn).forEach(function (sc) {
+      var tsp = splitObs(tn[sc].map(function (s) { return s.edge; })), restSet = {}; tsp.rest.forEach(function (e) { restSet[edgeKey(e) + '|' + e.to] = 1; });
       tn[sc].forEach(function (s) {
+        if (isObs(s.edge)) return;
         var st = schoolStyle(sc), o = byId[s.org];
         tl += '<div class="item" data-edge-key="' + esc(edgeKey(s.edge)) + '">' + chip(s.conf) + glyphSvg(st.shape, 12, st.color) + ' <b>' + esc(sc) + '</b> · ' + esc(typeKo(s.type)) + (o ? ' · ' + selLink(o.id, o.name) : '') + '<br>' + esc(AAOS.format.yearsOf(s.edge)) + (s.a == null && s.b == null ? ' <span class="q">(흐름도에 배치하지 않음)</span>' : '') + '<br>' + srcLink(s.source) + (s.quote ? '<div class="q">“' + esc(s.quote) + '”</div>' : '') + noteBlock(s.edge.note_public, s.edge.notes) + '</div>';
+      });
+      tsp.groups.forEach(function (g) {
+        var st = schoolStyle(sc), o = byId[g.target];
+        tl += '<div class="item obsrow">' + glyphSvg(st.shape, 12, st.color) + ' <b>' + esc(sc) + '</b> · ' + esc(typeKo(g.type)) + (o ? ' · ' + selLink(o.id, o.name) : '') + obsGroupHtml(g.list, hasStatedFor(tsp.rest, g), '') + '</div>';
       });
     });
     h += secd('tenure', '재직', tl || empty('학교 소속 재직 기록 없음'), ' ' + factTag(false));
 
     var all = AAOS.model.edgesOf(n.id).slice().sort(function (a, b) { return (yStart(a.from) || 9999) - (yStart(b.from) || 9999); });
     var rels = all.filter(function (e) { return !(e.type === 'associated_with' && e.source_id === n.id && byId[e.target] && byId[e.target].kind === 'concept') && !(TENURE_TYPES[e.type] && e.source_id === n.id && orgById[e.target] && orgById[e.target].schools.length); });
-    h += secd('rels', '관계 (' + rels.length + ')', rels.length ? rels.map(function (e) { return relItem(e, n.id); }).join('') : empty('재직 외 관계 없음'));
+    var rsp = splitObs(rels);
+    h += secd('rels', '관계 (' + rels.length + ')', rels.length ? rsp.rest.map(function (e) { return relItem(e, n.id); }).join('') + rsp.groups.map(function (g) { return '<div class="item obsrow">' + relSentence(g.list[0], n.id, { parts: [] }) + obsGroupHtml(g.list, hasStatedFor(rsp.rest, g), '') + '</div>'; }).join('') : empty('재직 외 관계 없음'));
 
     var ca = all.filter(function (e) { return e.type === 'associated_with' && e.source_id === n.id && byId[e.target] && byId[e.target].kind === 'concept'; });
     var cs = '';
@@ -926,7 +985,7 @@
       '<dt>확신도 A·B·C</dt><dd>A는 가장 확실한 출처, C는 약한 근거입니다. 선·막대의 진하기와 칩 모양으로 구분합니다. 끄면 그 확신도의 관계를 숨깁니다.</dd>' +
       '<dt>해석 층 표시</dt><dd>점선·빗금으로 그리는 해석 층(경향 귀속, 연관)을 켜고 끕니다. 사실 층은 그대로입니다.</dd>' +
       '<dt>현직 인물만 보기</dt><dd>흐름도에서 현직이 아닌 이름을 흐리게 하고 현직과 닿지 않는 옅은 곡선을 뺍니다. 현직·객원 표지가 붙은 이름이 또렷해집니다.</dd>' +
-      '<dt>현직 명단</dt><dd>공식 명단 기준 현직 교수 목록(학교별)을 흐름도 옆(작은 화면은 아래 시트)에 엽니다. 이름 검색·학교 거름망이 있고, 이름을 누르면 인물 패널이 열립니다. 흐름도는 그대로 보입니다.</dd>' +
+      '<dt>흐름도 밖 인물</dt><dd>다른 인물과 이어진 기록이 없어 흐름도 밖에 둔 인물을 흐름도 옆(작은 화면은 아래 시트)에 엽니다. 탭은 [현직][그 밖] 둘이고, 이름 옆 글이 흐름도 밖에 있는 이유입니다. 이름 검색·학교 거름망이 있고, 이름을 누르면 인물 패널이 열립니다. 흐름도는 그대로 보입니다.</dd>' +
       (meta.public ? '' : '<dt>미검증 leads</dt><dd>검증 전 단서입니다. 비공개 빌드에서만 있고 기본은 숨깁니다.</dd>') +
       '<dt>추천 경로</dt><dd>눌러서 고른 경로의 설명이 아래 줄에 나옵니다.</dd></dl>' +
       '<p class="fh-links"><button type="button" class="linkbtn" data-helplink="about:a12">방법론: 현직 교수층(§12) →</button> <button type="button" class="linkbtn" data-helplink="about:a4">방법론: 사실과 해석 →</button> <button type="button" class="linkbtn" data-helplink="legend">읽는 법 · 범례 →</button></p>';
@@ -935,7 +994,7 @@
     var h = '<div class="grp"><span class="lbl">학교</span>' + SCHOOLS.map(function (c) { var st = schoolStyle(c); return '<button class="tg" data-school="' + c + '" aria-pressed="true">' + glyphSvg(st.shape, 13, st.color) + c + '</button>'; }).join('') + '</div>';
     h += '<div class="grp"><span class="lbl">확신도</span>' + ['A', 'B', 'C'].map(function (c) { return '<button class="tg" data-conf="' + c + '" aria-pressed="true">' + chip(c) + '</button>'; }).join('') + '</div>';
     h += '<div class="grp"><button class="tg" data-interp aria-pressed="true" title="점선·빗금으로 그리는 해석 층(경향 귀속, 연관)">' + '<span class="tag int">&nbsp;&nbsp;&nbsp;</span>해석 층 표시</button></div>';
-    h += '<div class="grp" id="curGrp"><button class="tg opt" data-cur aria-pressed="false" aria-label="현직 인물만 보기: 흐름도에서 현직이 아닌 이름을 흐리게 합니다" title="흐름도에서 현직이 아닌 이름을 흐리게 합니다"><span class="tag cur" aria-hidden="true">현직</span>인물만 보기</button><button class="tg opt" data-curlist aria-pressed="false" title="현직 교수 명단(학교별)을 엽니다">현직 명단</button>' + qmark('cur') + '</div>';
+    h += '<div class="grp" id="curGrp"><button class="tg opt" data-cur aria-pressed="false" aria-label="현직 인물만 보기: 흐름도에서 현직이 아닌 이름을 흐리게 합니다" title="흐름도에서 현직이 아닌 이름을 흐리게 합니다"><span class="tag cur" aria-hidden="true">현직</span>인물만 보기</button><button class="tg opt" data-curlist aria-pressed="false" title="다른 인물과 이어진 기록이 없어 흐름도 밖에 둔 인물(현직·그 밖)을 엽니다">흐름도 밖 인물</button>' + qmark('cur') + '</div>';
     if (!meta.public && AAOS.model.leads().length) h += '<div class="grp"><button class="tg" data-leads aria-pressed="false" title="검증 전 단서(leads). 비공개 빌드에서만 있고 기본은 숨김">미검증 leads</button></div>';
     h += '<div class="grp"><span class="lbl">추천 경로</span>' + Object.keys(routes).map(function (r) { return '<button class="rt" data-route="' + r + '" aria-pressed="false">' + esc(routes[r].label) + '</button>'; }).join('') + '<button class="rt reset" data-route="">경로 해제</button></div>';
     h += '<div class="grp">' + qmark('all') + '</div>';
@@ -1003,9 +1062,9 @@
     searchIndex = [];
     nodes.forEach(function (n) {
       var k = (n.kind === 'stub') ? 'person' : n.kind;
-      searchIndex.push({ kind: k, id: n.id, label: n.name, sub: n.name_ko || '', key: norm([n.name, n.name_ko, n.id].concat(n.aliases || [], n.aliases_ko || []).join(' ')), tag: { person: '인물', org: '기관', event: '사건', concept: '경향' }[k] || k });
+      searchIndex.push({ kind: k, id: n.id, label: n.name, sub: n.name_ko || '', key: normKey([n.name, n.name_ko, n.id].concat(n.aliases || [], n.aliases_ko || []).join(' ')), tag: { person: '인물', org: '기관', event: '사건', concept: '경향' }[k] || k });
     });
-    worksList.forEach(function (w) { searchIndex.push({ kind: 'work', id: w.id, label: w.title, sub: w.title_ko || '', key: norm([w.title, w.title_ko, w.id].join(' ')), tag: '작품' }); });
+    worksList.forEach(function (w) { searchIndex.push({ kind: 'work', id: w.id, label: w.title, sub: w.title_ko || '', key: normKey([w.title, w.title_ko, w.id].join(' ')), tag: '작품' }); });
   }
   AAOS.search = function (q, limit) {
     q = norm(q.trim()); if (!q) return [];

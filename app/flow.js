@@ -46,7 +46,16 @@
       var tn = M.tenures(p.id), curSc = p.current && M.orgById[p.current.org] && M.orgById[p.current.org].schools[0];
       Object.keys(tn).forEach(function (sc) {
         if (!A.passSchool(sc)) return;
-        var segs = tn[sc].filter(function (s) { return (s.a != null || s.b != null) && A.passConf(s.conf); });
+
+        var offs = tn[sc].filter(function (s) { return !A.isObs(s.edge) && s.a != null && s.b != null; });
+        var segs = tn[sc].filter(function (s) {
+          if (!((s.a != null || s.b != null) && A.passConf(s.conf))) return false;
+          if (A.isObs(s.edge) && s.a != null) {
+            var ob = s.b != null ? s.b : s.a;
+            if (offs.some(function (f) { return f.org === s.org && s.a >= f.a - 0.01 && ob <= f.b + 0.01; })) return false;
+          }
+          return true;
+        });
         if (!segs.length) return;
         var lo = Infinity, hi = -Infinity;
         segs = segs.map(function (s) {
@@ -535,8 +544,8 @@
       Object.keys(tn).forEach(function (sc) { tn[sc].forEach(function (s) { if (s.a != null || s.b != null) has = true; }); });
       return !has;
     });
-    var lo = M.people.filter(function (p) { return A.isListOnly(p.id); }).length;
-    unplacedEl.innerHTML = (lo ? '<div class="flow-curnote">현직이지만 다른 인물과 이어진 기록이 없어 흐름도에 놓지 않은 인물 ' + lo + '명 · <button type="button" class="flow-curopen" data-curopen>현직 명단 열기</button></div>' : '') + '<details><summary>흐름도에 배치하지 않은 인물 ' + un.length + '명 (재직 연도가 데이터에 없음)</summary>' + un.map(function (p) { return '<a class="name" data-pid="' + esc(p.id) + '" tabindex="0">' + esc(p.name) + '</a>'; }).join(', ') + '</details>';
+    var lo = outPeople().length, loSp = outSplit();
+    unplacedEl.innerHTML = (lo ? '<div class="flow-curnote">다른 인물과 이어진 기록이 없어 흐름도 밖에 둔 인물 ' + lo + '명(현직 ' + loSp.cur.length + ' · 그 밖 ' + loSp.other.length + ') · <button type="button" class="flow-curopen" data-curopen>흐름도 밖 인물 열기</button></div>' : '') + '<details><summary>흐름도에 배치하지 않은 인물 ' + un.length + '명 (재직 연도가 데이터에 없음)</summary>' + un.map(function (p) { return '<a class="name" data-pid="' + esc(p.id) + '" tabindex="0">' + esc(p.name) + '</a>'; }).join(', ') + '</details>';
 
     if (changed && (changed.indexOf('sel') >= 0 || changed.indexOf('init') >= 0) && sel && sel.kind === 'person') {
       var its = L.byPid[sel.id];
@@ -596,47 +605,70 @@
 
   var clQ = '', clSc = '', clBuilt = false;
   function nrm(x) { return String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
-  function curRow(p, sc) {
-    var b = A.curBadge(p.id), units = curUnits(p, sc), on = !A.isListOnly(p.id);
-    return '<li><button type="button" class="cur-row" data-pid="' + esc(p.id) + '"><span class="cr-who"><span class="cr-name">' + esc(p.name) + '</span>' + (p.name_ko ? '<span class="cr-ko">' + esc(p.name_ko) + '</span>' : '') + '</span>' +
-      '<span class="cr-title">' + (b.rank ? esc(b.rank) + ' · ' : '') + esc(b.title) + (units.length ? ' · ' + esc(units.join(', ')) : '') + '</span>' +
-      '<span class="cr-badge"><span class="tag cur' + (b.vis ? ' vis' : '') + '">' + esc(b.label) + '</span>' + (on ? '<span class="cr-on">흐름도에도 표시</span>' : '') + '</span></button></li>';
+
+  function outPeople() { return M.people.filter(function (p) { return A.isOutside(p.id); }); }
+  function outSplit() { var o = outPeople(); return { cur: o.filter(function (p) { return p.current; }), other: o.filter(function (p) { return !p.current; }) }; }
+  function onFlowNow(p) {
+    if (A.isListOnly(p.id)) return false;
+    var tn = M.tenures(p.id), has = false;
+    Object.keys(tn).forEach(function (sc) { tn[sc].forEach(function (x) { if (x.a != null || x.b != null) has = true; }); });
+    return has;
   }
-  function curGroups() {
+  function curRow(p, sc, tab) {
+    var b = A.curBadge(p.id), units = curUnits(p, sc), on = onFlowNow(p), why = A.outReason(p.id);
+    var title = tab === 'cur' && b ? (b.rank ? esc(b.rank) + ' · ' : '') + esc(b.title) + (units.length ? ' · ' + esc(units.join(', ')) : '') : esc((p.field || []).join(', ') || (p.born ? p.born + ' –' + (p.died || '') : ''));
+    return '<li><button type="button" class="cur-row" data-pid="' + esc(p.id) + '"><span class="cr-who"><span class="cr-name">' + esc(p.name) + '</span>' + (p.name_ko ? '<span class="cr-ko">' + esc(p.name_ko) + '</span>' : '') + '</span>' +
+      '<span class="cr-title">' + title + '</span>' +
+      '<span class="cr-badge">' + (b ? '<span class="tag cur' + (b.vis ? ' vis' : '') + '">' + esc(b.label) + '</span>' : '') + '<span class="cr-why" title="' + esc(why.full) + '">' + esc(why.word) + '</span>' + (on ? '<span class="cr-on">흐름도에도 표시</span>' : '<span class="cr-on">흐름도에 놓지 않음</span>') + '</span></button></li>';
+  }
+  function curGroups(list, tab) {
     var groups = {};
-    M.people.filter(function (p) { return p.current; }).forEach(function (p) { var o = M.orgById[p.current.org], sc = (o && o.schools[0]) || '기타'; (groups[sc] = groups[sc] || []).push(p); });
+    list.forEach(function (p) {
+      var sc;
+      if (tab === 'cur') { var o = M.orgById[p.current.org]; sc = (o && o.schools[0]) || '기타'; } else sc = (p.schools && p.schools[0]) || '기타';
+      (groups[sc] = groups[sc] || []).push(p);
+    });
     return groups;
   }
   function buildCurShell() {
-    var cc = A.meta.current_counts || {}, total = M.people.filter(function (p) { return p.current; }).length;
-    curEl.innerHTML = '<div class="cl-head"><h2 id="clTitle" tabindex="-1">현직 명단</h2><button type="button" class="cl-close" data-curclose>닫기 (Esc)</button></div>' +
+    var cc = A.meta.current_counts || {}, sp = outSplit(), total = sp.cur.length + sp.other.length;
+    curEl.innerHTML = '<div class="cl-head"><h2 id="clTitle" tabindex="-1">흐름도 밖 인물</h2><button type="button" class="cl-close" data-curclose>닫기 (Esc)</button></div>' +
+      '<div class="cl-tabs" role="tablist" aria-label="흐름도 밖 인물 구분" id="clTabs"></div>' +
       '<div class="cl-mode" id="clMode"></div>' +
-      '<div class="cl-ctl"><input type="search" id="clSearch" class="cl-search" placeholder="이름 검색 (한글·영문)" autocomplete="off" aria-label="현직 명단에서 이름 검색">' +
-      '<div class="cl-sch" role="group" aria-label="학교 거름망"><button type="button" class="tg opt" data-clsc="" aria-pressed="true">전체</button><button type="button" class="tg opt" data-clsc="ETH" aria-pressed="false">ETH</button><button type="button" class="tg opt" data-clsc="EPFL" aria-pressed="false">EPFL</button><span class="cl-usi" title="USI는 공식 명단에 접근하지 못했습니다">USI · 명단 없음</span></div>' +
+      '<div class="cl-ctl"><input type="search" id="clSearch" class="cl-search" placeholder="이름 검색 (한글·영문)" autocomplete="off" aria-label="흐름도 밖 인물에서 이름 검색">' +
+      '<div class="cl-sch" role="group" aria-label="학교 거름망"><button type="button" class="tg opt" data-clsc="" aria-pressed="true">전체</button><button type="button" class="tg opt" data-clsc="ETH" aria-pressed="false">ETH</button><button type="button" class="tg opt" data-clsc="EPFL" aria-pressed="false">EPFL</button><button type="button" class="tg opt" data-clsc="USI" aria-pressed="false">USI</button></div>' +
       '<div class="cl-count" id="clCount" role="status" aria-live="polite"></div></div>' +
-      '<p class="cl-note">공식 교수 명단 기준, 확인일 ' + esc((cc.checked || []).join(', ') || '미기재') + ' · 매년 다시 확인합니다. 전체 ' + total + '명 중 흐름도에도 놓인 사람 ' + (cc.on_flow != null ? cc.on_flow : '?') + '명, 다른 인물과 이어진 기록이 없어 이 명단에만 있는 사람 ' + (cc.list_only != null ? cc.list_only : '?') + '명. USI는 공식 명단에 접근하지 못해 포함하지 않았습니다(“명단 없음”). 이름을 누르면 인물 패널이 열립니다. <button type="button" class="linkbtn" data-helplink="about:a12">설명 보기 →</button></p>' +
+      '<p class="cl-note" id="clNote"></p>' +
       '<div id="clBody"></div>';
     clBuilt = true;
   }
+  var clTab = (/[#&]clt=other\b/.test(location.hash) ? 'other' : 'cur');
   function fillCurList(state) {
-    var groups = curGroups(), q = nrm(clQ).trim(), q2 = q.replace(/\s+/g, ''), shown = 0, total = 0, h = '';
+    var sp = outSplit(), list0 = clTab === 'cur' ? sp.cur : sp.other, groups = curGroups(list0, clTab), q = A.normKey(clQ).trim(), q2 = q.replace(/\s+/g, ''), shown = 0, h = '';
+    var cc = A.meta.current_counts || {};
+    curEl.querySelector('#clTabs').innerHTML = [['cur', '현직', sp.cur.length], ['other', '그 밖', sp.other.length]].map(function (t) {
+      return '<button type="button" role="tab" class="cl-tab" data-cltab="' + t[0] + '" aria-selected="' + (clTab === t[0]) + '">' + t[1] + ' <b>' + t[2] + '</b></button>';
+    }).join('');
+    curEl.querySelector('#clNote').innerHTML = clTab === 'cur'
+      ? '공식 교수 명단 기준 현직 중, 다른 인물과 이어진 기록이 없어 흐름도에 놓지 않은 ' + sp.cur.length + '명입니다. 확인일 ' + esc((cc.checked || []).join(', ') || '미기재') + ' · 매년 다시 확인합니다. USI는 공식 명단에 접근하지 못해 포함하지 않았습니다. 이름 옆 글은 흐름도 밖에 있는 이유입니다. <button type="button" class="linkbtn" data-helplink="about:a12">설명 보기 →</button>'
+      : '현직 표지는 없지만 다른 인물과 이어진 기록을 공유하지 않는 ' + sp.other.length + '명입니다. 재직 연도가 있으면 흐름도에도 막대로 놓이고(“흐름도에도 표시”), 이 목록은 그 사람에게 닿는 길을 하나 더 둔 것입니다. 이름 옆 글은 흐름도 밖(고립 지표 isolated_shared)에 있는 이유입니다. <button type="button" class="linkbtn" data-helplink="about:a12">설명 보기 →</button>';
     C.schools.concat(Object.keys(groups).filter(function (k) { return C.schools.indexOf(k) < 0; })).forEach(function (sc) {
-      var list = groups[sc]; if (!list) return; total += list.length;
+      var list = groups[sc]; if (!list) return;
       if (clSc && sc !== clSc) return;
       list = list.filter(function (p) {
         if (!q) return true;
-        var o = M.orgById[p.current.org], k = nrm([p.name, p.name_ko, p.current.title, o ? o.name : ''].join(' '));
+        var o = p.current && M.orgById[p.current.org], k = A.normKey([p.name, p.name_ko, p.current ? p.current.title : '', o ? o.name : '', (p.aliases || []).join(' ')].join(' '));
         return k.indexOf(q) >= 0 || (q2 && k.replace(/\s+/g, '').indexOf(q2) >= 0);
       });
       if (!list.length) return;
-      list.sort(function (a, b) { var va = A.curBadge(a.id).vis ? 1 : 0, vb = A.curBadge(b.id).vis ? 1 : 0; return va - vb || a.name.localeCompare(b.name); });
+      list.sort(function (a, b) { var va = a.current && A.curBadge(a.id).vis ? 1 : 0, vb = b.current && A.curBadge(b.id).vis ? 1 : 0; return va - vb || a.name.localeCompare(b.name); });
       shown += list.length;
       var st = C.schoolStyle(sc);
-      h += '<details class="cl-group" open><summary>' + C.glyphSvg(st.shape, 14, st.color) + ' <b>' + esc(sc) + '</b> <span class="cl-n">' + list.length + '명</span></summary><ul>' + list.map(function (p) { return curRow(p, sc); }).join('') + '</ul></details>';
+      h += '<details class="cl-group" open><summary>' + C.glyphSvg(st.shape, 14, st.color) + ' <b>' + esc(sc) + '</b> <span class="cl-n">' + list.length + '명</span></summary><ul>' + list.map(function (p) { return curRow(p, sc, clTab); }).join('') + '</ul></details>';
     });
-    if (!shown) h = '<p class="cl-none">조건에 맞는 현직 인물이 없습니다.</p>';
+    if (!shown) h = '<p class="cl-none">조건에 맞는 인물이 없습니다.</p>';
     curEl.querySelector('#clBody').innerHTML = h;
-    curEl.querySelector('#clCount').textContent = (q || clSc ? '결과 ' + shown + '명 / 전체 ' + total + '명' : '전체 ' + total + '명');
+    curEl.querySelector('#clCount').textContent = (q || clSc ? '결과 ' + shown + '명 / 이 탭 ' + list0.length + '명' : '이 탭 ' + list0.length + '명 · 전체 ' + (sp.cur.length + sp.other.length) + '명');
     curEl.querySelectorAll('[data-clsc]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.clsc === clSc); });
     var on = !!state.filters.current;
     curEl.querySelector('#clMode').innerHTML = '<span class="cl-modetxt">흐름도: 현직 인물만 보기 <b>' + (on ? '켜짐' : '꺼짐') + '</b></span> <button type="button" class="tg opt" data-curtoggle aria-pressed="' + on + '">' + (on ? '끄기' : '켜기') + '</button>';
@@ -653,13 +685,14 @@
 
   A.registerView('flow', {
     mount: function (el) {
-      el.innerHTML = '<div class="flow-wrap" id="flowWrap"><svg id="flowHead" class="flow-head" xmlns="http://www.w3.org/2000/svg" aria-label="연도 축과 사건"></svg><svg id="flowSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="1950–2026 학교별 재직 흐름도"></svg><div class="flow-unplaced" id="flowUnplaced"></div></div><div class="flow-curlist" id="flowCur" role="region" aria-label="현직 명단" hidden></div>' +
+      el.innerHTML = '<div class="flow-wrap" id="flowWrap"><svg id="flowHead" class="flow-head" xmlns="http://www.w3.org/2000/svg" aria-label="연도 축과 사건"></svg><svg id="flowSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="1950–2026 학교별 재직 흐름도"></svg><div class="flow-unplaced" id="flowUnplaced"></div></div><div class="flow-curlist" id="flowCur" role="region" aria-label="흐름도 밖 인물" hidden></div>' +
         '<svg width="0" height="0" style="position:absolute"><defs><pattern id="legHat" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#EE8D6C" stroke-width="1.9"/></pattern><pattern id="legDot" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.8" fill="#BAC468"/></pattern><pattern id="legBarD" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#8E3720"/><line x1="0" y1="0" x2="0" y2="6" stroke="#F1EAD8" stroke-width="2"/></pattern></defs></svg>';
       wrap = el.querySelector('#flowWrap'); headSvg = el.querySelector('#flowHead'); svg = el.querySelector('#flowSvg'); unplacedEl = el.querySelector('#flowUnplaced'); curEl = el.querySelector('#flowCur');
       el.addEventListener('click', function (e) {
         if (e.target.closest('[data-curopen]')) { A.setCurList(true); return; }
         if (e.target.closest('[data-curclose]')) { A.setCurList(false); var cb0 = document.querySelector('[data-curlist]'); if (cb0) cb0.focus(); return; }
         var ct = e.target.closest('[data-curtoggle]'); if (ct) { A.setFilters({ current: !A.state.filters.current }); return; }
+        var ctab = e.target.closest('[data-cltab]'); if (ctab) { clTab = ctab.dataset.cltab; fillCurList(A.state); return; }
         var cs = e.target.closest('[data-clsc]'); if (cs) { clSc = cs.dataset.clsc; fillCurList(A.state); return; }
         var hl = e.target.closest('[data-helplink]'); if (hl) { A.helpJump(hl.dataset.helplink); return; }
         var cr = e.target.closest('.cur-row'); if (cr) { if (window.matchMedia && window.matchMedia('(max-width:800px)').matches) A.setCurList(false); A.select('person', cr.dataset.pid); return; }
