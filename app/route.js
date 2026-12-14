@@ -11,6 +11,7 @@
   A.routeLabel = function (id) { return byId[id] ? byId[id].label : ''; };
   function chip(c) { return c ? '<span class="chip ' + esc(c) + '" title="확신도 ' + esc(c) + '">' + esc(c) + '</span>' : ''; }
   function tag(kind) {
+    if (kind === 'aaos') return '';
     if (kind === 'interp') return '<span class="tag int">해석</span>';
     if (kind === 'status') return '<span class="tag inq" title="기관에 문의한 상태입니다. 아직 확인된 사실이 아닙니다">문의 중</span>';
     return '<span class="tag fact">사실</span>';
@@ -24,6 +25,7 @@
     return out.join(' · ');
   }
   function sentHtml(s, withNums) {
+    if (s.kind === 'aaos') return aaosItem(s);
     var h = '<p class="ps ' + esc(s.kind) + (s.sub ? ' sub' : '') + '" data-kind="' + esc(s.kind) + '">' + tag(s.kind) + chip(s.conf) + esc(s.text);
     if (s.kind === 'interp' && s.said_by) h += ' <span class="note">· 말한 이: ' + esc(byWho(s.said_by)) + '</span>';
     if (withNums && s.src && s.src.length) h += ' ' + srcNums(s.src);
@@ -32,12 +34,25 @@
   }
 
 
+  function aaosItem(s) { return '<li class="ai">' + (s.label ? '<b>' + esc(s.label) + ':</b> ' : '') + esc(s.text) + '</li>'; }
+  function aaosBox(title, items, id, withGroups) {
+    var body = '', last = null, open = false;
+    items.forEach(function (s) {
+      if (withGroups && s.group !== last) { if (open) body += '</ul>'; body += '<div class="ag">' + esc(s.group || '') + '</div><ul>'; open = true; last = s.group; }
+      else if (!open) { body += '<ul>'; open = true; }
+      body += aaosItem(s);
+    });
+    if (open) body += '</ul>';
+    return '<aside class="aaosbox"' + (id ? ' id="' + id + '"' : '') + ' aria-label="aaos의 정리"><h3>' + esc(title) + '</h3><p class="cap">출처가 아니라 aaos 운영자의 정리입니다.</p>' + body + '</aside>';
+  }
+
+
   A.profileBox = function (n) {
     var p = n && n.profile; if (!p || !p.sentences || !p.sentences.length) return '';
     var h = '<section class="profile" aria-label="소개"><h3>소개 <span class="note"> aaos 운영자 · 확인 ' + esc(p.checked || '') + '</span></h3>';
     if (p.headline) h += '<div class="phead">' + esc(p.headline) + '</div>';
     h += p.sentences.map(function (s) { return sentHtml(s, false); }).join('');
-    if (p.footnote) h += '<p class="note">' + esc(p.footnote) + '</p>';
+    if (p.footnote) h += '<p class="note fn">' + esc(p.footnote) + '</p>';
     if (p.more && p.more.length) {
       h += '<div class="pmore"><b>더 읽기</b> ' + p.more.map(function (m) {
         if (m.route && byId[m.route]) return '<button type="button" class="linkbtn" data-rt="' + esc(m.route) + '">' + esc(m.label) + ' →</button>';
@@ -72,6 +87,18 @@
 
 
   function sec(id, title, body) { return '<section class="rtsec" id="' + id + '"><h3>' + title + '</h3>' + body + '</section>'; }
+
+  function overviewHtml(r) {
+    var ev = !!A.state.ev;
+    var tog = '<button type="button" class="evtog" data-evtog aria-pressed="' + ev + '">근거 보기</button>';
+    var body = (r.overview || []).map(function (pp) {
+      var nums = {}; pp.sentences.forEach(function (s) { (s.src || []).forEach(function (n) { nums[n] = 1; }); });
+      var list = Object.keys(nums).map(Number).sort(function (a, b) { return a - b; });
+      if (ev) return '<div class="ovp ev">' + pp.sentences.map(function (s) { return sentHtml(s, true); }).join('') + '</div>';
+      return '<p class="prose">' + pp.sentences.map(function (s) { return esc(s.text); }).join(' ') + (list.length ? ' ' + srcNums(list) : '') + '</p>';
+    }).join('');
+    return '<div class="evbar">' + tog + '<span class="note">문장마다 사실·해석 표지와 확신도를 봅니다.</span></div>' + body;
+  }
   function peopleHtml(r) {
     return '<ol class="rtpeople">' + r.people.map(function (p) {
       var names = p.names.map(function (x) {
@@ -92,11 +119,8 @@
       return '<li><button type="button" class="linkbtn" data-rtmap="' + esc(w.work) + '">' + esc(w.title) + ' → 지도</button> ' + chip(w.conf) + '<span class="note">' + esc(w.who) + '</span>' + (w.memo ? sentHtml(w.memo, false) : '') + '</li>';
     }).join('') + '</ul>';
   }
-  function gapsHtml(r) {
-    var out = '', last = null;
-    r.gaps.forEach(function (s) { if (s.group !== last) { out += '<h4>' + esc(s.group || '') + '</h4>'; last = s.group; } out += sentHtml(s, true); });
-    return '<p class="note">이 아래 문장은 aaos가 이 경로의 근거 상태를 스스로 평가한 해석입니다.</p>' + out;
-  }
+
+  function gapsHtml(r) { return aaosBox('aaos의 정리', r.gaps, 'rt-gapbox', true); }
   function sourcesHtml(r) {
     return '<ol class="rtsrc">' + r.sources.map(function (s) {
       var h = '<li id="rtsrc-' + esc(s.n) + '" data-n="' + esc(s.n) + '"><span class="srcnum">' + esc(s.n) + '</span> ' + esc(s.label) + (s.url ? ' ' + ext(s.url, '링크 ↗') : '') + (s.alt_url ? ' · ' + ext(s.alt_url, (s.alt_label || '다른 링크') + ' ↗') : '');
@@ -108,7 +132,8 @@
     return '<div class="pg pg-route"><p class="note"><button type="button" class="linkbtn" data-rtlist>← 학습 경로 목록</button></p>' +
       '<h2 tabindex="-1">' + esc(r.label) + ' — ' + esc(r.title) + ' <span class="note">(' + esc(r.period) + ')</span></h2>' +
       '<p class="note"> aaos 운영자 · 확인 ' + esc(r.checked || '') + ' · 표지 <span class="tag fact">사실</span> 실선 / <span class="tag int">해석</span> 점선, 확신도 ' + chip('A') + chip('B') + chip('C') + ', [번호]는 맨 아래 출처 표.</p>' +
-      sec('rt-summary', '개요', r.summary.map(function (s) { return sentHtml(s, true); }).join('')) +
+      sec('rt-summary', '개요 <span class="note">이야기로 읽기</span>', overviewHtml(r)) +
+      (r.lead || (r.aaos_box && r.aaos_box.length) ? aaosBox('aaos의 정리', (r.lead ? [r.lead] : []).concat(r.aaos_box || []), 'rt-aaosbox', false) : '') +
       sec('rt-people', '인물 순서 <span class="note">이름을 누르면 인물 패널</span>', peopleHtml(r)) +
       sec('rt-details', '문장별 설명', detailsHtml(r)) +
       sec('rt-works', '지도에서 볼 건물', worksHtml(r)) +
@@ -127,6 +152,7 @@
     var t;
     if ((t = e.target.closest('[data-rt]'))) { A.openRoute(t.dataset.rt); return; }
     if (e.target.closest('[data-rtlist]')) { A.openRoute(''); return; }
+    if (e.target.closest('[data-evtog]')) { A.setEvidence(!A.state.ev); return; }
     if ((t = e.target.closest('[data-srcjump]'))) { var el = document.getElementById('rtsrc-' + t.dataset.srcjump); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('hl'); setTimeout(function () { el.classList.remove('hl'); }, 2400); } return; }
     if ((t = e.target.closest('[data-rtmap]'))) { var w = t.dataset.rtmap; A.enter('map', ''); A.select('work', w); if (A.mapFocus) A.mapFocus(w); return; }
   });

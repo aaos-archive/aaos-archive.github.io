@@ -267,7 +267,7 @@
   var VIEWS = ['flow', 'net', 'map'];
   var SEL_KEY = { person: 'p', concept: 'c', event: 'e', org: 'o', work: 'w' };
   var DEF_FILTERS = function () { return { schools: SCHOOLS.slice(), interp: true, conf: { A: true, B: true, C: true }, leads: false, current: false, sz: 'eq' }; };
-  var state = { view: 'flow', page: '', rt: '', fromRt: '', sel: null, route: '', filters: DEF_FILTERS(), curList: false };
+  var state = { view: 'flow', page: '', rt: '', ev: false, fromRt: '', sel: null, route: '', filters: DEF_FILTERS(), curList: false };
   var listeners = { change: [] };
   AAOS.state = state;
   AAOS.on = function (ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); };
@@ -285,7 +285,7 @@
   }
   function serialize() {
     if (state.page === 'about') return 'v=about';
-    if (state.page === 'route') return state.rt ? 'rt=' + encodeURIComponent(state.rt) : 'v=route';
+    if (state.page === 'route') return state.rt ? 'rt=' + encodeURIComponent(state.rt) + (state.ev ? '&ev=1' : '') : 'v=route';
     if (state.page === 'intro') return '';
     var q = ['v=' + state.view];
     if (state.sel) q.push(SEL_KEY[state.sel.kind] + '=' + encodeURIComponent(state.sel.id));
@@ -304,7 +304,7 @@
   }
   function parseHash() {
     var q = new URLSearchParams(location.hash.replace(/^#/, ''));
-    var s = { view: 'flow', page: '', rt: '', fromRt: '', sel: null, route: '', filters: DEF_FILTERS(), curList: false };
+    var s = { view: 'flow', page: '', rt: '', ev: q.get('ev') === '1', fromRt: '', sel: null, route: '', filters: DEF_FILTERS(), curList: false };
     var v = q.get('v'); if (VIEWS.indexOf(v) >= 0) s.view = v;
     var rtq = q.get('rt');
     if (v === 'about') s.page = 'about';
@@ -326,7 +326,7 @@
     if (q.get('cl') === '1' && s.view === 'flow' && s.page !== 'about') s.curList = true;
     return s;
   }
-  function applyParsed(s) { state.fromRt = s.fromRt || ''; state.view = s.view; state.page = s.page; state.rt = s.rt || ''; state.sel = s.sel; state.route = s.route; state.filters = s.filters; state.curList = !!s.curList; }
+  function applyParsed(s) { state.ev = !!s.ev; state.fromRt = s.fromRt || ''; state.view = s.view; state.page = s.page; state.rt = s.rt || ''; state.sel = s.sel; state.route = s.route; state.filters = s.filters; state.curList = !!s.curList; }
   function pushHash(replace) {
     var q = serialize(), h = q ? '#' + q : '';
     if (location.hash === h) return;
@@ -376,6 +376,13 @@
     if (p === state.page) return;
     state.page = p; if (p !== 'route') state.rt = ''; pushHash(false); emit(p ? ['page'] : ['page', 'view', 'resize']);
     if (p) { var pe = document.getElementById('page'); if (pe) { pe.scrollTop = 0; var h = pe.querySelector('h2'); if (h) h.focus({ preventScroll: true }); } }
+  };
+
+  AAOS.setEvidence = function (on) {
+    on = !!on; if (on === state.ev) return;
+    var pe = document.getElementById('page'), top = pe ? pe.scrollTop : 0, wy = window.scrollY;
+    state.ev = on; pushHash(true); emit(['page']);
+    if (pe) pe.scrollTop = top; window.scrollTo(0, wy);
   };
 
   AAOS.openRoute = function (id) {
@@ -1121,7 +1128,7 @@
     if (!pageEl) return;
     pageEl.hidden = !state.page;
     if (!state.page) { pageEl.innerHTML = ''; pageEl.dataset.page = ''; return; }
-    var pkey = state.page + '|' + state.rt;
+    var pkey = state.page + '|' + state.rt + '|' + (state.ev ? 1 : 0);
     if (pageEl.dataset.page === pkey) return;
     pageEl.dataset.page = pkey;
     var fn = state.page === 'about' ? AAOS.aboutHtml : state.page === 'route' ? function () { return AAOS.routeHtml(state.rt); } : AAOS.introHtml;
