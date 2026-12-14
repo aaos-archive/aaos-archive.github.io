@@ -59,7 +59,7 @@
         if (!segs.length) return;
         var lo = Infinity, hi = -Infinity;
         segs = segs.map(function (s) {
-          var o = { a: s.a, b: s.b, ab: s.from_basis, bb: s.to_basis, conf: s.conf, type: s.type };
+          var o = { a: s.a, b: s.b, ab: s.from_basis, bb: s.to_basis, conf: s.conf, type: s.type, role: (s.edge && s.edge.role) || null };
           o.da = s.a != null ? s.a : s.b - 4;
           o.db = s.b != null ? s.b : Math.min(s.a + 6, Y1);
           if (s.b == null && s.a != null && p.current && sc === curSc) o.db = 2026.95;
@@ -68,8 +68,8 @@
           lo = Math.min(lo, o.da); hi = Math.max(hi, o.db);
           return o;
         });
-        var ns = C.nameSize(p.id);
-        items.push({ pid: p.id, school: sc, segs: segs, lo: lo, hi: hi, size: ns.px, tier: ns.tier, text: p.name.toUpperCase(), cur: !!(p.current && sc === curSc) });
+        var ns = C.flowSize(p.id);
+        items.push({ pid: p.id, school: sc, segs: segs, lo: lo, hi: hi, size: ns.px, tier: ns.tier, cnt: ns.count, text: p.name.toUpperCase(), cur: !!(p.current && sc === curSc) });
       });
     });
     return items;
@@ -396,6 +396,8 @@
         var p = M.byId[it.pid], isel = sel && sel.kind === 'person' && sel.id === it.pid, segs = '', rc = it.rc;
         it.segs.forEach(function (s) {
           var cs = C.confStyle(s.conf), op = cs.opacity, sw = s.conf === 'A' ? 2 : s.conf === 'B' ? 1.7 : 1.4, ly = rc + 6;
+          var lec = s.role === 'lecturer' || s.role === 'guest_lecturer', lda = '';
+          if (lec) { sw = Math.max(1, sw * .55); lda = ' stroke-dasharray="4 3"'; }
           var xa = xs(s.da), xb = xs(s.db);
           if (s.point) {
             var px = xs(s.a);
@@ -408,7 +410,7 @@
             var sa = ka, sb = kb;
             if (s.ab === 'inferred') { sa = ka + cap; g += '<line x1="' + ka + '" x2="' + sa + '" y1="' + ly + '" y2="' + ly + '" stroke="' + P.paper + '" stroke-width="' + sw + '" stroke-dasharray="3 3"/>'; }
             if (s.bb === 'inferred') { sb = kb - cap; g += '<line x1="' + sb + '" x2="' + kb + '" y1="' + ly + '" y2="' + ly + '" stroke="' + P.paper + '" stroke-width="' + sw + '" stroke-dasharray="3 3"/>'; }
-            if (sb > sa) g += '<line x1="' + sa + '" x2="' + sb + '" y1="' + ly + '" y2="' + ly + '" stroke="' + P.paper + '" stroke-width="' + sw + '"/>';
+            if (sb > sa) g += '<line x1="' + sa + '" x2="' + sb + '" y1="' + ly + '" y2="' + ly + '" stroke="' + P.paper + '" stroke-width="' + sw + '"' + lda + '/>';
           } else if (s.b == null) {
             var n = 6, w = (xb - ka) / n;
             for (var i = 0; i < n; i++) g += '<line x1="' + (ka + i * w) + '" x2="' + (ka + (i + 1) * w - .5) + '" y1="' + ly + '" y2="' + ly + '" stroke="' + P.paper + '" stroke-width="' + sw + '" opacity="' + ((1 - i / n) * (i === 0 ? 1 : .85)) + '"/>';
@@ -430,7 +432,7 @@
           mk += '<g class="flow-outside" data-c="' + esc(cc.c.id) + '"><title>' + esc(cc.c.name) + ' 구성원(귀속) — 기간 밖 위치</title><circle cx="' + mx.toFixed(1) + '" cy="' + (rc - 2) + '" r="6" fill="' + P.ink + '" opacity=".85"/><circle cx="' + mx.toFixed(1) + '" cy="' + (rc - 2) + '" r="6" fill="url(#hat-' + cc.c.id + ')" stroke="' + cs.color + '" stroke-width="1.8" stroke-dasharray="' + cs.dash + '" stroke-linecap="' + cs.cap + '"/></g>';
         });
         o += '<g class="lab flow-lab' + focusDim(it.pid) + '" data-pid="' + esc(it.pid) + '" tabindex="0" role="button" aria-label="' + esc(p.name) + '">' +
-          '<title>' + esc(p.name) + (p.name_ko ? ' · ' + esc(p.name_ko) : '') + ' · ' + it.school + ' · 기록된 관계 ' + M.degree(it.pid) + '건</title>' +
+          '<title>' + esc(p.name) + (p.name_ko ? ' · ' + esc(p.name_ko) : '') + ' · ' + it.school + ' · ' + (AAOS.state.filters.sz === 'desc' ? '후속 계보 ' + it.cnt + '명' : '기록된 관계 ' + M.degree(it.pid) + '건') + '</title>' +
           '<rect class="hit" x="' + (it.x0 - 4).toFixed(1) + '" y="' + (rc - 14) + '" width="' + (w + 8).toFixed(1) + '" height="24" fill="' + (isel ? 'rgba(241,234,216,.2)' : 'transparent') + '" stroke="' + (isel ? P.paper : 'none') + '" stroke-width="1.6" rx="5"/>' +
           '<text x="' + it.x0.toFixed(1) + '" y="' + (rc + 2) + '" font-size="' + it.size + '" font-weight="600" letter-spacing=".02em" fill="' + P.paper + '" stroke="' + P.ink + '" stroke-width="2.6" stroke-linejoin="round" paint-order="stroke">' + esc(it.text) + '</text>' + curTag(it) + mk + segs + '</g>';
       });
@@ -585,6 +587,7 @@
     var P2 = P;
     var dia = function (f) { return '<svg width="22" height="16"><path d="' + C.glyphPath('diamond', 11, 8, 6.5) + '" fill="' + (f ? P2.brick : P2.paper) + '" stroke="' + (f ? P2.brick : P2.ink) + '" stroke-width="1.6"/></svg>'; };
     return '<div><svg width="46" height="16"><rect width="46" height="16" rx="4" fill="#171512"/><rect x="6" y="4" width="34" height="8" fill="none" stroke="#F1EAD8" stroke-width="1.8"/></svg><span>막대를 감싼 상자 = 학교·학과의 장(長)을 지낸 기간(directed)</span></div>' +
+      '<div><svg width="46" height="16"><rect width="46" height="16" rx="4" fill="#171512"/><line x1="3" x2="43" y1="8" y2="8" stroke="#F1EAD8" stroke-width="2"/><line x1="3" x2="43" y1="12" y2="12" stroke="#F1EAD8" stroke-width="1.1" stroke-dasharray="4 3"/></svg><span>위 실선 = 교수 재직, 아래 가는 점선 = 강사·객원 강사(lecturer, guest_lecturer). 직위 원문은 패널에 적힘. 강사 기록이 없는 인물은 모두 실선</span></div>' +
       '<div><svg width="46" height="16"><rect width="46" height="16" rx="4" fill="#171512"/><text x="3" y="12" font-size="11" fill="#F1EAD8" font-weight="600">NAME</text></svg><span>검은 band = 학교, 폭 = 그 무렵 이름이 놓인 재직 인원. 이름 아래 막대 = 재직 기간(점선 끝 = 연도 추정, 흐려지는 끝 = 연도 미기재)</span></div>' +
       '<div><svg width="46" height="16"><path d="M2 12 Q22 -2 44 11" fill="none" stroke="#EE8D6C" stroke-opacity=".5" stroke-width="1.6"/></svg><span>옅은 곡선 = 인물 간 계보·협업 관계(조교·지도·수학·파트너·공저). 이름이나 경로를 고르면 그 선만 진해집니다. 점선 = 해석</span></div>' +
       '<div>' + dia(true) + dia(false) + '<span>번호 마름모 = 사건(세로선). 채움 = 경향을 정의한 전시</span></div>' +

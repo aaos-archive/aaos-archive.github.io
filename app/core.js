@@ -86,6 +86,46 @@
   var tierCount = [0, 0, 0, 0];
   people.forEach(function (p) { tierCount[sizeTier(p.id) - 1]++; });
 
+
+  var DESC_CUTS = [1, 3, 6];
+  var descRaw = null;
+  function isPersonish(id) { var n = byId[id]; return !!n && (n.kind === 'person' || n.kind === 'stub'); }
+  function descBuild() {
+    descRaw = {};
+    var offFounders = {}, offWorkers = {};
+    function add(x, y, rel, via, confs) { if (x === y) return; (descRaw[x] = descRaw[x] || []).push({ y: y, rel: rel, via: via, confs: confs }); }
+    edges.forEach(function (e) {
+      var t = e.type, o = orgById[e.target];
+      if ((t === 'assistant_of' || t === 'diploma_under') && isPersonish(e.source_id) && isPersonish(e.target)) add(e.target, e.source_id, t, null, [e.conf]);
+      else if ((t === 'founded' || t === 'partner_of') && o && o.org_kind === 'office' && isPersonish(e.source_id)) (offFounders[e.target] = offFounders[e.target] || []).push(e);
+      else if (t === 'worked_at' && o && o.org_kind === 'office' && isPersonish(e.source_id)) (offWorkers[e.target] = offWorkers[e.target] || []).push(e);
+    });
+    Object.keys(offFounders).forEach(function (oid) {
+      (offWorkers[oid] || []).forEach(function (w) { offFounders[oid].forEach(function (f) { add(f.source_id, w.source_id, 'office', oid, [f.conf, w.conf]); }); });
+    });
+  }
+
+  function descendants(id) {
+    if (!descRaw) descBuild();
+    var by = {}, out = [];
+    (descRaw[id] || []).forEach(function (r) {
+      if (!r.confs.every(function (c) { return AAOS.passConf(c); })) return;
+      var o = by[r.y]; if (!o) { o = by[r.y] = { id: r.y, rels: [], vias: [] }; out.push(o); }
+      if (o.rels.indexOf(r.rel) < 0) o.rels.push(r.rel);
+      if (r.via && o.vias.indexOf(r.via) < 0) o.vias.push(r.via);
+    });
+    return out;
+  }
+  function descTier(c) { var t = 1; for (var i = 0; i < DESC_CUTS.length; i++) if (c >= DESC_CUTS[i]) t = i + 2; return t; }
+
+  function flowSize(id) {
+    if (state.filters.sz === 'desc') { var c = descendants(id).length, t = descTier(c); return { tier: t, px: SIZE_PX[t - 1], count: c }; }
+    var ns = nameSize(id); return { tier: ns.tier, px: ns.px, count: ns.degree };
+  }
+  function descTierCounts() { var tc = [0, 0, 0, 0]; people.forEach(function (p) { tc[descTier(descendants(p.id).length) - 1]++; }); return tc; }
+  var ROLE_KO = { lecturer: '강사', guest_lecturer: '객원 강사', visiting: '객원 교수' };
+  function roleLabel(e) { return e && e.role && ROLE_KO[e.role] ? ROLE_KO[e.role] + (e.role_as_stated ? '(' + e.role_as_stated + ')' : '') : ''; }
+
   var TYPE_KO = {
 
     assistant_of: '조교로 일함', diploma_under: '지도로 졸업설계를 함', phd_under: '지도로 박사 과정을 밟음', studied_at: '수학함',
@@ -225,7 +265,7 @@
 
   var VIEWS = ['flow', 'net', 'map'];
   var SEL_KEY = { person: 'p', concept: 'c', event: 'e', org: 'o', work: 'w' };
-  var DEF_FILTERS = function () { return { schools: SCHOOLS.slice(), interp: true, conf: { A: true, B: true, C: true }, leads: false, current: false }; };
+  var DEF_FILTERS = function () { return { schools: SCHOOLS.slice(), interp: true, conf: { A: true, B: true, C: true }, leads: false, current: false, sz: 'deg' }; };
   var state = { view: 'flow', page: '', sel: null, route: '', filters: DEF_FILTERS(), curList: false };
   var listeners = { change: [] };
   AAOS.state = state;
@@ -255,6 +295,7 @@
     if (cf !== 'ABC') q.push('cf=' + (cf || '-'));
     if (f.leads) q.push('l=1');
     if (f.current) q.push('cur=1');
+    if (f.sz === 'desc') q.push('sz=desc');
     if (state.curList && state.view === 'flow') q.push('cl=1');
     return q.join('&');
   }
@@ -274,6 +315,7 @@
     if (q.has('cf')) { var cf = q.get('cf'); s.filters.conf = { A: cf.indexOf('A') >= 0, B: cf.indexOf('B') >= 0, C: cf.indexOf('C') >= 0 }; }
     if (q.get('l') === '1') s.filters.leads = true;
     if (q.get('cur') === '1') s.filters.current = true;
+    if (q.get('sz') === 'desc') s.filters.sz = 'desc';
     if (q.get('cl') === '1' && s.view === 'flow' && s.page !== 'about') s.curList = true;
     return s;
   }
@@ -291,8 +333,24 @@
     if (kind == null || id == null) state.sel = null;
     else { if (!kindOfId(id)) return; state.sel = { kind: kind === 'stub' ? 'person' : kind, id: id }; }
     pushHash(false); emit(['sel']);
-    if (state.sel && window.matchMedia && window.matchMedia('(max-width:800px)').matches && panelEl) { panelEl.scrollTop = 0; panelEl.scrollIntoView({ block: 'start' }); requestAnimationFrame(function () { panelEl.scrollIntoView({ block: 'start' }); }); }
+    if (state.sel) scrollToPanel();
   };
+
+  function scrollToPanel() {
+    if (!isMobile() || !panelEl) return;
+    panelEl.scrollTop = 0; panelEl.scrollIntoView({ block: 'start' }); requestAnimationFrame(function () { panelEl.scrollIntoView({ block: 'start' }); });
+  }
+  AAOS.scrollToPanel = scrollToPanel;
+
+  function backToView() {
+    var s = state.sel, host = document.getElementById('viewhost'), v = document.getElementById('view-' + state.view), el = null;
+    if (s && v) {
+      var q = (window.CSS && CSS.escape) ? CSS.escape(s.id) : String(s.id).replace(/"/g, '');
+      el = v.querySelector('.flow-lab[data-pid="' + q + '"], [data-pid="' + q + '"], .flow-con[data-c="' + q + '"], [data-c="' + q + '"], [data-id="' + q + '"], [data-ev="' + q + '"]');
+    }
+    (el || host).scrollIntoView({ block: el ? 'center' : 'start' });
+    if (!el && host) host.scrollIntoView({ block: 'start' });
+  }
   AAOS.clearSelection = function () { AAOS.select(null); };
 
   AAOS.helpJump = function (to) {
@@ -325,6 +383,7 @@
     if (patch.conf) f.conf = Object.assign({}, f.conf, patch.conf);
     if (patch.leads != null) f.leads = !!patch.leads;
     if (patch.current != null) f.current = !!patch.current;
+    if (patch.sz) f.sz = patch.sz === 'desc' ? 'desc' : 'deg';
     pushHash(true); emit(['filters']);
   };
 
@@ -418,7 +477,7 @@
   AAOS.codes = {
     schools: SCHOOLS, schoolStyle: schoolStyle, personStyle: personStyle, nodeShape: nodeShape,
     confStyle: confStyle, lineStyle: lineStyle, isInterp: isInterp, glyphPath: glyphPath, glyphSvg: glyphSvg,
-    nameSize: nameSize, sizeCuts: SIZE_CUTS, sizePx: SIZE_PX, tierCounts: tierCount.slice(), typeKo: typeKo, attrKo: ATTR_KO,
+    nameSize: nameSize, flowSize: flowSize, descendants: descendants, descTierCounts: descTierCounts, descCuts: DESC_CUTS, roleLabel: roleLabel, sizeCuts: SIZE_CUTS, sizePx: SIZE_PX, tierCounts: tierCount.slice(), typeKo: typeKo, attrKo: ATTR_KO,
     palette: { paper: '#F1EAD8', paper2: '#E6DDC4', ink: '#171512', muted: '#554E40', olive: '#56652A', brick: '#8E3720', oliveL: '#BAC468', brickL: '#EE8D6C' },
 
     conceptStyle: function (cid) {
@@ -516,7 +575,7 @@
     diploma_under: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + '의 지도로 졸업설계를 함' + c.ctx; },
     phd_under: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + '의 지도로 박사 과정을 밟음' + c.ctx; },
     studied_at: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + '에서 수학함' + c.ctx; },
-    taught_at: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + '에서 가르침' + c.ctx; },
+    taught_at: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + (c.role ? '에서 ' + esc(c.role) + '(으)로 가르침' : '에서 가르침') + c.ctx; },
     worked_at: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + '에서 근무함' + c.ctx; },
     founded: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + jo(T, '을/를') + ' 설립함' + c.ctx; },
     directed: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + '의 장(長)을 지냄' + c.ctx; },
@@ -547,7 +606,7 @@
     function mk(id) { var raw = byId[id] ? byId[id].name : (textById[id] ? textById[id].title : id); return { r: raw, h: id === selfId ? '<b>' + esc(raw) + '</b>' : selLink(id, raw) }; }
     var S = mk(sid), T = (extra && extra.T) || mk(tid);
     var parts = (extra && extra.parts) || [];
-    var c = { ctx: '', concept: !!(tn && tn.kind === 'concept'), by: e.attributed_by, attr: e.attribution, labelKo: e.label_ko, ckind: (tn && tn.concept_kind === 'group') ? '그룹' : '경향' };
+    var c = { ctx: '', concept: !!(tn && tn.kind === 'concept'), by: e.attributed_by, attr: e.attribution, labelKo: e.label_ko, ckind: (tn && tn.concept_kind === 'group') ? '그룹' : '경향', role: e.type === 'taught_at' ? roleLabel(e) : '' };
     if (!extra || !extra.parts) {
       if ((e.type === 'assistant_of' || e.type === 'diploma_under' || e.type === 'phd_under') && byId[sid] && byId[tid]) {
         var a = byId[sid].schools || [], b = byId[tid].schools || [], both = a.filter(function (x) { return b.indexOf(x) >= 0; });
@@ -618,7 +677,7 @@
       if (out && t === 'associated_with' && tn && tn.kind === 'concept') { cand.push({ rank: 2, e: e, out: out }); return; }
       if (out && (t === 'participated_in' || t === 'curated') && defEventSet[e.target]) { cand.push({ rank: 2, e: e, out: out }); return; }
       if (out && TENURE_TYPES[t] && orgById[e.target] && orgById[e.target].schools && orgById[e.target].schools.length) {
-        var sc = orgById[e.target].schools[0]; (tenureBy[sc] = tenureBy[sc] || []).push(e); return;
+        var sc = orgById[e.target].schools[0], lk = (e.role === 'lecturer' || e.role === 'guest_lecturer') ? sc + '|lect' : sc; (tenureBy[lk] = tenureBy[lk] || []).push(e); return;
       }
       if (t === 'partner_of' || t === 'coauthored_with') { cand.push({ rank: 4, e: e, out: out }); return; }
       if (t === 'associated_with') { cand.push({ rank: 5, e: e, out: out }); return; }
@@ -629,11 +688,11 @@
       var pool = official ? sp.rest : tenureBy[sc];
       var es = pool.slice().sort(cmpEdge), best = es[0], yrs = [];
       es.slice().sort(function (a, b) { return (yStart(a.from || a.to) || 9999) - (yStart(b.from || b.to) || 9999); }).forEach(function (e) { var y = yShort(e); if (y) y = y.replace(/^–/, '?–').replace(/–$/, '–?'); if (y && yrs.indexOf(y) < 0) yrs.push(y); });
-      cand.push({ rank: 3, e: best, out: true, tenure: { school: sc, years: obsOnly ? [] : yrs, n: es.length, obs: obsGs, rest: sp.rest, obsOnly: obsOnly, obsYears: obsOnly ? obsYears(tenureBy[sc]) : '' } });
+      cand.push({ rank: 3, lect: /\|lect$/.test(sc) ? 1 : 0, e: best, out: true, tenure: { school: sc.replace(/\|lect$/, ''), years: obsOnly ? [] : yrs, n: es.length, obs: obsGs, rest: sp.rest, obsOnly: obsOnly, obsYears: obsOnly ? obsYears(tenureBy[sc]) : '' } });
     });
     function oname(c) { return nm(c.e.source_id === pid ? c.e.target : c.e.source_id); }
     cand.sort(function (a, b) {
-      return a.rank - b.rank || cmpEdge(a.e, b.e) || (b.out - a.out) || (oname(a) < oname(b) ? -1 : oname(a) > oname(b) ? 1 : 0) || (edgeKey(a.e) < edgeKey(b.e) ? -1 : 1);
+      return a.rank - b.rank || ((a.lect || 0) - (b.lect || 0)) || cmpEdge(a.e, b.e) || (b.out - a.out) || (oname(a) < oname(b) ? -1 : oname(a) > oname(b) ? 1 : 0) || (edgeKey(a.e) < edgeKey(b.e) ? -1 : 1);
     });
     var cnt = {}, picks = [];
     cand.forEach(function (c) { if (picks.length >= SUM_MAX) return; cnt[c.rank] = cnt[c.rank] || 0; if (cnt[c.rank] >= RANK_CAP[c.rank]) return; cnt[c.rank]++; picks.push(c); });
@@ -717,6 +776,18 @@
     return h + '</details>';
   }
 
+
+  var DESC_REL_KO = { assistant_of: '조교', diploma_under: '졸업설계 지도' };
+  function descBlock(n) {
+    var ds = descendants(n.id), tc = descTier(ds.length), cf = ['A', 'B', 'C'].filter(function (c) { return !state.filters.conf[c]; });
+    var h = '<h3 class="sub">후속 계보 (' + ds.length + '명)</h3><div class="sizeline">후속 계보 수 ' + ds.length + '명 → (후속 계보 수 기준) 이름 크기 ' + tc + '단계. 한 단계로 이어진 조교·지도 학생·사무소 출신만 세며, 중요도 평가가 아닙니다.' + (cf.length ? ' (확신도 ' + cf.join('·') + ' 숨김 적용)' : '') + '</div>';
+    if (!ds.length) return h + empty('기록된 후속 계보 없음');
+    ds.sort(function (a, b) { var x = nm(a.id).toLowerCase(), y = nm(b.id).toLowerCase(); return x < y ? -1 : x > y ? 1 : 0; });
+    return h + '<div class="desclist">' + ds.map(function (d) {
+      var rs = d.rels.map(function (r) { return r === 'office' ? '사무소 출신' + d.vias.map(function (v) { return (orgById[v] ? orgById[v].name : v); }).map(function (x) { return ' · ' + esc(x); }).join('') : DESC_REL_KO[r]; }).join(', ');
+      return '<div class="item">' + selLink(d.id, nm(d.id)) + ' <span class="note">' + rs + '</span></div>';
+    }).join('') + '</div>';
+  }
   function personPanel(n) {
     var ns = nameSize(n.id), h = head(n);
     h += '<div class="meta">' + esc(n.born || '생년 미상') + ' – ' + esc(n.died || (n.born ? '' : '사망 미상')) + (n.field && n.field.length ? ' · ' + esc(n.field.join(', ')) : '') + '</div>';
@@ -728,6 +799,7 @@
     h += '<details class="pdetails"><summary>자세히 보기 <span class="note">tier · 관계 수 · Wikidata · 재직 원문 · 전체 관계 · 경향 · 작품 · 텍스트</span></summary>';
     h += '<div class="meta">' + (n.tier ? 'tier ' + esc(n.tier) : 'tier 미기재') + '</div>';
     h += '<div class="sizeline">이 아카이브에 기록된 관계 ' + ns.degree + '건 → 이름 크기 ' + ns.tier + '단계. 관계 수 ≠ 중요도: 관계 수는 중요도가 아니라 기록량입니다.</div>';
+    h += descBlock(n);
     h += websiteHtml(n.website);
     if (n.wikidata) h += '<div class="meta">Wikidata: ' + wdLink(n.wikidata) + '</div>';
 
@@ -737,7 +809,7 @@
       tn[sc].forEach(function (s) {
         if (isObs(s.edge)) return;
         var st = schoolStyle(sc), o = byId[s.org];
-        tl += '<div class="item" data-edge-key="' + esc(edgeKey(s.edge)) + '">' + chip(s.conf) + glyphSvg(st.shape, 12, st.color) + ' <b>' + esc(sc) + '</b> · ' + esc(typeKo(s.type)) + (o ? ' · ' + selLink(o.id, o.name) : '') + '<br>' + esc(AAOS.format.yearsOf(s.edge)) + (s.a == null && s.b == null ? ' <span class="q">(흐름도에 배치하지 않음)</span>' : '') + '<br>' + srcLink(s.source) + (s.quote ? '<div class="q">“' + esc(s.quote) + '”</div>' : '') + noteBlock(s.edge.note_public, s.edge.notes) + '</div>';
+        tl += '<div class="item" data-edge-key="' + esc(edgeKey(s.edge)) + '">' + chip(s.conf) + glyphSvg(st.shape, 12, st.color) + ' <b>' + esc(sc) + '</b> · ' + esc((s.type === 'taught_at' && roleLabel(s.edge)) || typeKo(s.type)) + (o ? ' · ' + selLink(o.id, o.name) : '') + '<br>' + esc(AAOS.format.yearsOf(s.edge)) + (s.a == null && s.b == null ? ' <span class="q">(흐름도에 배치하지 않음)</span>' : '') + '<br>' + srcLink(s.source) + (s.quote ? '<div class="q">“' + esc(s.quote) + '”</div>' : '') + noteBlock(s.edge.note_public, s.edge.notes) + '</div>';
       });
       tsp.groups.forEach(function (g) {
         var st = schoolStyle(sc), o = byId[g.target];
@@ -958,6 +1030,7 @@
       var n = byId[s.id];
       h = n.kind === 'person' ? personPanel(n) : n.kind === 'stub' ? stubPanel(n) : n.kind === 'org' ? orgPanel(n) : n.kind === 'event' ? eventPanel(n) : n.kind === 'concept' ? conceptPanel(n) : head(n);
     }
+    if (s) h = '<button type="button" class="backflow" data-backflow>' + (state.view === 'flow' ? '흐름도로 돌아가기' : state.view === 'net' ? '관계망으로 돌아가기' : '지도로 돌아가기') + '</button>' + h;
     panelEl.innerHTML = h; panelEl.scrollTop = 0;
     var pd = panelEl.querySelector('details.pdetails'); if (pd && secOpenMap.det) pd.open = true;
   }
@@ -995,6 +1068,7 @@
     h += '<div class="grp"><span class="lbl">확신도</span>' + ['A', 'B', 'C'].map(function (c) { return '<button class="tg" data-conf="' + c + '" aria-pressed="true">' + chip(c) + '</button>'; }).join('') + '</div>';
     h += '<div class="grp"><button class="tg" data-interp aria-pressed="true" title="점선·빗금으로 그리는 해석 층(경향 귀속, 연관)">' + '<span class="tag int">&nbsp;&nbsp;&nbsp;</span>해석 층 표시</button></div>';
     h += '<div class="grp" id="curGrp"><button class="tg opt" data-cur aria-pressed="false" aria-label="현직 인물만 보기: 흐름도에서 현직이 아닌 이름을 흐리게 합니다" title="흐름도에서 현직이 아닌 이름을 흐리게 합니다"><span class="tag cur" aria-hidden="true">현직</span>인물만 보기</button><button class="tg opt" data-curlist aria-pressed="false" title="다른 인물과 이어진 기록이 없어 흐름도 밖에 둔 인물(현직·그 밖)을 엽니다">흐름도 밖 인물</button>' + qmark('cur') + '</div>';
+    h += '<div class="grp" id="szGrp"><span class="lbl">이름 크기</span><button class="tg opt" data-sz="deg" aria-pressed="true" title="이름 크기 = 기록된 관계 수(기본)">관계 수</button><button class="tg opt" data-sz="desc" aria-pressed="false" title="이름 크기 = 한 단계로 이어진 조교·지도 학생·사무소 출신 인물 수">후속 계보 수</button></div>';
     if (!meta.public && AAOS.model.leads().length) h += '<div class="grp"><button class="tg" data-leads aria-pressed="false" title="검증 전 단서(leads). 비공개 빌드에서만 있고 기본은 숨김">미검증 leads</button></div>';
     h += '<div class="grp"><span class="lbl">추천 경로</span>' + Object.keys(routes).map(function (r) { return '<button class="rt" data-route="' + r + '" aria-pressed="false">' + esc(routes[r].label) + '</button>'; }).join('') + '<button class="rt reset" data-route="">경로 해제</button></div>';
     h += '<div class="grp">' + qmark('all') + '</div>';
@@ -1013,6 +1087,8 @@
     var bi = document.querySelector('[data-interp]'); if (bi) bi.setAttribute('aria-pressed', f.interp);
     var bl = document.querySelector('[data-leads]'); if (bl) bl.setAttribute('aria-pressed', f.leads);
     var cg = document.getElementById('curGrp'); if (cg) cg.hidden = state.view !== 'flow' || !!state.page;
+    var sg0 = document.getElementById('szGrp'); if (sg0) sg0.hidden = state.view !== 'flow' || !!state.page;
+    document.querySelectorAll('[data-sz]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.sz === (f.sz || 'deg')); });
     var bc = document.querySelector('[data-cur]'); if (bc) bc.setAttribute('aria-pressed', f.current);
     var bcl = document.querySelector('[data-curlist]'); if (bcl) bcl.setAttribute('aria-pressed', state.curList);
     document.querySelectorAll('button.rt[data-route]').forEach(function (b) { b.setAttribute('aria-pressed', !!b.dataset.route && b.dataset.route === state.route); });
@@ -1030,6 +1106,7 @@
     var fn = state.page === 'about' ? AAOS.aboutHtml : AAOS.introHtml;
     pageEl.innerHTML = fn ? fn() : '<p>안내 쪽을 불러오지 못했습니다.</p>';
   }
+  var descLegendShown = false;
   function renderLegend() {
     var v = views[state.view], extra = v && v.def.legend ? (typeof v.def.legend === 'function' ? v.def.legend(state) : v.def.legend) : '';
     var key = state.view + '|' + (v && v.def.legend ? 1 : 0);
@@ -1044,12 +1121,19 @@
     var sumRange = SIZE_PX.map(function (px, i) { return i === 0 ? '≤' + (SIZE_CUTS[0] - 1) : (i === SIZE_PX.length - 1 ? '≥' + SIZE_CUTS[SIZE_CUTS.length - 1] : SIZE_CUTS[i - 1] + '–' + (SIZE_CUTS[i] - 1)); }).join(' / ');
     var tcount = tierCount.map(function (n, i) { return (i + 1) + '단계 ' + n + '명'; }).join(' · ');
     var sg = SCHOOLS.map(function (c) { var st = schoolStyle(c); return glyphSvg(st.shape, 14, st.color) + ' ' + c; }).join(' &nbsp;') + ' &nbsp;' + glyphSvg('pentagon', 14, '#554E40') + ' 복수·기타';
-    var html = '<details' + (open ? ' open' : '') + '><summary>읽는 법 · 범례 &nbsp;—&nbsp; 이름 크기 = 기록된 관계 수(' + sumRange + '건, 관계 수 ≠ 중요도) · 실선·면 = 사실, 점선·빗금 = 해석 · 색은 좋고 나쁨을 뜻하지 않음 (펼치기)</summary><div class="lg">' +
+    var dsc = state.view === 'flow' && state.filters.sz === 'desc';
+    if (dsc && !descLegendShown) { descLegendShown = true; open = true; }
+    var DESC_NOTE = '후속 계보 수 = 이 사람의 조교·지도 학생·사무소 출신으로 기록된 인물 수. 중요도 평가가 아니며 자료량(특히 ETH 쪽 기록 편중)의 영향을 받음.';
+    var dRng = ['0', '1–2', '3–5', '6+'];
+    var dtiers = SIZE_PX.map(function (px, i) { return '<span style="font:600 ' + px + 'px var(--font-lat);text-transform:uppercase;margin-right:7px">' + (i + 1) + '단계 ' + dRng[i] + '</span>'; }).join('');
+    var dcount = descTierCounts().map(function (n, i) { return (i + 1) + '단계 ' + n + '명'; }).join(' · ');
+    var html = '<details' + (open ? ' open' : '') + '><summary>읽는 법 · 범례 &nbsp;—&nbsp; ' + (dsc ? '이름 크기 = 후속 계보 수(' + dRng.join(' / ') + '명, 중요도 평가 아님)' : '이름 크기 = 기록된 관계 수(' + sumRange + '건, 관계 수 ≠ 중요도)') + ' · 실선·면 = 사실, 점선·빗금 = 해석 · 색은 좋고 나쁨을 뜻하지 않음 (펼치기)</summary><div class="lg">' +
       '<div>' + band(ln(3, 14, 1, 2.6) + ln(17, 28, .68, 2.1) + ln(31, 43, .4, 1.6)) + '<span>선·막대 진하기 A · B · C = 확신도</span></div>' +
       '<div>' + band(ln(3, 43, 1, 2.2)) + sw('<path d="M2 12 Q22 -2 44 11" fill="none" stroke="#8E3720" stroke-width="2.2"/>') + '<span>실선·꽉 찬 면 = 사실(출처 있음)</span></div>' +
       '<div>' + sw('<path d="M2 12 Q22 -2 44 11" fill="none" stroke="#8E3720" stroke-width="2.2" stroke-dasharray="2 4.5" stroke-linecap="round"/>') + glyphSvg('pill', 22, 'none', '#8E3720') + '<span>점선·빗금 = 해석(누가 그렇게 묶었는가)</span></div>' +
       '<div>' + sg.replace(/ &nbsp;/g, '&nbsp; ') + '</div>' +
-      '<div style="grid-column:span 2"><span>이름 크기 = 이 아카이브에 기록된 관계 수(관계 수 ≠ 중요도): ' + tiers + '<br>' + tcount + ' (관계 = 인물이 source 또는 target인 병합 간선)</span></div>' +
+      (dsc ? '<div style="grid-column:span 2" class="lg-desc"><span>' + esc(DESC_NOTE) + '<br>' + dtiers + '<br>' + dcount + ' (현재 확신도 필터 기준, 한 단계만)</span></div>'
+        : '<div style="grid-column:span 2"><span>이름 크기 = 이 아카이브에 기록된 관계 수(관계 수 ≠ 중요도): ' + tiers + '<br>' + tcount + ' (관계 = 인물이 source 또는 target인 병합 간선)</span></div>') +
       '<div>' + glyphSvg('hexagon', 14, 'none', '#171512') + ' 기관 ' + glyphSvg('diamond', 14, '#8E3720') + ' 사건 ' + glyphSvg('pill', 20, 'none', '#8E3720') + ' 경향 ' + glyphSvg('invtriangle', 14, 'none', '#171512') + ' 작품</div>' +
       (extra || '') +
       '<div class="warn">색은 좋고 나쁨을 뜻하지 않습니다. 사실과 해석은 색이 아니라 모양(실선·면 / 점선·빗금)으로 구분합니다.</div></div></details>';
@@ -1122,6 +1206,7 @@
       else if (b.dataset.conf) { var p = {}; p[b.dataset.conf] = !f.conf[b.dataset.conf]; AAOS.setFilters({ conf: p }); }
       else if ('interp' in b.dataset) AAOS.setFilters({ interp: !f.interp });
       else if ('leads' in b.dataset) AAOS.setFilters({ leads: !f.leads });
+      else if (b.dataset.sz) AAOS.setFilters({ sz: b.dataset.sz });
       else if ('cur' in b.dataset) AAOS.setFilters({ current: !f.current });
       else if ('curlist' in b.dataset) AAOS.setCurList(!state.curList);
       else if ('route' in b.dataset) AAOS.setRoute(b.dataset.route);
@@ -1134,6 +1219,7 @@
       var sm0 = e.target.closest('summary');
       if (sm0 && sm0.parentNode.tagName === 'DETAILS') { var dd = sm0.parentNode, sk = dd.dataset.sec || (dd.classList.contains('pdetails') ? 'det' : ''); if (sk) secOpenMap[sk] = !dd.open; return; }
       var a = e.target.closest('[data-sel]'); if (a) { var p = a.dataset.sel.split(/:(.+)/); AAOS.select(p[0], p[1]); return; }
+      if (e.target.closest('[data-backflow]')) { backToView(); return; }
       if (e.target.closest('[data-close]')) { AAOS.select(null); return; }
       var sm = e.target.closest('[data-showmap]'); if (sm) { AAOS.select('work', sm.dataset.showmap); AAOS.setView('map'); if (AAOS.mapFocus) AAOS.mapFocus(sm.dataset.showmap); return; }
       var aw = e.target.closest('[data-allworks]'); if (aw) { var wb = aw.previousElementSibling; wb.hidden = !wb.hidden; aw.textContent = wb.hidden ? '모두 보기 (+' + aw.dataset.allworks + ')' : '접기'; return; }
@@ -1178,5 +1264,6 @@
     var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { updateActive(['resize']); }, 120); });
     pushHash(true);
     emit(['init']);
+    if (state.sel && !state.page) { scrollToPanel(); setTimeout(scrollToPanel, 350); }
   };
 })();
