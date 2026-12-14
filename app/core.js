@@ -267,7 +267,7 @@
   var VIEWS = ['flow', 'net', 'map'];
   var SEL_KEY = { person: 'p', concept: 'c', event: 'e', org: 'o', work: 'w' };
   var DEF_FILTERS = function () { return { schools: SCHOOLS.slice(), interp: true, conf: { A: true, B: true, C: true }, leads: false, current: false, sz: 'eq' }; };
-  var state = { view: 'flow', page: '', sel: null, route: '', filters: DEF_FILTERS(), curList: false };
+  var state = { view: 'flow', page: '', rt: '', fromRt: '', sel: null, route: '', filters: DEF_FILTERS(), curList: false };
   var listeners = { change: [] };
   AAOS.state = state;
   AAOS.on = function (ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); };
@@ -285,9 +285,11 @@
   }
   function serialize() {
     if (state.page === 'about') return 'v=about';
+    if (state.page === 'route') return state.rt ? 'rt=' + encodeURIComponent(state.rt) : 'v=route';
     if (state.page === 'intro') return '';
     var q = ['v=' + state.view];
     if (state.sel) q.push(SEL_KEY[state.sel.kind] + '=' + encodeURIComponent(state.sel.id));
+    if (state.sel && state.fromRt) q.push('fr=' + encodeURIComponent(state.fromRt));
     if (state.route) q.push('r=' + state.route);
     var f = state.filters;
     if (f.schools.length !== SCHOOLS.length) q.push('s=' + (f.schools.join(',') || '-'));
@@ -302,15 +304,19 @@
   }
   function parseHash() {
     var q = new URLSearchParams(location.hash.replace(/^#/, ''));
-    var s = { view: 'flow', page: '', sel: null, route: '', filters: DEF_FILTERS(), curList: false };
+    var s = { view: 'flow', page: '', rt: '', fromRt: '', sel: null, route: '', filters: DEF_FILTERS(), curList: false };
     var v = q.get('v'); if (VIEWS.indexOf(v) >= 0) s.view = v;
+    var rtq = q.get('rt');
     if (v === 'about') s.page = 'about';
+    else if (rtq && AAOS.hasRoute && AAOS.hasRoute(rtq)) { s.page = 'route'; s.rt = rtq; }
+    else if (v === 'route') s.page = 'route';
     else if (!location.hash.replace(/^#/, '')) s.page = 'intro';
     Object.keys(SEL_KEY).forEach(function (kind) {
       var id = q.get(SEL_KEY[kind]);
       if (id && !s.sel && kindOfId(id) === kind) s.sel = { kind: kind, id: id };
     });
     var r = q.get('r'); if (r && routes[r]) s.route = r;
+    var fr = q.get('fr'); if (fr && s.sel && AAOS.hasRoute && AAOS.hasRoute(fr)) s.fromRt = fr;
     if (q.has('s')) s.filters.schools = (q.get('s') || '').split(',').filter(function (c) { return SCHOOLS.indexOf(c) >= 0; });
     if (q.get('i') === '0') s.filters.interp = false;
     if (q.has('cf')) { var cf = q.get('cf'); s.filters.conf = { A: cf.indexOf('A') >= 0, B: cf.indexOf('B') >= 0, C: cf.indexOf('C') >= 0 }; }
@@ -320,7 +326,7 @@
     if (q.get('cl') === '1' && s.view === 'flow' && s.page !== 'about') s.curList = true;
     return s;
   }
-  function applyParsed(s) { state.view = s.view; state.page = s.page; state.sel = s.sel; state.route = s.route; state.filters = s.filters; state.curList = !!s.curList; }
+  function applyParsed(s) { state.fromRt = s.fromRt || ''; state.view = s.view; state.page = s.page; state.rt = s.rt || ''; state.sel = s.sel; state.route = s.route; state.filters = s.filters; state.curList = !!s.curList; }
   function pushHash(replace) {
     var q = serialize(), h = q ? '#' + q : '';
     if (location.hash === h) return;
@@ -331,6 +337,7 @@
   window.addEventListener('popstate', onHashMove);
 
   AAOS.select = function (kind, id) {
+    state.fromRt = '';
     if (kind == null || id == null) state.sel = null;
     else { if (!kindOfId(id)) return; state.sel = { kind: kind === 'stub' ? 'person' : kind, id: id }; }
     pushHash(false); emit(['sel']);
@@ -365,10 +372,15 @@
   };
 
   AAOS.showPage = function (p) {
-    p = (p === 'intro' || p === 'about') ? p : '';
+    p = (p === 'intro' || p === 'about' || p === 'route') ? p : '';
     if (p === state.page) return;
-    state.page = p; pushHash(false); emit(p ? ['page'] : ['page', 'view', 'resize']);
+    state.page = p; if (p !== 'route') state.rt = ''; pushHash(false); emit(p ? ['page'] : ['page', 'view', 'resize']);
     if (p) { var pe = document.getElementById('page'); if (pe) { pe.scrollTop = 0; var h = pe.querySelector('h2'); if (h) h.focus({ preventScroll: true }); } }
+  };
+
+  AAOS.openRoute = function (id) {
+    state.page = 'route'; state.rt = (AAOS.hasRoute && AAOS.hasRoute(id)) ? id : ''; pushHash(false); emit(['page']);
+    var pe = document.getElementById('page'); if (pe) { pe.scrollTop = 0; window.scrollTo(0, 0); var h = pe.querySelector('h2'); if (h) h.focus({ preventScroll: true }); }
   };
 
   AAOS.enter = function (view, route) {
@@ -793,8 +805,10 @@
   }
   function personPanel(n) {
     var ns = nameSize(n.id), h = head(n);
+    if (AAOS.profileBox) h += AAOS.profileBox(n);
     h += '<div class="meta">' + esc(n.born || '생년 미상') + ' – ' + esc(n.died || (n.born ? '' : '사망 미상')) + (n.field && n.field.length ? ' · ' + esc(n.field.join(', ')) : '') + '</div>';
     h += '<div>' + schoolPills(n.schools) + '</div>';
+    if (n.registration_basis) { var hasPP = AAOS.model.edgesOf(n.id).some(function (e) { var o = byId[e.source_id === n.id ? e.target : e.source_id]; return o && o.kind === 'person'; }); h += '<div class="meta regline">1970–89 연보 등록' + (hasPP ? '' : ', 다른 인물과의 연결은 아직 없음') + '</div>'; }
     h += curBlock(n);
     h += personSummary(n);
     h += personWorks(n);
@@ -1033,6 +1047,7 @@
       var n = byId[s.id];
       h = n.kind === 'person' ? personPanel(n) : n.kind === 'stub' ? stubPanel(n) : n.kind === 'org' ? orgPanel(n) : n.kind === 'event' ? eventPanel(n) : n.kind === 'concept' ? conceptPanel(n) : head(n);
     }
+    if (s && state.fromRt && AAOS.routeLabel) h = '<button type="button" class="rtback" data-rt="' + esc(state.fromRt) + '">← ' + esc(AAOS.routeLabel(state.fromRt)) + '로 돌아가기</button>' + h;
     if (s) h = '<button type="button" class="backflow" data-backflow>' + (state.view === 'flow' ? '흐름도로 돌아가기' : state.view === 'net' ? '관계망으로 돌아가기' : '지도로 돌아가기') + '</button>' + h;
     panelEl.innerHTML = h; panelEl.scrollTop = 0;
     var pd = panelEl.querySelector('details.pdetails'); if (pd && secOpenMap.det) pd.open = true;
@@ -1106,9 +1121,10 @@
     if (!pageEl) return;
     pageEl.hidden = !state.page;
     if (!state.page) { pageEl.innerHTML = ''; pageEl.dataset.page = ''; return; }
-    if (pageEl.dataset.page === state.page) return;
-    pageEl.dataset.page = state.page;
-    var fn = state.page === 'about' ? AAOS.aboutHtml : AAOS.introHtml;
+    var pkey = state.page + '|' + state.rt;
+    if (pageEl.dataset.page === pkey) return;
+    pageEl.dataset.page = pkey;
+    var fn = state.page === 'about' ? AAOS.aboutHtml : state.page === 'route' ? function () { return AAOS.routeHtml(state.rt); } : AAOS.introHtml;
     pageEl.innerHTML = fn ? fn() : '<p>안내 쪽을 불러오지 못했습니다.</p>';
   }
   var descLegendShown = false;
@@ -1201,7 +1217,7 @@
     pageEl.addEventListener('click', function (e) {
       var en = e.target.closest('[data-enter]'); if (en) { var p = en.dataset.enter.split(':'); AAOS.enter(p[0], p[1] || ''); return; }
       var pg = e.target.closest('[data-showpage]'); if (pg) { AAOS.showPage(pg.dataset.showpage); return; }
-      var a = e.target.closest('[data-sel]'); if (a) { var q = a.dataset.sel.split(/:(.+)/); AAOS.enter(state.view, ''); AAOS.select(q[0], q[1]); }
+      var a = e.target.closest('[data-sel]'); if (a) { var q = a.dataset.sel.split(/:(.+)/), fr = state.page === 'route' ? state.rt : ''; AAOS.enter(state.view, ''); AAOS.select(q[0], q[1]); if (fr) { state.fromRt = fr; pushHash(true); renderPanel(); } }
     });
     document.getElementById('tabs').addEventListener('click', function (e) { var b = e.target.closest('button[data-view]'); if (b) AAOS.setView(b.dataset.view); });
     filtersEl.addEventListener('click', function (e) {

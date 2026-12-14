@@ -119,3 +119,38 @@ table.lim th,table.lim td{border:1px solid rgba(23,21,18,.35);padding:3px 9px;te
 table.lim thead th,table.lim tbody th{background:rgba(23,21,18,.07);text-align:left}
 table.lim td.thin{border-style:dashed;color:var(--muted)}
 @media(max-width:600px){table.lim{display:block;overflow-x:auto}}
+
+
+.tag.inq{border:1.5px dotted #6a6252;background:#e6e1d2;color:#3d382d}
+.ps{margin:.45em 0;padding:2px 0 2px 8px;border-left:3px solid var(--ink);line-height:1.55;overflow-wrap:anywhere}
+.ps.interp{border-left:3px dashed var(--ink)}
+.ps.status{border-left:3px dotted #6a6252;background:rgba(0,0,0,.035)}
+.ps.sub{margin-left:18px}
+.ps .rl{display:inline}
+.srcn{font:600 11px var(--font-lat);padding:0 3px;margin-left:2px;background:none;border:0;color:var(--brick,#8E3720);cursor:pointer;text-decoration:underline}
+#panel section.profile{border:1.5px solid var(--ink);border-radius:4px;padding:8px 10px;margin:8px 0 10px;background:#fff9e9}
+#panel section.profile h3{margin:0 0 4px;font-size:14px}
+#panel section.profile .phead{font-size:12px;color:#5B5548;margin-bottom:4px}
+#panel section.profile .pmore{margin-top:6px;font-size:12px}
+.pg-route .rtcard{display:block;width:100%;text-align:left}
+.pg-route .rtsec{margin:22px 0}
+.pg-route .rtgrp h4,.pg-route .rtsec h4{margin:12px 0 2px;font-size:13px}
+.pg-route ol.rtpeople{list-style:none;margin:0;padding:0}
+.pg-route ol.rtpeople li{display:flex;gap:10px;padding:8px 0;border-top:1px solid #cfc7b2}
+.pg-route .rtn{flex:none;width:22px;font:700 14px var(--font-lat)}
+.pg-route .rtbody{min-width:0;flex:1}
+.pg-route .rtnames{font-weight:700}
+.pg-route .rtplace{margin:2px 0;overflow-wrap:anywhere}
+.pg-route .rtb{display:inline-block;margin-right:8px}
+.pg-route ul.rtworks,.pg-route ol.rtreads,.pg-route ol.rtsrc{padding-left:18px}
+.pg-route ol.rtsrc{list-style:none;padding-left:0}
+.pg-route ol.rtsrc li{padding:5px 0;border-top:1px solid #e0d9c6;overflow-wrap:anywhere}
+.pg-route ol.rtsrc li.hl{background:#fff3c4}
+.pg-route .srcnum{font:700 12px var(--font-lat);display:inline-block;min-width:20px}
+.pg-route a,.pg-route .linkbtn{overflow-wrap:anywhere}
+.pg-route{max-width:760px;overflow-wrap:anywhere}
+@media (max-width:800px){.pg-route{max-width:100%}}
+
+
+#panel .rtback{position:sticky;top:0;z-index:6;display:block;width:100%;text-align:left;font:700 13px var(--font-ko);padding:8px 10px;margin:0 0 6px;background:var(--paper);color:var(--ink);border:1.5px solid var(--ink);border-radius:4px;cursor:pointer}
+#panel .rtback:hover{background:var(--ink);color:var(--paper)}

@@ -20,7 +20,11 @@
   }
   A.noticeHtml = noticeHtml;
 
+  var regN = ((A.data && A.data.nodes) || []).filter(function (n) { return n.registration_basis; }).length;
+  var routeN = ((A.data && A.data.routes) || []).length, profN = ((A.data && A.data.nodes) || []).filter(function (n) { return n.profile; }).length;
   A.CHANGELOG = [
+    { date: '2026-12-14', text: '학습 경로와 인물 소개(P6-C/D): 위쪽 [학습 경로]에서 ' + routeN + '개 경로(학습 경로 1, Tendenza에서 Analoge Architektur까지)를 열 수 있고, 인물 ' + profN + '명의 패널 맨 위에 문장마다 사실·해석 표지, 확신도, 출처가 붙은 소개 상자를 더했습니다.' },
+    { date: '2026-12-14', text: 'ETH 연보 1970–89 인물 추가(P6-B): 연보에 교수로 나오는 설계·역사이론 인물 ' + regN + '명을 더했습니다. 다른 인물과의 연결이 아직 없는 사람은 패널에 그렇게 적습니다.' },
     { date: '2026-12-14', text: '편향 표시(P6-A): 흐름도 연도 축 아래에 학교·연대별 자료 밀도 띠를 더했습니다(엷은 칸은 자료가 엷다는 뜻). 이름 크기의 기본을 같은 크기로 바꿨고(관계 수·후속 계보 수는 선택), 인물 패널에 확신도별 근거 줄을 넣었으며, 방법론 10절에 학교·연대별 한계 표를 넣었습니다.' },
     { date: '2026-12-14', text: 'USI 보충: USI 공식 인물 디렉터리 기준으로 현직 교수층에 USI를 더했습니다. 기존 인물 10명에 현직 표시를 붙이고, 새 인물 14명(현직 13명, 기존 인물과 이어진 명예교수 1명)을 넣었습니다. 현직은 이제 ' + curCounts().total + '명(흐름도 ' + curCounts().on_flow + '명, 흐름도 밖 ' + curCounts().list_only + '명)입니다.' },
     { date: '2026-12-14', text: '흐름도 이름 크기 기준 선택(관계 수 / 후속 계보 수)과 강사 표시(패널·점선 막대)를 더했습니다. 작은 화면에서는 인물을 고르면 패널로 이동하고 “흐름도로 돌아가기” 단추가 생깁니다.' },
@@ -45,6 +49,7 @@
     var c = curCounts(), chk = (c.checked || []).join(', ') || '미기재';
     var iso = (A.meta && A.meta.isolated_shared) || [], o = { cur: iso.filter(function (id) { return A.isCurrent(id); }).length, other: 0 }; o.other = iso.length - o.cur;
     return '<ul class="plain">' +
+      '<li>1970–89 ETH 연보(A)에 교수로 나오는 설계·역사이론 인물은 기존 인물과의 연결이 없어도 등록한다(P6-B, 2026-12-14 사용자 결정).</li>' +
       '<li><b>범위:</b> ETH 건축학과와 EPFL 건축학과의 공식 교수 명단에서, 건축 설계·역사이론 계열의 정교수·부교수·조교수(tenure track 포함)를 넣었습니다. 객원교수는 “객원”으로 표시해 포함하고, 강사·연구원·명예교수는 넣지 않았습니다. 현재 ' + c.total + '명(그중 객원 ' + c.visiting + '명)입니다.</li>' +
       '<li><b>확인일과 재확인:</b> 현직 표시는 확인일(' + esc(chk) + ') 기준이며, 매년 한 번 다시 확인합니다. 공식 명단이 직급을 적지 않은 경우(ETH)에는 직급을 추정하지 않고 명단의 직함을 그대로 보여 줍니다. 생존 인물은 공식 페이지의 직업 정보만 쓰고 사진은 쓰지 않습니다.</li>' +
       '<li><b>USI:</b> USI 멘드리시오 건축 아카데미(Accademia di architettura)의 공식 인물 디렉터리(search.usi.ch, 2026-12-14 확인)에 실린 교수 직위 32명을 같은 기준으로 판정했습니다. 설계·역사이론 계열 현직 23명(기존 인물 10명 포함)을 넣었고, 조경·구조·제작 기술·경제사·철학 계열 6명과 기존 인물과 이어지지 않은 명예교수 1명은 넣지 않았습니다. 디렉터리에는 이름과 직위만 적혀 있어 재직 시작 연도는 없습니다. 새로 넣은 인물의 계열 판정은 주로 위키백과 등 다른 출처(확신도 C)에 기댑니다.</li>' +

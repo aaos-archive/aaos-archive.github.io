@@ -207,7 +207,7 @@ body.on-page #app{grid-template-columns:1fr;grid-template-rows:auto 1fr;grid-tem
 .pg .routes{grid-template-columns:repeat(3,minmax(0,1fr))}
 .pg .door,.pg .route-card{display:flex;flex-direction:column;gap:6px;text-align:left;font:500 13px/1.5 var(--font-ko);color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:3px;padding:14px 15px;cursor:pointer}
 .pg .door b{font:700 24px/1 var(--font-lat);text-transform:uppercase;letter-spacing:.03em}
-.pg .route-card{border-width:1.5px;border-style:dashed}
+.pg .route-card{border-width:1.5px;border-style:solid}
 .pg .route-card b{font:700 15px/1.25 var(--font-lat);text-transform:uppercase;letter-spacing:.03em}
 .pg .door:hover,.pg .route-card:hover{background:var(--ink);color:var(--paper)}
 .pg .more{margin-top:22px}
