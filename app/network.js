@@ -19,20 +19,22 @@
 
   if (!A.relLabelShort) (function () {
     function sur(id) { var n = M.byId[id], nm = n ? String(n.name || id) : String(id), k = nm.trim().split(/\s+/); return k[k.length - 1]; }
+
+    var J = function (o, p) { return o + (A.josa ? A.josa(o, p) : ''); };
     var T = {
-      assistant_of: function (o) { return [o + '의 조교', '조교를 둠']; },
-      diploma_under: function (o) { return [o + ' 지도 졸업설계', '졸업설계 지도']; },
-      phd_under: function (o) { return [o + ' 지도 박사', '박사 지도']; },
-      coauthored_with: function () { return ['공동 작업', '공동 작업']; },
-      partner_of: function () { return ['파트너', '파트너']; },
-      relative_of: function () { return ['가족', '가족']; },
-      wrote: function () { return ['저술함', '저술 대상']; },
-      responds_to: function () { return ['응답함', '응답받음']; },
-      worked_at: function () { return ['근무(→)', '근무(←)']; },
-      edited: function () { return ['편집함', '편집 대상']; },
-      curated: function () { return ['전시 기획', '기획자']; },
-      participated_in: function () { return ['전시 참여', '참여자']; },
-      associated_with: function (o, tn) { return tn && tn.kind === 'concept' ? ['분류됨(해석)', '분류됨(해석)'] : ['연관(해석)', '연관(해석)']; }
+      assistant_of: function (o) { return [o + '의 조교로 일함', J(o, '이/가') + ' 조교로 일함']; },
+      diploma_under: function (o) { return [o + '의 지도로 졸업설계', J(o, '이/가') + ' 지도받아 졸업설계']; },
+      phd_under: function (o) { return [o + '의 지도로 박사 과정', J(o, '이/가') + ' 지도받아 박사 과정']; },
+      coauthored_with: function () { return ['공동 작업을 함', '공동 작업을 함']; },
+      partner_of: function () { return ['파트너로 일함', '파트너로 일함']; },
+      relative_of: function () { return ['가족 관계', '가족 관계']; },
+      wrote: function (o) { return ['저술함', J(o, '이/가') + ' 저술함']; },
+      responds_to: function (o) { return ['응답함', J(o, '이/가') + ' 응답함']; },
+      worked_at: function (o) { return ['근무함', J(o, '이/가') + ' 근무함']; },
+      edited: function (o) { return ['편집함', J(o, '이/가') + ' 편집함']; },
+      curated: function (o) { return ['기획함', J(o, '이/가') + ' 기획함']; },
+      participated_in: function (o) { return ['참여함', J(o, '이/가') + ' 참여함']; },
+      associated_with: function (o, tn) { return tn && tn.kind === 'concept' ? ['분류됨(해석)', '분류됨(해석)'] : ['연관됨(해석)', '연관됨(해석)']; }
     };
     A.relLabelShort = function (e, selId) {
       var isSrc = e.source_id === selId, other = isSrc ? e.target : e.source_id, tn = M.byId[e.target], sn = M.byId[e.source_id];
