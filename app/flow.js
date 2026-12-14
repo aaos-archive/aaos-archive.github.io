@@ -653,7 +653,7 @@
       return '<button type="button" role="tab" class="cl-tab" data-cltab="' + t[0] + '" aria-selected="' + (clTab === t[0]) + '">' + t[1] + ' <b>' + t[2] + '</b></button>';
     }).join('');
     curEl.querySelector('#clNote').innerHTML = clTab === 'cur'
-      ? '공식 교수 명단 기준 현직 중, 다른 인물과 이어진 기록이 없어 흐름도에 놓지 않은 ' + sp.cur.length + '명입니다. 확인일 ' + esc((cc.checked || []).join(', ') || '미기재') + ' · 매년 다시 확인합니다. USI는 공식 명단에 접근하지 못해 포함하지 않았습니다. 이름 옆 글은 흐름도 밖에 있는 이유입니다. <button type="button" class="linkbtn" data-helplink="about:a12">설명 보기 →</button>'
+      ? '공식 교수 명단 기준 현직 중, 다른 인물과 이어진 기록이 없어 흐름도에 놓지 않은 ' + sp.cur.length + '명입니다. 확인일 ' + esc((cc.checked || []).join(', ') || '미기재') + ' · 매년 다시 확인합니다. ETH·EPFL은 학교 공식 교수 명단, USI는 공식 인물 디렉터리 기준입니다. 이름 옆 글은 흐름도 밖에 있는 이유입니다. <button type="button" class="linkbtn" data-helplink="about:a12">설명 보기 →</button>'
       : '현직 표지는 없지만 다른 인물과 이어진 기록을 공유하지 않는 ' + sp.other.length + '명입니다. 재직 연도가 있으면 흐름도에도 막대로 놓이고(“흐름도에도 표시”), 이 목록은 그 사람에게 닿는 길을 하나 더 둔 것입니다. 이름 옆 글은 흐름도 밖(고립 지표 isolated_shared)에 있는 이유입니다. <button type="button" class="linkbtn" data-helplink="about:a12">설명 보기 →</button>';
     C.schools.concat(Object.keys(groups).filter(function (k) { return C.schools.indexOf(k) < 0; })).forEach(function (sc) {
       var list = groups[sc]; if (!list) return;
