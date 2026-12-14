@@ -119,6 +119,7 @@
   function descTier(c) { var t = 1; for (var i = 0; i < DESC_CUTS.length; i++) if (c >= DESC_CUTS[i]) t = i + 2; return t; }
 
   function flowSize(id) {
+    if (state.filters.sz === 'eq') { var ns0 = nameSize(id); return { tier: 2, px: SIZE_PX[1], count: ns0.degree }; }
     if (state.filters.sz === 'desc') { var c = descendants(id).length, t = descTier(c); return { tier: t, px: SIZE_PX[t - 1], count: c }; }
     var ns = nameSize(id); return { tier: ns.tier, px: ns.px, count: ns.degree };
   }
@@ -265,7 +266,7 @@
 
   var VIEWS = ['flow', 'net', 'map'];
   var SEL_KEY = { person: 'p', concept: 'c', event: 'e', org: 'o', work: 'w' };
-  var DEF_FILTERS = function () { return { schools: SCHOOLS.slice(), interp: true, conf: { A: true, B: true, C: true }, leads: false, current: false, sz: 'deg' }; };
+  var DEF_FILTERS = function () { return { schools: SCHOOLS.slice(), interp: true, conf: { A: true, B: true, C: true }, leads: false, current: false, sz: 'eq' }; };
   var state = { view: 'flow', page: '', sel: null, route: '', filters: DEF_FILTERS(), curList: false };
   var listeners = { change: [] };
   AAOS.state = state;
@@ -295,7 +296,7 @@
     if (cf !== 'ABC') q.push('cf=' + (cf || '-'));
     if (f.leads) q.push('l=1');
     if (f.current) q.push('cur=1');
-    if (f.sz === 'desc') q.push('sz=desc');
+    if (f.sz === 'desc' || f.sz === 'deg') q.push('sz=' + f.sz);
     if (state.curList && state.view === 'flow') q.push('cl=1');
     return q.join('&');
   }
@@ -315,7 +316,7 @@
     if (q.has('cf')) { var cf = q.get('cf'); s.filters.conf = { A: cf.indexOf('A') >= 0, B: cf.indexOf('B') >= 0, C: cf.indexOf('C') >= 0 }; }
     if (q.get('l') === '1') s.filters.leads = true;
     if (q.get('cur') === '1') s.filters.current = true;
-    if (q.get('sz') === 'desc') s.filters.sz = 'desc';
+    if (q.get('sz') === 'desc') s.filters.sz = 'desc'; else if (q.get('sz') === 'deg') s.filters.sz = 'deg';
     if (q.get('cl') === '1' && s.view === 'flow' && s.page !== 'about') s.curList = true;
     return s;
   }
@@ -383,7 +384,7 @@
     if (patch.conf) f.conf = Object.assign({}, f.conf, patch.conf);
     if (patch.leads != null) f.leads = !!patch.leads;
     if (patch.current != null) f.current = !!patch.current;
-    if (patch.sz) f.sz = patch.sz === 'desc' ? 'desc' : 'deg';
+    if (patch.sz) f.sz = patch.sz === 'desc' ? 'desc' : (patch.sz === 'deg' ? 'deg' : 'eq');
     pushHash(true); emit(['filters']);
   };
 
@@ -745,7 +746,9 @@
   }
   function personSummary(n) {
     var picks = summaryPicks(n.id);
-    if (!picks.length) return '<div class="sumbox"><div class="sumttl">핵심 관계</div><div class="q">요약할 관계 기록 없음</div></div>';
+    var cc = { A: 0, B: 0, C: 0 }; AAOS.model.edgesOf(n.id).forEach(function (e) { if (cc[e.conf] != null) cc[e.conf]++; });
+    var evid = '<div class="evidline" title="이 인물의 공개 관계를 확신도별로 센 값(해석 층 포함, 검증 전 단서 제외)">근거: A ' + cc.A + ' · B ' + cc.B + ' · C ' + cc.C + '</div>';
+    if (!picks.length) return evid + '<div class="sumbox"><div class="sumttl">핵심 관계</div><div class="q">요약할 관계 기록 없음</div></div>';
     var rows = picks.map(function (c) {
       if (c.tenure) {
         var t = c.tenure, T = { r: t.school, h: esc(t.school) }, ex = { T: T, parts: t.obsOnly ? (t.obsYears ? ['관측 ' + t.obsYears] : []) : (t.years.length ? [t.years.join(', ')] : []) };
@@ -755,7 +758,7 @@
       }
       return sumRow(relSentence(c.e, n.id), c.e);
     });
-    return '<div class="sumbox"><div class="sumttl">핵심 관계 <span class="note">· 전체 ' + AAOS.model.edgesOf(n.id).length + '건은 아래 “자세히 보기”</span></div>' + rows.join('') + '</div>';
+    return evid + '<div class="sumbox"><div class="sumttl">핵심 관계 <span class="note">· 전체 ' + AAOS.model.edgesOf(n.id).length + '건은 아래 “자세히 보기”</span></div>' + rows.join('') + '</div>';
   }
 
 
@@ -1058,6 +1061,8 @@
       '<dt>확신도 A·B·C</dt><dd>A는 가장 확실한 출처, C는 약한 근거입니다. 선·막대의 진하기와 칩 모양으로 구분합니다. 끄면 그 확신도의 관계를 숨깁니다.</dd>' +
       '<dt>해석 층 표시</dt><dd>점선·빗금으로 그리는 해석 층(경향 귀속, 연관)을 켜고 끕니다. 사실 층은 그대로입니다.</dd>' +
       '<dt>현직 인물만 보기</dt><dd>흐름도에서 현직이 아닌 이름을 흐리게 하고 현직과 닿지 않는 옅은 곡선을 뺍니다. 현직·객원 표지가 붙은 이름이 또렷해집니다.</dd>' +
+      '<dt>이름 크기</dt><dd>기본은 같은 크기입니다. 크기가 자료량을 영향력처럼 보이게 하지 않으려는 선택입니다. 흐름도에서만 [관계 수] [후속 계보 수]로 바꿀 수 있고, 이때 크기는 중요도가 아니라 기록량입니다.</dd>' +
+      '<dt>자료 밀도 띠</dt><dd>흐름도 연도 축 아래 학교별 띠입니다. 진할수록 그 연대·학교의 기록(재직·수학·조교 중 연도가 있는 것)이 많습니다. 점선 칸은 사람이 적었다는 뜻이 아니라 자료가 엷다는 뜻입니다.</dd>' +
       '<dt>흐름도 밖 인물</dt><dd>다른 인물과 이어진 기록이 없어 흐름도 밖에 둔 인물을 흐름도 옆(작은 화면은 아래 시트)에 엽니다. 탭은 [현직][그 밖] 둘이고, 이름 옆 글이 흐름도 밖에 있는 이유입니다. 이름 검색·학교 거름망이 있고, 이름을 누르면 인물 패널이 열립니다. 흐름도는 그대로 보입니다.</dd>' +
       (meta.public ? '' : '<dt>미검증 leads</dt><dd>검증 전 단서입니다. 비공개 빌드에서만 있고 기본은 숨깁니다.</dd>') +
       '<dt>추천 경로</dt><dd>눌러서 고른 경로의 설명이 아래 줄에 나옵니다.</dd></dl>' +
@@ -1068,7 +1073,7 @@
     h += '<div class="grp"><span class="lbl">확신도</span>' + ['A', 'B', 'C'].map(function (c) { return '<button class="tg" data-conf="' + c + '" aria-pressed="true">' + chip(c) + '</button>'; }).join('') + '</div>';
     h += '<div class="grp"><button class="tg" data-interp aria-pressed="true" title="점선·빗금으로 그리는 해석 층(경향 귀속, 연관)">' + '<span class="tag int">&nbsp;&nbsp;&nbsp;</span>해석 층 표시</button></div>';
     h += '<div class="grp" id="curGrp"><button class="tg opt" data-cur aria-pressed="false" aria-label="현직 인물만 보기: 흐름도에서 현직이 아닌 이름을 흐리게 합니다" title="흐름도에서 현직이 아닌 이름을 흐리게 합니다"><span class="tag cur" aria-hidden="true">현직</span>인물만 보기</button><button class="tg opt" data-curlist aria-pressed="false" title="다른 인물과 이어진 기록이 없어 흐름도 밖에 둔 인물(현직·그 밖)을 엽니다">흐름도 밖 인물</button>' + qmark('cur') + '</div>';
-    h += '<div class="grp" id="szGrp"><span class="lbl">이름 크기</span><button class="tg opt" data-sz="deg" aria-pressed="true" title="이름 크기 = 기록된 관계 수(기본)">관계 수</button><button class="tg opt" data-sz="desc" aria-pressed="false" title="이름 크기 = 한 단계로 이어진 조교·지도 학생·사무소 출신 인물 수">후속 계보 수</button></div>';
+    h += '<div class="grp" id="szGrp"><span class="lbl">이름 크기</span><button class="tg opt" data-sz="eq" aria-pressed="true" title="모든 이름을 같은 크기로(기본). 크기가 자료량을 영향력처럼 보이게 하지 않으려는 선택">같은 크기(기본)</button><button class="tg opt" data-sz="deg" aria-pressed="false" title="이름 크기 = 기록된 관계 수">관계 수</button><button class="tg opt" data-sz="desc" aria-pressed="false" title="이름 크기 = 한 단계로 이어진 조교·지도 학생·사무소 출신 인물 수">후속 계보 수</button></div>';
     if (!meta.public && AAOS.model.leads().length) h += '<div class="grp"><button class="tg" data-leads aria-pressed="false" title="검증 전 단서(leads). 비공개 빌드에서만 있고 기본은 숨김">미검증 leads</button></div>';
     h += '<div class="grp"><span class="lbl">추천 경로</span>' + Object.keys(routes).map(function (r) { return '<button class="rt" data-route="' + r + '" aria-pressed="false">' + esc(routes[r].label) + '</button>'; }).join('') + '<button class="rt reset" data-route="">경로 해제</button></div>';
     h += '<div class="grp">' + qmark('all') + '</div>';
@@ -1088,7 +1093,7 @@
     var bl = document.querySelector('[data-leads]'); if (bl) bl.setAttribute('aria-pressed', f.leads);
     var cg = document.getElementById('curGrp'); if (cg) cg.hidden = state.view !== 'flow' || !!state.page;
     var sg0 = document.getElementById('szGrp'); if (sg0) sg0.hidden = state.view !== 'flow' || !!state.page;
-    document.querySelectorAll('[data-sz]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.sz === (f.sz || 'deg')); });
+    document.querySelectorAll('[data-sz]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.sz === (f.sz || 'eq')); });
     var bc = document.querySelector('[data-cur]'); if (bc) bc.setAttribute('aria-pressed', f.current);
     var bcl = document.querySelector('[data-curlist]'); if (bcl) bcl.setAttribute('aria-pressed', state.curList);
     document.querySelectorAll('button.rt[data-route]').forEach(function (b) { b.setAttribute('aria-pressed', !!b.dataset.route && b.dataset.route === state.route); });
@@ -1121,18 +1126,18 @@
     var sumRange = SIZE_PX.map(function (px, i) { return i === 0 ? '≤' + (SIZE_CUTS[0] - 1) : (i === SIZE_PX.length - 1 ? '≥' + SIZE_CUTS[SIZE_CUTS.length - 1] : SIZE_CUTS[i - 1] + '–' + (SIZE_CUTS[i] - 1)); }).join(' / ');
     var tcount = tierCount.map(function (n, i) { return (i + 1) + '단계 ' + n + '명'; }).join(' · ');
     var sg = SCHOOLS.map(function (c) { var st = schoolStyle(c); return glyphSvg(st.shape, 14, st.color) + ' ' + c; }).join(' &nbsp;') + ' &nbsp;' + glyphSvg('pentagon', 14, '#554E40') + ' 복수·기타';
-    var dsc = state.view === 'flow' && state.filters.sz === 'desc';
+    var dsc = state.view === 'flow' && state.filters.sz === 'desc', eqz = state.view === 'flow' && state.filters.sz === 'eq';
     if (dsc && !descLegendShown) { descLegendShown = true; open = true; }
     var DESC_NOTE = '후속 계보 수 = 이 사람의 조교·지도 학생·사무소 출신으로 기록된 인물 수. 중요도 평가가 아니며 자료량(특히 ETH 쪽 기록 편중)의 영향을 받음.';
     var dRng = ['0', '1–2', '3–5', '6+'];
     var dtiers = SIZE_PX.map(function (px, i) { return '<span style="font:600 ' + px + 'px var(--font-lat);text-transform:uppercase;margin-right:7px">' + (i + 1) + '단계 ' + dRng[i] + '</span>'; }).join('');
     var dcount = descTierCounts().map(function (n, i) { return (i + 1) + '단계 ' + n + '명'; }).join(' · ');
-    var html = '<details' + (open ? ' open' : '') + '><summary>읽는 법 · 범례 &nbsp;—&nbsp; ' + (dsc ? '이름 크기 = 후속 계보 수(' + dRng.join(' / ') + '명, 중요도 평가 아님)' : '이름 크기 = 기록된 관계 수(' + sumRange + '건, 관계 수 ≠ 중요도)') + ' · 실선·면 = 사실, 점선·빗금 = 해석 · 색은 좋고 나쁨을 뜻하지 않음 (펼치기)</summary><div class="lg">' +
+    var html = '<details' + (open ? ' open' : '') + '><summary>읽는 법 · 범례 &nbsp;—&nbsp; ' + (eqz ? '이름 크기 = 모두 같음(기본)' : dsc ? '이름 크기 = 후속 계보 수(' + dRng.join(' / ') + '명, 중요도 평가 아님)' : '이름 크기 = 기록된 관계 수(' + sumRange + '건, 관계 수 ≠ 중요도)') + ' · 실선·면 = 사실, 점선·빗금 = 해석 · 색은 좋고 나쁨을 뜻하지 않음 (펼치기)</summary><div class="lg">' +
       '<div>' + band(ln(3, 14, 1, 2.6) + ln(17, 28, .68, 2.1) + ln(31, 43, .4, 1.6)) + '<span>선·막대 진하기 A · B · C = 확신도</span></div>' +
       '<div>' + band(ln(3, 43, 1, 2.2)) + sw('<path d="M2 12 Q22 -2 44 11" fill="none" stroke="#8E3720" stroke-width="2.2"/>') + '<span>실선·꽉 찬 면 = 사실(출처 있음)</span></div>' +
       '<div>' + sw('<path d="M2 12 Q22 -2 44 11" fill="none" stroke="#8E3720" stroke-width="2.2" stroke-dasharray="2 4.5" stroke-linecap="round"/>') + glyphSvg('pill', 22, 'none', '#8E3720') + '<span>점선·빗금 = 해석(누가 그렇게 묶었는가)</span></div>' +
       '<div>' + sg.replace(/ &nbsp;/g, '&nbsp; ') + '</div>' +
-      (dsc ? '<div style="grid-column:span 2" class="lg-desc"><span>' + esc(DESC_NOTE) + '<br>' + dtiers + '<br>' + dcount + ' (현재 확신도 필터 기준, 한 단계만)</span></div>'
+      (eqz ? '<div style="grid-column:span 2"><span>이름 크기: 기본은 같은 크기. 크기가 자료량을 영향력처럼 보이게 하지 않으려는 선택입니다. 위 필터 줄에서 관계 수나 후속 계보 수로 바꿀 수 있습니다.</span></div>' : dsc ? '<div style="grid-column:span 2" class="lg-desc"><span>' + esc(DESC_NOTE) + '<br>' + dtiers + '<br>' + dcount + ' (현재 확신도 필터 기준, 한 단계만)</span></div>'
         : '<div style="grid-column:span 2"><span>이름 크기 = 이 아카이브에 기록된 관계 수(관계 수 ≠ 중요도): ' + tiers + '<br>' + tcount + ' (관계 = 인물이 source 또는 target인 병합 간선)</span></div>') +
       '<div>' + glyphSvg('hexagon', 14, 'none', '#171512') + ' 기관 ' + glyphSvg('diamond', 14, '#8E3720') + ' 사건 ' + glyphSvg('pill', 20, 'none', '#8E3720') + ' 경향 ' + glyphSvg('invtriangle', 14, 'none', '#171512') + ' 작품</div>' +
       (extra || '') +
