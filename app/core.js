@@ -850,6 +850,8 @@
     h += '<details class="pdetails"><summary>자세히 보기 <span class="note">이름 근거 전체 · 정의 출처 · 시간 범위 · 3단 구조 · 정의 사건·텍스트</span></summary>';
     if (nms.length) h += sec('이 이름을 붙인/쓴 근거 (전체)', nms.map(function (x) { return '<div class="item">' + selLink(x.pid) + x.reasons.map(function (r) { return '<br>' + esc(r.full) + ' ' + (r.conf ? chip(r.conf) + ' ' : '') + (r.url ? '<a class="srclink" href="' + safeUrl(r.url) + '" target="_blank" rel="noopener noreferrer">출처 ↗</a>' : ''); }).join('') + '</div>'; }).join(''));
     if (n.quote) h += '<div class="q">“' + esc(n.quote) + '”</div>';
+
+    if ((n.other_names || []).length) h += sec('다른 이름', n.other_names.map(function (o) { return '<div class="item"><b>' + esc(o.label) + '</b> ' + chip(o.conf) + ' <span class="note">· 이 이름을 쓴 사람: ' + esc(o.used_by) + (o.reported_by ? ' (전한 출처: ' + esc(o.reported_by) + ')' : '') + '</span> ' + srcLink(o.source) + '<div class="q">“' + esc(o.quote) + '”</div>' + (o.note_public ? '<div class="note">' + esc(o.note_public) + '</div>' : '') + '</div>'; }).join(''));
     h += sec('정의 출처', '<div class="item">' + srcLink(n.definition_source) + noteBlock(null, n.definition_source_note) + '</div>');
     if (ci && ci.range) {
       h += sec('시간 위 범위 (사실에서만)', '<div class="item"><b>' + ci.range.from + '–' + ci.range.to + '</b> <span class="note">귀속 연도는 위치에 쓰지 않음</span></div>' +
