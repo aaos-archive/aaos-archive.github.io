@@ -573,13 +573,22 @@
     rows.forEach(function (sc, ri) {
       var y = STRIP_Y + ri * (STRIP_H + STRIP_GAP), firstThin = true;
       o += '<text x="' + (mL - 8) + '" y="' + (y + STRIP_H - 1.5) + '" text-anchor="end" font-size="9.5" font-weight="700" fill="' + P.ink + '" letter-spacing=".4">' + esc(sc) + '</text>';
+      var cur = (d.current_by_school || {})[sc] || 0, preDone = false;
       d.decades.forEach(function (dec, i) {
-        var c = d.schools[sc].cells[i], x0 = xs(dec), x1 = xs(Math.min(dec + 10, Y1)), w = x1 - x0;
-        var tip = sc + ' ' + dec + 's: 기록 ' + c.n + '건' + (c.thin ? ' (자료 엷음: 그 학교 최대 칸의 25% 미만)' : '');
+        var c = d.schools[sc].cells[i], x0 = xs(dec), x1 = xs(Math.min(dec + 10, Y1)), w = x1 - x0, fy = d.schools[sc].founded;
+        if (c.pre) {
+          var ptip = sc + ' ' + dec + 's: 설립 전 (' + fy + ')';
+          o += '<g class="flow-dens" tabindex="0" role="img" aria-label="' + esc(ptip) + '"><title>' + esc(ptip) + '</title><rect x="' + x0.toFixed(1) + '" y="' + y + '" width="' + (w - 1).toFixed(1) + '" height="' + STRIP_H + '" fill="none" stroke="none" pointer-events="all"/>';
+          if (!preDone) { preDone = true; o += '<text x="' + (x0 + 3).toFixed(1) + '" y="' + (y + STRIP_H - 2) + '" font-size="8" fill="' + P.muted + '" pointer-events="none">설립 전 (' + fy + ')</text>'; }
+          o += '</g>'; return;
+        }
+        var rosterGap = dec === d.decades[d.decades.length - 1] && c.thin && cur > 0;
+        var tip = sc + ' ' + dec + 's: 기록 ' + c.n + '건' + (rosterGap ? ' · 현직 명단 ' + cur + '명(시작 연도 미상)' : c.thin ? ' (자료 엷음: 그 학교 최대 칸의 25% 미만)' : '') + (c.partial ? ' · ' + fy + '년 설립, 그 앞은 설립 전' : '');
         o += '<g class="flow-dens" tabindex="0" role="img" aria-label="' + esc(tip) + '"><title>' + esc(tip) + '</title>' +
-          '<rect x="' + x0.toFixed(1) + '" y="' + y + '" width="' + (w - 1).toFixed(1) + '" height="' + STRIP_H + '" fill="' + P.ink + '" fill-opacity="' + (.07 + .86 * c.n / gmax).toFixed(3) + '"' +
-          (c.thin ? ' stroke="' + P.ink + '" stroke-opacity=".75" stroke-width="1" stroke-dasharray="2.5 2"' : ' stroke="' + P.ink + '" stroke-opacity=".25" stroke-width=".6"') + '/>';
-        if (c.thin && firstThin) { firstThin = false; o += '<text x="' + (x0 + 3).toFixed(1) + '" y="' + (y + STRIP_H - 2) + '" font-size="8" font-weight="600" fill="' + P.ink + '" pointer-events="none">자료 엷음</text>'; }
+          '<rect x="' + x0.toFixed(1) + '" y="' + y + '" width="' + (w - 1).toFixed(1) + '" height="' + STRIP_H + '" fill="' + (rosterGap ? P.paper : P.ink) + '" fill-opacity="' + (rosterGap ? 1 : (.07 + .86 * c.n / gmax).toFixed(3)) + '"' +
+          (rosterGap ? ' stroke="' + P.brick + '" stroke-width="1.4" stroke-dasharray="5 1.5 1 1.5"' : c.thin ? ' stroke="' + P.ink + '" stroke-opacity=".75" stroke-width="1" stroke-dasharray="2.5 2"' : ' stroke="' + P.ink + '" stroke-opacity=".25" stroke-width=".6"') + '/>';
+        if (rosterGap) o += '<text x="' + (x0 + 3).toFixed(1) + '" y="' + (y + STRIP_H - 2) + '" font-size="8" font-weight="700" fill="' + P.brick + '" pointer-events="none">' + (w >= 38 ? '연도 미상' : '?') + '</text>';
+        else if (c.thin && firstThin) { firstThin = false; o += '<text x="' + (x0 + 3).toFixed(1) + '" y="' + (y + STRIP_H - 2) + '" font-size="8" font-weight="600" fill="' + P.ink + '" pointer-events="none">자료 엷음</text>'; }
         o += '</g>';
       });
       var na = d.no_annals && d.no_annals[sc];
@@ -615,7 +624,7 @@
   function legend() {
     var P2 = P;
     var dia = function (f) { return '<svg width="22" height="16"><path d="' + C.glyphPath('diamond', 11, 8, 6.5) + '" fill="' + (f ? P2.brick : P2.paper) + '" stroke="' + (f ? P2.brick : P2.ink) + '" stroke-width="1.6"/></svg>'; };
-    return '<div><svg width="46" height="16"><rect x="1" y="3" width="13" height="10" fill="#171512" fill-opacity=".85"/><rect x="16" y="3" width="13" height="10" fill="#171512" fill-opacity=".35"/><rect x="31" y="3" width="13" height="10" fill="#171512" fill-opacity=".1" stroke="#171512" stroke-dasharray="2.5 2"/></svg><span><b>띠 = 연대·학교별 기록 수</b>(taught_at·studied_at·assistant_of 중 연도가 있는 것). 엷은 칸(점선)은 사람이 적었다는 뜻이 아니라 자료가 엷다는 뜻. ETH 1995–2001 빗금 = 연보 미확보</span></div>' +
+    return '<div><svg width="46" height="16"><rect x="1" y="3" width="13" height="10" fill="#171512" fill-opacity=".85"/><rect x="16" y="3" width="13" height="10" fill="#171512" fill-opacity=".35"/><rect x="31" y="3" width="13" height="10" fill="#171512" fill-opacity=".1" stroke="#171512" stroke-dasharray="2.5 2"/></svg><span><b>띠 = 연대·학교별 기록 수</b>(taught_at·studied_at·assistant_of 중 연도가 있는 것). 엷은 칸(점선)은 사람이 적었다는 뜻이 아니라 자료가 엷다는 뜻. 학교 설립 전(USI 1996)은 빈 칸, 마지막 칸의 붉은 점선(“연도 미상”·?) = 현직 시작 연도 미상: 현직 명단 인물은 시작 연도가 없어 칸에 안 잡힘. ETH 1995–2001 빗금 = 연보 미확보</span></div>' +
       '<div><svg width="46" height="16"><rect x="6" y="4" width="34" height="8" fill="none" stroke="#F1EAD8" stroke-width="1.8"/></svg><span>막대를 감싼 상자 = 학교·학과의 장(長)을 지낸 기간(directed)</span></div>' +
       '<div><svg width="46" height="16"><rect width="46" height="16" rx="4" fill="#171512"/><line x1="3" x2="43" y1="8" y2="8" stroke="#F1EAD8" stroke-width="2"/><line x1="3" x2="43" y1="12" y2="12" stroke="#F1EAD8" stroke-width="1.1" stroke-dasharray="4 3"/></svg><span>위 실선 = 교수 재직, 아래 가는 점선 = 강사·객원 강사(lecturer, guest_lecturer). 직위 원문은 패널에 적힘. 강사 기록이 없는 인물은 모두 실선</span></div>' +
       '<div><svg width="46" height="16"><rect width="46" height="16" rx="4" fill="#171512"/><text x="3" y="12" font-size="11" fill="#F1EAD8" font-weight="600">NAME</text></svg><span>검은 band = 학교, 폭 = 그 무렵 이름이 놓인 재직 인원. 이름 아래 막대 = 재직 기간(점선 끝 = 연도 추정, 흐려지는 끝 = 연도 미기재)</span></div>' +
