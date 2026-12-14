@@ -21,6 +21,7 @@
   A.noticeHtml = noticeHtml;
 
   A.CHANGELOG = [
+    { date: '2026-12-14', text: '실무 계보 추가: 데이터에 있는 건축가의 사무소에서 일한 뒤 ETH·EPFL·USI에서 가르친 사람 17명과 사무소 5곳, 사무소 근무 관계 27건. 새 출처는 대부분 확신도 C(위키백과·건축 데이터베이스)입니다.' },
     { date: '2026-12-14', text: '전시 사건 1건(Minimal-Tradition, 1996 밀라노 트리엔날레 스위스 섹션)과 Tendenza의 다른 이름 1건(Ticino School, 누가 그렇게 불렀는지와 함께)을 더했습니다. EPFL·USI 쪽 새 경향은 출처 기준(이름·묶은 사람·묶인 사람)을 채운 것이 없어 더하지 않았습니다.' },
     { date: '2026-12-14', text: '현직 교수층 추가: ETH·EPFL 공식 명단 기준 현직 ' + curCounts().total + '명(흐름도 ' + curCounts().on_flow + '명, 현직 명단에만 ' + curCounts().list_only + '명), 확인일 ' + ((curCounts().checked || []).join(', ') || '미기재') + ', ETH·EPFL. USI는 공식 명단에 접근하지 못해 아직 없습니다.' },
     { date: '2026-12-14', text: '첫 공개. 같은 날 시작한 베타를 마치고 검색엔진 색인을 허용했습니다. 공개 시점 규모: 인물 78명 · 관계 396건 · 작품 180건 · 사건 5개 · 경향 2개.' }
