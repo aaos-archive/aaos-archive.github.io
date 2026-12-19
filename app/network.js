@@ -205,7 +205,7 @@
   }
 
 
-  function labFs(ns, z) { return ns.px / Math.max(1, Math.pow(z, 0.8)) * (root && root.clientWidth <= 600 ? 1.55 : 1); }
+  function labFs(ns, z) { return ns.px / Math.max(1, Math.pow(z, 0.8)) * (root && root.clientWidth <= 800 ? 1.55 : 1); }
   var TOP3 = null;
   function top3() {
     if (TOP3) return TOP3; TOP3 = {};
@@ -327,7 +327,7 @@
     if ((focusReq || refit) && !skipFocus && md === 'all' && sel) {
       if (sel.kind === 'person') { var nb = [sel.id]; (ADJ[sel.id] || []).forEach(function (e) { if (A.passEdge(e)) nb.push(e.source_id === sel.id ? e.target : e.source_id); }); focusOn(L, vis, W, H, nb, 2.4, 1.6); }
       else if (sel.kind === 'concept') { var ci = M.conceptInfo(sel.id); if (ci && ci.memberIds) focusOn(L, vis, W, H, ci.memberIds, 3, 1); }
-    } else if (refit && (netzOn || (W <= 600 && !showAll)) && !sel && md === 'all') {
+    } else if (refit && (netzOn || (W <= 800 && !showAll)) && !sel && md === 'all') {
       var cids = NETC && L.pos[NETC] ? [NETC] : null;
       view.k = view.kfit * (netzOn ? NETZ : 3.4);
       if (!cids) { var cx = (L.bbox[0] + L.bbox[2]) / 2, cy = (L.bbox[1] + L.bbox[3]) / 2; view.x = W / 2 - cx * view.k; view.y = H / 2 + 14 - cy * view.k; }
@@ -392,7 +392,7 @@
 
 
     var nN = 0, regTexts = [], obst = arrowBoxes.map(function (b) { return b.slice(); });
-    if (regOn && md === 'all') regTexts = drawRegions(L, vis, z, gReg, [(4 - view.x) / view.k, (4 - view.y) / view.k, (W - 4 - view.x) / view.k, (H - 4 - view.y) / view.k], W < 600); else { root.setAttribute('data-school-regions', '0'); root.setAttribute('data-school-intruders', '0'); }
+    if (regOn && md === 'all') regTexts = drawRegions(L, vis, z, gReg, [(4 - view.x) / view.k, (4 - view.y) / view.k, (W - 4 - view.x) / view.k, (H - 4 - view.y) / view.k], W < 800); else { root.setAttribute('data-school-regions', '0'); root.setAttribute('data-school-intruders', '0'); }
     regTexts.forEach(function (t) { try { var bb = t.getBBox(); obst.push([bb.x - 2, bb.y - 1, bb.x + bb.width + 2, bb.y + bb.height + 1]); } catch (er) {} });
     var vwRect = [(4 - view.x) / view.k, (4 - view.y) / view.k, (W - 4 - view.x) / view.k, (H - 4 - view.y) / view.k];
     var labShow = labelPlan(L, vis, md, hl, selId, z, md === 'ego' ? null : obst, md === 'ego' ? null : vwRect);

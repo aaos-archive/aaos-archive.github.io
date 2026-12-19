@@ -550,7 +550,7 @@
     var lo = outPeople().length, loSp = outSplit();
     unplacedEl.innerHTML = (lo ? '<div class="flow-curnote">다른 인물과 이어진 기록이 없어 흐름도 밖에 둔 인물 ' + lo + '명(현직 ' + loSp.cur.length + ' · 그 밖 ' + loSp.other.length + ') · <button type="button" class="flow-curopen" data-curopen>흐름도 밖 인물 열기</button></div>' : '') + '<details><summary>흐름도에 배치하지 않은 인물 ' + un.length + '명 (재직 연도가 데이터에 없음)</summary>' + un.map(function (p) { return '<a class="name" data-pid="' + esc(p.id) + '" tabindex="0">' + esc(p.name) + '</a>'; }).join(', ') + '</details>';
 
-    if (changed && (changed.indexOf('sel') >= 0 || changed.indexOf('init') >= 0) && sel && sel.kind === 'person') {
+    if (changed && (changed.indexOf('sel') >= 0 || changed.indexOf('init') >= 0) && sel && sel.kind === 'person' && !(changed.indexOf('init') < 0 && window.matchMedia && window.matchMedia('(max-width:800px)').matches)) {
       var its = L.byPid[sel.id];
       if (its && its.length) { var yy2 = its[0].rc, vis = wrap.scrollTop; if (yy2 < vis + HH + 30 || yy2 > vis + wrap.clientHeight - 80) wrap.scrollTop = Math.max(0, yy2 - wrap.clientHeight / 2); }
       if (its && its.length && wrap.scrollWidth > wrap.clientWidth + 2) {

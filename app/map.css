@@ -80,7 +80,7 @@
 #map-canvas.map-lite .map-schoolpin { box-shadow: 0 0 0 3px rgba(241,234,216,.9), 0 0 8px 3px rgba(241,234,216,.85); }
 
 
-@media (max-width: 600px) {
+@media (max-width: 800px) {
   #view-map .map-wrap { position: static; display: block; }
   .map-bar { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; gap: 8px; padding: 5px 10px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
   .map-bar > * { flex: none; }

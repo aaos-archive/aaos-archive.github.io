@@ -332,22 +332,26 @@
     if (location.hash === h) return;
     try { (replace ? history.replaceState : history.pushState).call(history, null, '', h || (location.pathname + location.search)); } catch (e) { location.hash = h; }
   }
-  function onHashMove() { if (location.hash.replace(/^#/, '') !== serialize()) { applyParsed(parseHash()); activateView(); emit(['page', 'view', 'sel', 'route', 'filters', 'resize']); } }
+  function onHashMove() { if (location.hash.replace(/^#/, '') !== serialize()) { applyParsed(parseHash()); if (!state.sel) sheetPush = false; activateView(); emit(['page', 'view', 'sel', 'route', 'filters', 'resize']); } }
   window.addEventListener('hashchange', onHashMove);
   window.addEventListener('popstate', onHashMove);
 
+  var sheetPush = false;
   AAOS.select = function (kind, id) {
+    var hadSel = !!state.sel;
     state.fromRt = '';
     if (kind == null || id == null) state.sel = null;
     else { if (!kindOfId(id)) return; state.sel = { kind: kind === 'stub' ? 'person' : kind, id: id }; }
+    if (state.sel && !hadSel) sheetPush = true; if (!state.sel) sheetPush = false;
     pushHash(false); emit(['sel']);
     if (state.sel) scrollToPanel();
   };
 
   function scrollToPanel() {
     if (!isMobile() || !panelEl) return;
-    panelEl.scrollTop = 0; panelEl.scrollIntoView({ block: 'start' }); requestAnimationFrame(function () { panelEl.scrollIntoView({ block: 'start' }); });
+    panelEl.scrollTop = 0;
   }
+  function closeSheet() { if (sheetPush) { sheetPush = false; history.back(); } else AAOS.select(null); }
   AAOS.scrollToPanel = scrollToPanel;
 
   function backToView() {
@@ -1055,8 +1059,9 @@
       h = n.kind === 'person' ? personPanel(n) : n.kind === 'stub' ? stubPanel(n) : n.kind === 'org' ? orgPanel(n) : n.kind === 'event' ? eventPanel(n) : n.kind === 'concept' ? conceptPanel(n) : head(n);
     }
     if (s && state.fromRt && AAOS.routeLabel) h = '<button type="button" class="rtback" data-rt="' + esc(state.fromRt) + '">← ' + esc(AAOS.routeLabel(state.fromRt)) + '로 돌아가기</button>' + h;
-    if (s) h = '<button type="button" class="backflow" data-backflow>' + (state.view === 'flow' ? '흐름도로 돌아가기' : state.view === 'net' ? '관계망으로 돌아가기' : '지도로 돌아가기') + '</button>' + h;
+    if (s) h = '<button type="button" class="backflow" data-backflow>' + (isMobile() ? '← 돌아가기' : state.view === 'flow' ? '흐름도로 돌아가기' : state.view === 'net' ? '관계망으로 돌아가기' : '지도로 돌아가기') + '</button>' + h;
     panelEl.innerHTML = h; panelEl.scrollTop = 0;
+    document.body.classList.toggle('sheet-open', !!s && isMobile());
     var pd = panelEl.querySelector('details.pdetails'); if (pd && secOpenMap.det) pd.open = true;
   }
 
@@ -1091,7 +1096,7 @@
       '<p class="fh-links"><button type="button" class="linkbtn" data-helplink="about:a12">방법론: 현직 교수층(§12) →</button> <button type="button" class="linkbtn" data-helplink="about:a4">방법론: 사실과 해석 →</button> <button type="button" class="linkbtn" data-helplink="legend">읽는 법 · 범례 →</button></p>';
   }
   function buildFilters() {
-    var h = '<div class="grp"><span class="lbl">학교</span>' + SCHOOLS.map(function (c) { var st = schoolStyle(c); return '<button class="tg" data-school="' + c + '" aria-pressed="true">' + glyphSvg(st.shape, 13, st.color) + c + '</button>'; }).join('') + '</div>';
+    var h = '<div class="fs-only fs-head"><b>필터</b><button type="button" class="fs-x" data-fsclose>닫기</button></div><div class="grp"><span class="lbl">학교</span>' + SCHOOLS.map(function (c) { var st = schoolStyle(c); return '<button class="tg" data-school="' + c + '" aria-pressed="true">' + glyphSvg(st.shape, 13, st.color) + c + '</button>'; }).join('') + '</div>';
     h += '<div class="grp"><span class="lbl">확신도</span>' + ['A', 'B', 'C'].map(function (c) { return '<button class="tg" data-conf="' + c + '" aria-pressed="true">' + chip(c) + '</button>'; }).join('') + '</div>';
     h += '<div class="grp"><button class="tg" data-interp aria-pressed="true" title="점선·빗금으로 그리는 해석 층(경향 귀속, 연관)">' + '<span class="tag int">&nbsp;&nbsp;&nbsp;</span>해석 층 표시</button></div>';
     h += '<div class="grp" id="curGrp"><button class="tg opt" data-cur aria-pressed="false" aria-label="현직 인물만 보기: 흐름도에서 현직이 아닌 이름을 흐리게 합니다" title="흐름도에서 현직이 아닌 이름을 흐리게 합니다"><span class="tag cur" aria-hidden="true">현직</span>인물만 보기</button><button class="tg opt" data-curlist aria-pressed="false" title="다른 인물과 이어진 기록이 없어 흐름도 밖에 둔 인물(현직·그 밖)을 엽니다">흐름도 밖 인물</button>' + qmark('cur') + '</div>';
@@ -1101,11 +1106,15 @@
     h += '<div class="grp">' + qmark('all') + '</div>';
     h += '<div id="routeNote"></div>';
     h += '<div id="fhelp" class="fhelp" role="region" aria-label="필터 설명" hidden>' + filterHelpHtml() + '</div>';
+    h += '<div class="fs-only fs-foot"><button type="button" class="fs-apply" data-fsclose>적용</button></div>';
     filtersEl.innerHTML = h;
   }
   function syncShell() {
     var f = state.filters;
     document.querySelectorAll('#tabs button').forEach(function (b) { b.setAttribute('aria-selected', !state.page && b.dataset.view === state.view ? 'true' : 'false'); });
+    document.querySelectorAll('#tabbar button[data-view]').forEach(function (b) { b.setAttribute('aria-selected', !state.page && b.dataset.view === state.view ? 'true' : 'false'); });
+    var tr = document.querySelector('#tabbar [data-tbpage]'); if (tr) tr.setAttribute('aria-selected', state.page === 'route' ? 'true' : 'false');
+    var tm = document.getElementById('tbmore'); if (tm) tm.setAttribute('aria-selected', state.page === 'intro' || state.page === 'about' ? 'true' : 'false');
     document.querySelectorAll('#pagebtns button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.page === state.page ? 'true' : 'false'); });
     document.body.classList.toggle('on-page', !!state.page);
     (function () {
@@ -1227,6 +1236,15 @@
 
     document.getElementById('pagebtns').addEventListener('click', function (e) { var b = e.target.closest('button[data-page]'); if (b) { document.body.classList.remove('more-open'); document.getElementById('moretog').setAttribute('aria-expanded', 'false'); AAOS.showPage(b.dataset.page === state.page ? '' : b.dataset.page); } });
 
+    document.getElementById('tabbar').addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.id === 'tbmore') { var on = !document.body.classList.contains('more-open'); document.body.classList.toggle('more-open', on); b.setAttribute('aria-expanded', String(on)); return; }
+      document.body.classList.remove('more-open', 'search-open'); document.getElementById('tbmore').setAttribute('aria-expanded', 'false');
+      if (b.dataset.view) AAOS.setView(b.dataset.view);
+      else if (b.dataset.tbpage) { if (state.page !== 'route' || state.rt) AAOS.openRoute(''); }
+    });
+    document.addEventListener('click', function (e) { if (document.body.classList.contains('more-open') && !e.target.closest('#pagebtns, #tbmore')) { document.body.classList.remove('more-open'); document.getElementById('tbmore').setAttribute('aria-expanded', 'false'); } });
+
     [['srchtog', 'search-open', 'moretog', 'more-open'], ['moretog', 'more-open', 'srchtog', 'search-open'], ['filtog', 'filt-open']].forEach(function (c) {
       document.getElementById(c[0]).addEventListener('click', function () {
         var on = !document.body.classList.contains(c[1]); document.body.classList.toggle(c[1], on); this.setAttribute('aria-expanded', String(on));
@@ -1243,6 +1261,7 @@
     document.getElementById('tabs').addEventListener('click', function (e) { var b = e.target.closest('button[data-view]'); if (b) AAOS.setView(b.dataset.view); });
     filtersEl.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
+      if (b.hasAttribute('data-fsclose')) { document.body.classList.remove('filt-open'); document.getElementById('filtog').setAttribute('aria-expanded', 'false'); return; }
       var f = state.filters;
       if (b.dataset.school) { var s = f.schools.slice(), i = s.indexOf(b.dataset.school); if (i >= 0) s.splice(i, 1); else s.push(b.dataset.school); AAOS.setFilters({ schools: SCHOOLS.filter(function (c) { return s.indexOf(c) >= 0; }) }); }
       else if (b.dataset.conf) { var p = {}; p[b.dataset.conf] = !f.conf[b.dataset.conf]; AAOS.setFilters({ conf: p }); }
@@ -1261,8 +1280,8 @@
       var sm0 = e.target.closest('summary');
       if (sm0 && sm0.parentNode.tagName === 'DETAILS') { var dd = sm0.parentNode, sk = dd.dataset.sec || (dd.classList.contains('pdetails') ? 'det' : ''); if (sk) secOpenMap[sk] = !dd.open; return; }
       var a = e.target.closest('[data-sel]'); if (a) { var p = a.dataset.sel.split(/:(.+)/); AAOS.select(p[0], p[1]); return; }
-      if (e.target.closest('[data-backflow]')) { backToView(); return; }
-      if (e.target.closest('[data-close]')) { AAOS.select(null); return; }
+      if (e.target.closest('[data-backflow]')) { if (isMobile()) closeSheet(); else backToView(); return; }
+      if (e.target.closest('[data-close]')) { if (isMobile()) closeSheet(); else AAOS.select(null); return; }
       var sm = e.target.closest('[data-showmap]'); if (sm) { AAOS.select('work', sm.dataset.showmap); AAOS.setView('map'); if (AAOS.mapFocus) AAOS.mapFocus(sm.dataset.showmap); return; }
       var aw = e.target.closest('[data-allworks]'); if (aw) { var wb = aw.previousElementSibling; wb.hidden = !wb.hidden; aw.textContent = wb.hidden ? '모두 보기 (+' + aw.dataset.allworks + ')' : '접기'; return; }
       var m = e.target.closest('[data-more]'); if (m) { var box = m.previousElementSibling; box.hidden = !box.hidden; m.textContent = box.hidden ? '더 보기' : '접기'; }
@@ -1306,6 +1325,9 @@
     var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { updateActive(['resize']); }, 120); });
     pushHash(true);
     emit(['init']);
+    try { var ui = new URLSearchParams(location.search).get('ui');
+      if (ui === 'filt') { document.body.classList.add('filt-open'); document.getElementById('filtog').setAttribute('aria-expanded', 'true'); }
+      if (ui === 'more') { document.body.classList.add('more-open'); document.getElementById('tbmore').setAttribute('aria-expanded', 'true'); } } catch (e) {}
     if (state.sel && !state.page) { scrollToPanel(); setTimeout(scrollToPanel, 350); }
   };
 })();

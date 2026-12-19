@@ -7,7 +7,7 @@
   var TILE_BOUNDS = [[45.398, 5.140], [48.231, 11.478]];
   var userMoved = false, tileLayer = null, loadEl = null, fixTimer = null;
   function fitCH(anim) {
-    var zs = map.options.zoomSnap, ph = window.innerWidth <= 600;
+    var zs = map.options.zoomSnap, ph = window.innerWidth <= 800;
     if (ph) map.options.zoomSnap = 0;
     map.fitBounds(CH, { padding: [8, 8], animate: !!anim });
     if (ph) map.options.zoomSnap = zs;
@@ -283,13 +283,13 @@
     el.querySelector('#map-all').addEventListener('click', function () { if (map) fitAll(); });
     el.querySelector('#map-guide').addEventListener('click', function (ev) {
       if (ev.target.closest && ev.target.closest('[data-goff]')) {
-        var o = el.querySelector('#map-off'); if (window.innerWidth <= 600) { offOpen = true; setOffOpen(o); }
+        var o = el.querySelector('#map-off'); if (window.innerWidth <= 800) { offOpen = true; setOffOpen(o); }
         if (o.scrollIntoView) o.scrollIntoView({ block: 'nearest' });
         o.scrollTop = 0; try { o.focus({ preventScroll: true }); } catch (e) { o.focus(); }
       }
     });
     el.querySelector('#map-off').addEventListener('click', function (ev) {
-      if (window.innerWidth <= 600 && ev.target.closest && ev.target.closest('[data-offopen]')) { offOpen = !offOpen; setOffOpen(this); return; }
+      if (window.innerWidth <= 800 && ev.target.closest && ev.target.closest('[data-offopen]')) { offOpen = !offOpen; setOffOpen(this); return; }
       if (ev.target.closest && ev.target.closest('[data-offtoggle]')) { offAll = !offAll; render(false); return; }
       var b = ev.target.closest && ev.target.closest('[data-w]');
       if (b) A.select('work', b.getAttribute('data-w'));
@@ -728,7 +728,7 @@
         tog = '<button type="button" class="map-offtoggle" data-offtoggle="1" aria-pressed="' + offAll + '">' + (offAll ? esc(pname) + '의 작품만 보기' : '전체 보기 (' + without.length + ')') + '</button>';
       }
     } else { guide.hidden = true; guide.innerHTML = ''; }
-    var nrw = window.innerWidth <= 600;
+    var nrw = window.innerWidth <= 800;
     off.innerHTML = '<h3' + (nrw ? ' data-offopen="1" role="button" tabindex="0" aria-expanded="' + offOpen + '"' : '') + '>' + esc(head) + '</h3>' + tog + '<p class="map-offnote">좌표를 확정하지 못한 작품입니다. 도시 중심 좌표로 추정해 점으로 찍지 않습니다. 출처에 시·읍 이름이 있는 작품(≈ 표시)만 점선 영역으로 대략 보여 줍니다. 현재 필터가 적용됩니다.</p>' +
       (isPerson && !listing.length ? '<p class="map-offnote">지도 밖 작품이 없습니다.</p>' : '') +
       listing.map(function (w) {
