@@ -172,3 +172,6 @@ table.lim td.thin{border-style:dashed;color:var(--muted)}
 
 .pg-route ul.prosel{margin:.2em 0 .4em;padding-left:22px;line-height:1.75;font-size:15px}
 .aaosbox li.sub{list-style:circle;margin-left:16px}
+
+
+.pg-route .rtfree{display:inline-block;font-size:11px;line-height:1;padding:2px 5px;border:1px solid #2f6b3a;color:#2f6b3a;border-radius:3px;margin-right:2px;vertical-align:1px}

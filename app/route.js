@@ -140,7 +140,7 @@
       sec('rt-people', '인물 순서 <span class="note">이름을 누르면 인물 패널</span>', peopleHtml(r)) +
       sec('rt-details', '문장별 설명', detailsHtml(r)) +
       (r.works && r.works.length ? sec('rt-works', '지도에서 볼 건물', worksHtml(r)) : '') +
-      sec('rt-reads', '무료로 읽을 수 있는 글', '<ol class="rtreads">' + r.reads.map(function (x) { return '<li>' + ext(x.url, x.label + ' ↗') + '</li>'; }).join('') + '</ol>') +
+      sec('rt-reads', '읽을거리', '<ol class="rtreads">' + r.reads.map(function (x) { return '<li>' + (x.access === 'free' ? '<span class="rtfree" title="무료로 읽을 수 있음">무료</span> ' : '') + ext(x.url, x.label + ' ↗') + '</li>'; }).join('') + '</ol>') +
       (r.gaps && r.gaps.length ? sec('rt-gaps', '이 경로의 근거 수준과 빈 곳', gapsHtml(r)) : '') +
       sec('rt-sources', '출처', sourcesHtml(r)) + '</div>';
   }
