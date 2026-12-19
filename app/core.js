@@ -1108,6 +1108,11 @@
     document.querySelectorAll('#tabs button').forEach(function (b) { b.setAttribute('aria-selected', !state.page && b.dataset.view === state.view ? 'true' : 'false'); });
     document.querySelectorAll('#pagebtns button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.page === state.page ? 'true' : 'false'); });
     document.body.classList.toggle('on-page', !!state.page);
+    (function () {
+      var n = (SCHOOLS.length - f.schools.length) + ['A', 'B', 'C'].filter(function (c) { return !f.conf[c]; }).length + (f.interp ? 0 : 1) + (f.leads ? 1 : 0) + (f.current ? 1 : 0) + (state.route ? 1 : 0);
+      var fc = document.getElementById('filcnt'); if (fc) fc.textContent = n ? ' · ' + n : '';
+      var ft = document.getElementById('filtog'); if (ft) ft.setAttribute('aria-label', n ? '필터 ' + n + '개 켜 둠' : '필터');
+    })();
     renderPage();
     document.querySelectorAll('[data-school]').forEach(function (b) { b.setAttribute('aria-pressed', f.schools.indexOf(b.dataset.school) >= 0); });
     document.querySelectorAll('[data-conf]').forEach(function (b) { b.setAttribute('aria-pressed', !!f.conf[b.dataset.conf]); });
@@ -1220,7 +1225,16 @@
     applyParsed(parseHash());
     activateView();
 
-    document.getElementById('pagebtns').addEventListener('click', function (e) { var b = e.target.closest('button[data-page]'); if (b) AAOS.showPage(b.dataset.page === state.page ? '' : b.dataset.page); });
+    document.getElementById('pagebtns').addEventListener('click', function (e) { var b = e.target.closest('button[data-page]'); if (b) { document.body.classList.remove('more-open'); document.getElementById('moretog').setAttribute('aria-expanded', 'false'); AAOS.showPage(b.dataset.page === state.page ? '' : b.dataset.page); } });
+
+    [['srchtog', 'search-open', 'moretog', 'more-open'], ['moretog', 'more-open', 'srchtog', 'search-open'], ['filtog', 'filt-open']].forEach(function (c) {
+      document.getElementById(c[0]).addEventListener('click', function () {
+        var on = !document.body.classList.contains(c[1]); document.body.classList.toggle(c[1], on); this.setAttribute('aria-expanded', String(on));
+        if (on && c[2]) { document.body.classList.remove(c[3]); document.getElementById(c[2]).setAttribute('aria-expanded', 'false'); }
+        if (c[0] === 'srchtog' && on) searchEl.focus();
+      });
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { document.body.classList.remove('more-open', 'search-open'); ['moretog', 'srchtog'].forEach(function (i) { document.getElementById(i).setAttribute('aria-expanded', 'false'); }); } });
     pageEl.addEventListener('click', function (e) {
       var en = e.target.closest('[data-enter]'); if (en) { var p = en.dataset.enter.split(':'); AAOS.enter(p[0], p[1] || ''); return; }
       var pg = e.target.closest('[data-showpage]'); if (pg) { AAOS.showPage(pg.dataset.showpage); return; }

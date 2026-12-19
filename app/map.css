@@ -66,3 +66,39 @@
 
 .map-apxw .map-apxtag { position: absolute; left: 0; top: 2px; transform: translateX(-50%); white-space: nowrap; padding: 1px 6px; background: rgba(241,234,216,.94); color: #171512; border: 0; font: 700 12px/1.3 var(--font-ko, system-ui, sans-serif); cursor: pointer; }
 .map-apxw .map-apxtag.sel { font-size: 13px; text-decoration: underline; text-underline-offset: 2px; }
+
+
+#map-canvas.map-lite .leaflet-tile-pane { filter: sepia(.45) saturate(.25) contrast(.55) brightness(1.18) url(#aaos-paper); opacity: .36; }
+#map-canvas.map-lite13 .leaflet-tile-pane { opacity: .3; }
+#map-canvas.map-lite14 .leaflet-tile-pane { filter: sepia(.4) saturate(.2) contrast(.4) brightness(1.25) url(#aaos-paper); opacity: .22; }
+.map-wlw { background: none; border: 0; pointer-events: none; }
+.map-wlab { position: absolute; left: 17px; top: 0; transform: translateY(-50%); white-space: nowrap; font: 800 13px/1.2 var(--font-ko, system-ui, sans-serif); color: #171512; -webkit-text-stroke: 3px #F1EAD8; paint-order: stroke fill; text-shadow: 0 0 4px #F1EAD8, 0 0 4px #F1EAD8; }
+.map-wlab.left { left: auto; right: 17px; }
+.map-wlab.dim { opacity: .45; }
+
+
+#map-canvas.map-lite .map-schoolpin { box-shadow: 0 0 0 3px rgba(241,234,216,.9), 0 0 8px 3px rgba(241,234,216,.85); }
+
+
+@media (max-width: 600px) {
+  #view-map .map-wrap { position: static; display: block; }
+  .map-bar { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; gap: 8px; padding: 5px 10px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .map-bar > * { flex: none; }
+  .map-bar .rt, .map-bar .map-in { min-height: 40px; font-size: 14px; }
+  .map-bar .map-ck { min-height: 40px; display: inline-flex; align-items: center; gap: 4px; font-size: 14px; }
+  .map-bar .map-yr { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; }
+  .map-count { font-size: 14px; }
+  .map-main { display: block; }
+  .map-cwrap { display: block; width: 100%; height: 60vh; min-height: 340px; }
+  .map-cwrap .map-canvas { width: 100%; height: 100%; }
+  .map-off { width: auto; overflow: visible; padding: 0 12px 16px; border-top: 2px solid #171512; }
+  .map-off h3 { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin: 0; font-size: 15px; cursor: pointer; }
+  .map-off h3::after { content: '▾'; font-size: 16px; }
+  .map-off.open h3::after { content: '▴'; }
+  .map-off:not(.open) > :not(h3) { display: none; }
+  .map-offnote, .map-offitem { font-size: 14px; }
+  .map-offitem { min-height: 44px; }
+  .map-offtoggle { min-height: 40px; font-size: 14px; }
+  .map-guide { font-size: 14px; }
+  .map-goff { min-height: 32px; }
+}

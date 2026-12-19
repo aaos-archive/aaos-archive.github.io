@@ -6,7 +6,12 @@
 
   var TILE_BOUNDS = [[45.398, 5.140], [48.231, 11.478]];
   var userMoved = false, tileLayer = null, loadEl = null, fixTimer = null;
-  function fitCH(anim) { map.fitBounds(CH, { padding: [8, 8], animate: !!anim }); }
+  function fitCH(anim) {
+    var zs = map.options.zoomSnap, ph = window.innerWidth <= 600;
+    if (ph) map.options.zoomSnap = 0;
+    map.fitBounds(CH, { padding: [8, 8], animate: !!anim });
+    if (ph) map.options.zoomSnap = zs;
+  }
   function tilesInView() { return map.getZoom() >= TILE_MINZ && map.getBounds().intersects(TILE_BOUNDS); }
   function fitAll() {
     if (!items.length) return;
@@ -16,6 +21,7 @@
   var map = null, layer = null, schoolLayer = null, rootEl = null, noL = false;
   var yFrom = null, yTo = null, undated = true, yMin = 1900, yMax = 2026;
   var markers = {}, lastSelKey = null, firstDone = false;
+  var offOpen = false;
   var offAll = new URLSearchParams(location.search).get('moff') === 'all';
   var offPersonKey = null;
   var LAB_OLD = new URLSearchParams(location.search).get('mlab') === 'old';
@@ -222,11 +228,12 @@
     var op = o.opacity == null ? 1 : o.opacity;
     var built = o.status === 'built', plan = o.status === 'project' || o.status === 'competition';
     var h = '<svg width="' + s + '" height="' + s + '" viewBox="0 0 ' + s + ' ' + s + '" aria-hidden="true" style="overflow:visible">';
+    if (o.hi) h += '<circle cx="' + c + '" cy="' + c + '" r="' + (r + 6) + '" fill="#F1EAD8" fill-opacity=".78"/>';
     if (o.sel) h += '<circle cx="' + c + '" cy="' + c + '" r="' + (r + 6.5) + '" fill="#F1EAD8" fill-opacity=".85" stroke="#8E3720" stroke-width="2.2"/>';
     if (o.mine) h += '<circle cx="' + c + '" cy="' + c + '" r="' + (r + 5.5) + '" fill="#F1EAD8" fill-opacity=".8" stroke="#171512" stroke-width="1.6"/>';
     if (o.prec === 'address') h += '<circle cx="' + c + '" cy="' + c + '" r="' + (r + 3.5) + '" fill="none" stroke="' + col + '" stroke-width="1.1" stroke-opacity="' + Math.max(op, .6) + '"/>';
     else if (o.prec === 'wikidata') h += '<circle cx="' + c + '" cy="' + c + '" r="' + (r + 3.5) + '" fill="none" stroke="' + col + '" stroke-width="1.3" stroke-dasharray="1.6 2.6" stroke-linecap="round" stroke-opacity="' + Math.max(op, .6) + '"/>';
-    h += '<path d="' + C.glyphPath(o.shape, c, c, r) + '" fill="' + (built ? col : '#F1EAD8') + '" fill-opacity="' + (built ? op : .92) + '" stroke="' + col + '" stroke-opacity="' + Math.max(op, .75) + '" stroke-width="' + (built ? 1.2 : (plan ? 2 : 1.3)) + '"' + (plan ? ' stroke-dasharray="2.6 2"' : '') + '/>';
+    h += '<path d="' + C.glyphPath(o.shape, c, c, r) + '" fill="' + (built ? col : '#F1EAD8') + '" fill-opacity="' + (built ? op : .92) + '" stroke="' + (o.hi ? '#171512' : col) + '" stroke-opacity="' + (o.hi ? 1 : Math.max(op, .75)) + '" stroke-width="' + (built ? (o.hi ? 1.8 : 1.2) : (plan ? 2 : 1.3)) + '"' + (plan ? ' stroke-dasharray="2.6 2"' : '') + '/>';
     return h + '</svg>';
   }
   function legendHtml() {
@@ -244,6 +251,7 @@
   }
 
 
+  function setOffOpen(o) { o.classList.toggle('open', offOpen); var h = o.querySelector('[data-offopen]'); if (h) h.setAttribute('aria-expanded', String(offOpen)); }
   function mount(el) {
     rootEl = el;
     el.innerHTML =
@@ -275,11 +283,13 @@
     el.querySelector('#map-all').addEventListener('click', function () { if (map) fitAll(); });
     el.querySelector('#map-guide').addEventListener('click', function (ev) {
       if (ev.target.closest && ev.target.closest('[data-goff]')) {
-        var o = el.querySelector('#map-off'); if (o.scrollIntoView) o.scrollIntoView({ block: 'nearest' });
+        var o = el.querySelector('#map-off'); if (window.innerWidth <= 600) { offOpen = true; setOffOpen(o); }
+        if (o.scrollIntoView) o.scrollIntoView({ block: 'nearest' });
         o.scrollTop = 0; try { o.focus({ preventScroll: true }); } catch (e) { o.focus(); }
       }
     });
     el.querySelector('#map-off').addEventListener('click', function (ev) {
+      if (window.innerWidth <= 600 && ev.target.closest && ev.target.closest('[data-offopen]')) { offOpen = !offOpen; setOffOpen(this); return; }
       if (ev.target.closest && ev.target.closest('[data-offtoggle]')) { offAll = !offAll; render(false); return; }
       var b = ev.target.closest && ev.target.closest('[data-w]');
       if (b) A.select('work', b.getAttribute('data-w'));
@@ -351,6 +361,7 @@
     try {
       var dfs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
       dfs.innerHTML = '<pattern id="aaos-hatch" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="7" height="7" fill="#F1EAD8" fill-opacity=".55"/><line x1="0" y1="0" x2="0" y2="7" stroke="#171512" stroke-width="1.7" stroke-opacity=".8"/></pattern>';
+      dfs.innerHTML += '<pattern id="aaos-hatch-l" patternUnits="userSpaceOnUse" width="9" height="9" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="9" stroke="#171512" stroke-width="1" stroke-opacity=".35"/></pattern>';
       apxRenderer._container.insertBefore(dfs, apxRenderer._container.firstChild);
     } catch (e) {}
     apxLayer = L.layerGroup().addTo(map);
@@ -391,7 +402,7 @@
     var icon = L.divIcon({
       className: 'map-mk' + (o.dim ? ' dim' : '') + (o.mine ? ' mine' : ''),
       iconSize: [30, 30], iconAnchor: [15, 15],
-      html: glyph({ shape: ss.shape, color: ss.color, status: w.status, prec: w.coords.precision, opacity: cs.opacity, sel: o.isSel, mine: o.mine && !o.isSel })
+      html: glyph({ shape: ss.shape, color: ss.color, status: w.status, prec: w.coords.precision, opacity: cs.opacity, sel: o.isSel, mine: o.mine && !o.isSel, r: (map && map.getZoom() >= 13) ? 11 : 8.5, hi: !!(map && map.getZoom() >= 13) })
     });
     var m = L.marker(ll || o.c, { icon: icon, title: w.title, alt: w.title, zIndexOffset: o.isSel ? 2000 : (o.mine ? 1000 : (cs.ink === 1 ? 100 : 0)), riseOnHover: true });
     m.bindTooltip(tipHtml(w), { direction: 'top', offset: [0, -12], className: 'map-tip' });
@@ -421,6 +432,7 @@
     layer.clearLayers(); clearSpider(); markers = {}; lastCls = [];
     var z = map.getZoom(), R = z >= 17 ? 5 : CL_R, cls = [];
     mkBoxes = []; mkZoom = z;
+    try { map.getContainer().classList.toggle('map-lite', z >= 12); map.getContainer().classList.toggle('map-lite13', z >= 13); map.getContainer().classList.toggle('map-lite14', z >= 14); } catch (e) {}
     items.slice().sort(function (a, b) { return a.w.id < b.w.id ? -1 : 1; }).forEach(function (o) {
       if (o.keep) return;
       var p = map.project(L.latLng(o.c[0], o.c[1]), z), hit = null;
@@ -447,11 +459,38 @@
       m.addTo(layer);
     });
     lastCls = cls.filter(function (c) { return c.list.length > 1; });
+    if (z >= 14) workLabels(cls, z);
     drawApprox(z);
     if (!focusBusy) drawFocus(false);
     drawSchools();
     if (!noWorld) worldRedraw();
     updateEdge();
+  }
+
+  function workLabels(cls, z) {
+    var placed = [], n = 0;
+    function hit(b) { return mkBoxes.some(function (m) { return Math.abs(m.x - b.x) < m.w + b.w && Math.abs(m.y - b.y) < m.h + b.h; }) || placed.some(function (m) { return Math.abs(m.x - b.x) < m.w + b.w && Math.abs(m.y - b.y) < m.h + b.h; }); }
+    var one = cls.filter(function (c) { return c.list.length === 1; }).map(function (c) { return { o: c.list[0], x: c.x, y: c.y }; });
+    items.forEach(function (o) { if (o.keep) { var kp = map.project(L.latLng(o.c[0], o.c[1]), z); one.push({ o: o, x: kp.x, y: kp.y }); } });
+    one.sort(function (a, b) { return (b.o.isSel ? 2 : b.o.mine ? 1 : 0) - (a.o.isSel ? 2 : a.o.mine ? 1 : 0); });
+    var sz = map.getSize(), org = map.project(map.getCenter(), z).subtract(sz.divideBy(2));
+    one.forEach(function (e) {
+      if (e.o.isSel) return;
+      var sx = e.x - org.x, sy = e.y - org.y; if (sx < -20 || sy < -20 || sx > sz.x + 20 || sy > sz.y + 20) return;
+      var nm = e.o.w.title_ko || e.o.w.title || ''; if (nm.length > 20) nm = nm.slice(0, 19) + '…';
+      var hw = (nm.length * 7.6 + 8) / 2, hh = 8, side = null, cands = [[1, 17 + hw], [-1, -(17 + hw)]];
+      for (var i = 0; i < cands.length; i++) {
+        var b = { x: e.x + cands[i][1], y: e.y, w: hw, h: hh };
+
+        var clash = mkBoxes.some(function (m) { return !(Math.abs(m.x - e.x) < 1 && Math.abs(m.y - e.y) < 1) && Math.abs(m.x - b.x) < m.w + b.w && Math.abs(m.y - b.y) < m.h + b.h; }) || placed.some(function (m) { return Math.abs(m.x - b.x) < m.w + b.w && Math.abs(m.y - b.y) < m.h + b.h; });
+        if (!clash) { side = cands[i]; placed.push(b); break; }
+      }
+      if (!side) return;
+      var ll = map.unproject(L.point(e.x, e.y), z);
+      L.marker(ll, { icon: L.divIcon({ className: 'map-wlw', iconSize: [0, 0], html: '<span class="map-wlab' + (side[0] < 0 ? ' left' : '') + (e.o.dim ? ' dim' : '') + '">' + esc(nm) + '</span>' }), interactive: false, keyboard: false, zIndexOffset: 400 }).addTo(layer);
+      n++;
+    });
+    try { map.getContainer().dataset.workLabels = n; } catch (e) {}
   }
   function worldRedraw() { if (worldTop && map) worldTop._update(); if (worldBase && map) worldBase._update(); }
 
@@ -526,10 +565,11 @@
   function drawApprox(z) {
     if (!apxLayer) return;
     apxLayer.clearLayers();
-    apxGroups.forEach(function (g) {
+    var apxPlaced = [], apxSkipped = 0;
+    apxGroups.slice().sort(function (a, b) { return ((b.isSel ? 2 : b.mine ? 1 : 0) - (a.isSel ? 2 : a.mine ? 1 : 0)) || (b.list.length - a.list.length); }).forEach(function (g) {
       var o = g.area, a = o.a, hi = g.isSel || g.mine;
       var st = { pane: 'approx', renderer: apxRenderer, color: '#171512', weight: g.isSel ? 6 : hi ? 4 : 3, opacity: g.dim ? .5 : 1, dashArray: g.isSel ? '14 6' : '10 5', lineCap: 'butt',
-        fillColor: 'url(#aaos-hatch)', fillOpacity: g.dim ? .4 : 1, interactive: true, bubblingMouseEvents: false };
+        fillColor: z >= 11 ? 'url(#aaos-hatch-l)' : 'url(#aaos-hatch)', fill: z < 13, fillOpacity: g.dim ? .4 : 1, interactive: true, bubblingMouseEvents: false };
       var shape;
       if (a.k === 'muni') shape = L.polygon(o.polys, st);
       else { var rpx = Math.max(17, AP.rCity * 1000 / metersPerPx(a.c[0], z)); shape = L.circleMarker(a.c, L.extend({ radius: rpx }, st)); }
@@ -537,12 +577,16 @@
       shape.on('click', function (ev) { apxPick(g, ev.latlng); });
       shape.addTo(apxLayer);
       var tp = apxTagPos(g, z), txt = apxTagText(g);
+      var cp = map.project(tp, z), ab = { x: cp.x, y: cp.y + 9, w: 4 + txt.length * 3.3, h: 8, t: 'a' };
+      if (!g.isSel && mkBoxes.concat(apxPlaced).some(function (m) { return m.t !== 's' && Math.abs(m.x - ab.x) < m.w + ab.w && Math.abs(m.y - ab.y) < m.h + ab.h; })) { apxSkipped++; return; }
+      apxPlaced.push(ab);
       var gm = L.marker(tp, { icon: L.divIcon({ className: 'map-apxw' + (g.dim ? ' dim' : ''), iconSize: [0, 0], html: '<span class="map-apxtag' + (g.isSel ? ' sel' : '') + '">' + txt + '</span>' }),
         title: '대략 위치: ' + o.a.n + ' 일대 (' + g.list.map(function (x) { return x.w.title; }).join(', ') + ')', alt: '대략 위치 ' + o.a.n, zIndexOffset: -500 + (g.isSel ? 100 : 0) });
       gm.on('click', function () { apxPick(g); }); gm.bindTooltip(apxTip(g), { direction: 'top', offset: [0, -14], className: 'map-tip' });
       gm.addTo(apxLayer);
-            var cp = map.project(tp, z); mkBoxes.push({ x: cp.x, y: cp.y + 9, w: 4 + txt.length * 3.2, h: 9, t: 'a' });
+      mkBoxes.push(ab);
     });
+    try { map.getContainer().dataset.apxLabelsSkipped = apxSkipped; } catch (e) {}
   }
 
 
@@ -684,7 +728,8 @@
         tog = '<button type="button" class="map-offtoggle" data-offtoggle="1" aria-pressed="' + offAll + '">' + (offAll ? esc(pname) + '의 작품만 보기' : '전체 보기 (' + without.length + ')') + '</button>';
       }
     } else { guide.hidden = true; guide.innerHTML = ''; }
-    off.innerHTML = '<h3>' + esc(head) + '</h3>' + tog + '<p class="map-offnote">좌표를 확정하지 못한 작품입니다. 도시 중심 좌표로 추정해 점으로 찍지 않습니다. 출처에 시·읍 이름이 있는 작품(≈ 표시)만 점선 영역으로 대략 보여 줍니다. 현재 필터가 적용됩니다.</p>' +
+    var nrw = window.innerWidth <= 600;
+    off.innerHTML = '<h3' + (nrw ? ' data-offopen="1" role="button" tabindex="0" aria-expanded="' + offOpen + '"' : '') + '>' + esc(head) + '</h3>' + tog + '<p class="map-offnote">좌표를 확정하지 못한 작품입니다. 도시 중심 좌표로 추정해 점으로 찍지 않습니다. 출처에 시·읍 이름이 있는 작품(≈ 표시)만 점선 영역으로 대략 보여 줍니다. 현재 필터가 적용됩니다.</p>' +
       (isPerson && !listing.length ? '<p class="map-offnote">지도 밖 작품이 없습니다.</p>' : '') +
       listing.map(function (w) {
         var isSel = sel && sel.kind === 'work' && sel.id === w.id, mine = dimMode && hl.has(w.id);
@@ -694,6 +739,7 @@
           (w.approx && AP.areas[w.approx.key] ? '<span class="map-offapx">≈ 대략 위치 · ' + esc(w.approx.name) + ' 일대 (지도에 점선 영역으로 표시, 정확한 주소 미확정)</span>' : '') +
           (w.coords_note_public ? '<span class="map-offn">' + esc(w.coords_note_public) + '</span>' :  '<span class="map-offn">주소 자료를 아직 찾지 못함</span>') + '</button>';
       }).join('');
+    off.classList.toggle('open', offOpen);
     var onEl = off.querySelector('.on'); if (onEl && onEl.scrollIntoView) onEl.scrollIntoView({ block: 'nearest' });
 
     if (map && allowMove) {

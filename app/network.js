@@ -11,9 +11,10 @@
   var egoOn = true;
   var relMapN = {};
   var lastKey = '', hovered = null, drag = null, dragMoved = false;
-  var regOn = true, regBtn, focusReq = false, skipFocus = false, netzOn = false;
+  var showAll = false, ptrs = {}, pinch = null, regOn = true, regBtn, focusReq = false, skipFocus = false, netzOn = false;
 
   var QS = new URLSearchParams(location.search), NETZ = parseFloat(QS.get('netz')), NETC = QS.get('netc');
+  var DBG = /(^|[#&])netdbg=1/.test(location.hash);
   netzOn = isFinite(NETZ) && NETZ > 0; if (QS.get('netego') === '0') egoOn = false;
 
 
@@ -81,7 +82,7 @@
   }
 
 
-  var ANCH = { ETH: [0.27, 0.50], EPFL: [0.76, 0.30], USI: [0.80, 0.80] };
+  var ANCH = { ETH: [0.20, 0.50], EPFL: [0.80, 0.20], USI: [0.78, 0.86] };
   function anchorOf(n) {
     var s = (n.schools || []).filter(function (c) { return ANCH[c]; });
     if (!s.length) return null;
@@ -98,7 +99,7 @@
     var idx = {}, nodes = ids.map(function (id, i) {
       idx[id] = i; var n = M.byId[id], a = anchorOf(n), ang = hash(id) * 6.2832, rad = 40 + hash(id + 'r') * 120;
       var base = a || [WW / 2, WH / 2];
-      return { id: id, n: n, a: a, x: base[0] + Math.cos(ang) * rad, y: base[1] + Math.sin(ang) * rad, vx: 0, vy: 0, r: rOf(n), w: (C.nameSize(id).tier >= 3 || opts.center != null) ? lw(n) : 0, fix: false };
+      return { id: id, n: n, a: a, x: base[0] + Math.cos(ang) * rad, y: base[1] + Math.sin(ang) * rad, vx: 0, vy: 0, m: 1 + Math.min(C.nameSize(id).degree, 16) / 5, r: rOf(n), w: (C.nameSize(id).tier >= 3 || opts.center != null) ? lw(n) : 0, fix: false };
     });
     if (opts.center != null) { var c0 = nodes[idx[opts.center]]; c0.x = WW / 2; c0.y = WH / 2; c0.fix = true; }
     var cms = conceptsMembers().map(function (g) { return g.ids.filter(function (id) { return idx[id] != null; }).map(function (id) { return idx[id]; }); }).filter(function (g) { return g.length > 1; });
@@ -108,11 +109,11 @@
       var al = 1 - it / IT; al = 0.04 + 0.96 * al * al;
       for (i = 0; i < N; i++) for (j = i + 1; j < N; j++) {
         var a = nodes[i], b = nodes[j], dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy + 0.01, d = Math.sqrt(d2);
-        var f = (opts.rep || 5200) / d2; if (f > 9) f = 9;
+        var f = (opts.rep || 17000) * Math.sqrt(a.m * b.m) / d2; if (f > 26) f = 26;   // P7-A: 관계 수가 큰 허브끼리는 더 멀리 민다   // P7-A: 반발력 확대
         dx /= d; dy /= d; a.vx += dx * f * al; a.vy += dy * f * al; b.vx -= dx * f * al; b.vy -= dy * f * al;
       }
       links.forEach(function (l) {
-        var a = nodes[l[0]], b = nodes[l[1]], dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx * dx + dy * dy) + 0.01, L = opts.len || 84, f = 0.05 * (d - L);
+        var a = nodes[l[0]], b = nodes[l[1]], dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx * dx + dy * dy) + 0.01, L = opts.len || 150, f = 0.05 * (d - L);
         dx /= d; dy /= d; a.vx += dx * f * al; a.vy += dy * f * al; b.vx -= dx * f * al; b.vy -= dy * f * al;
       });
       cms.forEach(function (g) {
@@ -120,7 +121,7 @@
         g.forEach(function (k) { nodes[k].vx += (cx - nodes[k].x) * 0.012 * al; nodes[k].vy += (cy - nodes[k].y) * 0.012 * al; });
       });
       nodes.forEach(function (n) {
-        var t = n.a || [WW / 2, WH / 2], g = n.a ? (opts.anchor == null ? 0.010 : opts.anchor) : 0.004;
+        var t = n.a || [WW / 2, WH / 2], g = n.a ? (opts.anchor == null ? 0.010 : opts.anchor) : 0.0034;
         n.vx += (t[0] - n.x) * g; n.vy += (t[1] - n.y) * g * 1.25;
         if (n.fix) { n.vx = n.vy = 0; return; }
         n.x += n.vx * 0.6; n.y += n.vy * 0.6; n.vx *= 0.45; n.vy *= 0.45;
@@ -178,6 +179,23 @@
     gl = layout(ids, NET_EDGES, {});
     return gl;
   }
+
+  var FPAD = 16, FTOP = 16, FB = [22, 52, 22, 20], fitB = [0, 0, 1, 1];
+  function stretchTo(L, W, H) {
+    var b = L.bbox, bw = b[2] - b[0], bh = b[3] - b[1];
+    if (!(bw > 0 && bh > 0)) return L;
+    var f = ((W - FPAD * 2) / (H - FPAD * 2 - FTOP)) / (bw / bh);
+    f = Math.max(1 / 1.8, Math.min(1.8, f));
+    if (Math.abs(f - 1) < 0.03) return L;
+    var key = Math.round(Math.log(f) * 20);
+    L._st = L._st || {}; if (L._st[key]) return L._st[key];
+    var sx = f > 1 ? f : 1, sy = f > 1 ? 1 : 1 / f, pos = {}, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    L.ids.forEach(function (id) {
+      var p = L.pos[id], q = { x: b[0] + (p.x - b[0]) * sx, y: b[1] + (p.y - b[1]) * sy, r: p.r, w: p.w }; pos[id] = q;
+      x0 = Math.min(x0, q.x - q.r); y0 = Math.min(y0, q.y - q.r); x1 = Math.max(x1, q.x + q.r + q.w); y1 = Math.max(y1, q.y + q.r);
+    });
+    return (L._st[key] = { pos: pos, ids: L.ids, edges: L.edges, bbox: [x0, y0, x1, y1] });
+  }
   function egoLayout(pid) {
     if (egoCache[pid]) return egoCache[pid];
     var set = {}; set[pid] = 1;
@@ -187,20 +205,48 @@
   }
 
 
-  function labFs(ns, z) { return ns.px / Math.max(1, Math.pow(z, 0.8)); }
-  function labelPlan(L, vis, md, hl, selId, z) {
-    var out = {}, placed = [], ids = L.ids.filter(function (id) { return vis[id]; });
-    if (md === 'ego') { ids.forEach(function (id) { out[id] = 1; }); return out; }
+  function labFs(ns, z) { return ns.px / Math.max(1, Math.pow(z, 0.8)) * (root && root.clientWidth <= 600 ? 1.55 : 1); }
+  var TOP3 = null;
+  function top3() {
+    if (TOP3) return TOP3; TOP3 = {};
+    C.schools.forEach(function (code) {
+      M.nodes.filter(function (n) { return isPersonNode(n) && (n.schools || []).length === 1 && n.schools[0] === code && (n.kind === 'person' || ADJ[n.id]); })
+        .sort(function (a, b) { return C.nameSize(b.id).degree - C.nameSize(a.id).degree || (a.id < b.id ? -1 : 1); }).slice(0, 3).forEach(function (n) { TOP3[n.id] = 1; });
+    });
+    return TOP3;
+  }
+
+  var LAB_ORDER = ['R', 'L', 'T', 'B', 'TR', 'TL', 'BR', 'BL'];
+  function labCand(c, p, fs, w, d) {
+    var r = p.r + (d || 0), q = r * 0.72 + 1.5;
+    if (c === 'R') return { x: p.x + r + 3.5, y: p.y + fs * 0.34, a: 'start', box: [p.x + r + 2.5, p.y - fs * 0.62, p.x + r + 3.5 + w, p.y + fs * 0.62] };
+    if (c === 'L') return { x: p.x - r - 3.5, y: p.y + fs * 0.34, a: 'end', box: [p.x - r - 3.5 - w, p.y - fs * 0.62, p.x - r - 2.5, p.y + fs * 0.62] };
+    if (c === 'T') return { x: p.x, y: p.y - r - fs * 0.5, a: 'middle', box: [p.x - w / 2, p.y - r - fs * 1.2, p.x + w / 2, p.y - r - 0.5] };
+    if (c === 'B') return { x: p.x, y: p.y + r + fs * 0.95, a: 'middle', box: [p.x - w / 2, p.y + r + 0.5, p.x + w / 2, p.y + r + fs * 1.25] };
+    var up = c.charAt(0) === 'T', rt = c.charAt(1) === 'R', y = up ? p.y - q - fs * 0.15 : p.y + q + fs * 0.85;
+    return { x: p.x + (rt ? q : -q), y: y, a: rt ? 'start' : 'end', box: [rt ? p.x + q : p.x - q - w, y - fs * 0.9, rt ? p.x + q + w : p.x - q, y + fs * 0.25] };
+  }
+  function labelPlan(L, vis, md, hl, selId, z, obst, vw) {
+    var out = {}, placed = (obst || []).slice(), T3 = top3(), ids = L.ids.filter(function (id) { return vis[id]; });
+    if (md === 'ego') { ids.forEach(function (id) { out[id] = { c: 'R', d: 0 }; }); return out; }
     function pr(id) { var ns = C.nameSize(id); return (id === selId ? 1e6 : 0) + (hl.kind && hl.has(id) ? 1e5 : 0) + ns.degree * 10 + ns.tier; }
     ids.sort(function (a, b) { return pr(b) - pr(a) || (a < b ? -1 : 1); });
+    var nodeBoxes = ids.map(function (id) { var p = L.pos[id], rr = p.r + 1.5; return { id: id, b: [p.x - rr, p.y - rr, p.x + rr, p.y + rr] }; });
+    function hit(b, o) { return b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]; }
     ids.forEach(function (id) {
-      var n = M.byId[id], p = L.pos[id], ns = C.nameSize(id), fs = labFs(ns, z), w = label(n).length * fs * 0.56 + 3;
-      var box = [p.x - p.r - 1, p.y - fs * 0.62, p.x + p.r + 3.5 + w, p.y + fs * 0.62];
-      var must = id === selId || ns.tier >= 4;
-      if (!(must || (hl.kind && hl.has(id)) || ns.tier >= 3 || z >= 1.25)) return;
-      var clash = placed.some(function (b) { return box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]; });
-      if (clash && !must) return;
-      out[id] = 1; placed.push(box);
+      var n = M.byId[id], p = L.pos[id], ns = C.nameSize(id), fs = labFs(ns, z), w = label(n).length * fs * 0.6 + 3;
+      var must = id === selId;
+      if (!(must || (hl.kind && hl.has(id)) || ns.tier >= 3 || T3[id] || z >= 1.25)) return;
+      var pick = null, pass, k, dd, DS = [0, 11, 22];
+      for (dd = 0; dd < DS.length && !pick; dd++) for (pass = 0; pass < 2 && !pick; pass++) for (k = 0; k < LAB_ORDER.length; k++) {
+        var cd = labCand(LAB_ORDER[k], p, fs, w, DS[dd]), bx = cd.box;
+        if (vw && (bx[0] < vw[0] || bx[2] > vw[2] || bx[1] < vw[1] || bx[3] > vw[3])) continue;
+        if (placed.some(function (o) { return hit(bx, o); })) continue;
+        if (pass === 0 && nodeBoxes.some(function (nb) { return nb.id !== id && hit(bx, nb.b); })) continue;
+        pick = { c: LAB_ORDER[k], d: DS[dd], box: bx }; break;
+      }
+      if (!pick) { if (!must) return; pick = { c: 'R', d: 0, box: labCand('R', p, fs, w, 0).box }; }
+      out[id] = { c: pick.c, d: pick.d }; placed.push(pick.box);
     });
     return out;
   }
@@ -218,9 +264,9 @@
     for (var i = 0; i < h.length; i++) { var a = h[i], b = h[(i + 1) % h.length], ex = b[0] - a[0], ey = b[1] - a[1], l = Math.sqrt(ex * ex + ey * ey) || 1; if ((ex * (y - a[1]) - ey * (x - a[0])) / l < pad) return false; }
     return true;
   }
-  var REG_PAD = 20;
-  function drawRegions(L, vis, z, gReg) {
-    var n = 0, intr = 0;
+  var REG_PAD = 13;
+  function drawRegions(L, vis, z, gReg, vw, narrow) {
+    var n = 0, intr = 0, texts = [];
     C.schools.forEach(function (code) {
       var ids = L.ids.filter(function (id) { var s = M.byId[id].schools || []; return vis[id] && s.length === 1 && s[0] === code; });
       if (ids.length < 3) return;
@@ -234,11 +280,23 @@
       L.ids.forEach(function (id) { if (!vis[id] || inner[id]) return; var p = L.pos[id]; if (inHull(h, p.x, p.y, 0)) intr++; });
       var cx = 0, top = 1e9; h.forEach(function (q) { if (q[1] < top) { top = q[1]; cx = q[0]; } });
       var fs = 24 / Math.max(1, Math.pow(z, 0.6));
-      var t = el('text', { x: cx.toFixed(1), y: (top - REG_PAD - 7).toFixed(1), 'text-anchor': 'middle', 'font-size': fs, 'class': 'net-reg-lab', fill: st.color, stroke: P.paper, 'stroke-width': 3, 'paint-order': 'stroke', 'stroke-linejoin': 'round' }, g);
-      t.textContent = (st.label + ' · ' + ids.length + '명').toUpperCase();
-      n++;
+
+      var txt = (st.label + (narrow ? '' : ' · ' + ids.length + '명')).toUpperCase(), tw0 = txt.length * fs * 0.8, x0h = 1e9, bot = -1e9;
+      h.forEach(function (q) { x0h = Math.min(x0h, q[0]); bot = Math.max(bot, q[1]); });
+      var tx0 = cx, ty = top - REG_PAD - 7, anc = 'middle';
+      if (code === 'ETH') { tx0 = x0h - REG_PAD * 0.4; anc = 'start'; }
+      else if (code === 'USI') { ty = bot + REG_PAD + fs + 4; }
+      if (vw) {
+        var lo = anc === 'start' ? tx0 : tx0 - tw0 / 2, hi = lo + tw0;
+        if (lo < vw[0] + 4) tx0 += vw[0] + 4 - lo; else if (hi > vw[2] - 4) tx0 -= hi - (vw[2] - 4);
+        ty = Math.max(vw[1] + fs + 4, Math.min(vw[3] - 6, ty));
+      }
+      var t = el('text', { x: tx0.toFixed(1), y: ty.toFixed(1), 'text-anchor': anc, 'font-size': fs, 'class': 'net-reg-lab', fill: st.color, stroke: P.paper, 'stroke-width': 3, 'paint-order': 'stroke', 'stroke-linejoin': 'round' }, g);
+      t.textContent = txt;
+      texts.push(t); n++;
     });
     root.setAttribute('data-school-regions', String(n)); root.setAttribute('data-school-intruders', String(intr));
+    return texts;
   }
 
 
@@ -260,6 +318,7 @@
   function render(changed) {
     var st = A.state, f = st.filters, md = mode(st), L = md === 'ego' ? egoLayout(st.sel.id) : globalLayout();
     var W = root.clientWidth || 900, H = root.clientHeight || 600;
+    if (md === 'all') L = stretchTo(L, W, H);
     var key = md + '|' + (md === 'ego' ? st.sel.id : '') + '|' + W + 'x' + H;
     var hl = A.highlight(), sel = st.sel, selId = sel && sel.kind === 'person' ? sel.id : null;
     var vis = {}; L.ids.forEach(function (id) { var n = M.byId[id]; if (id === selId || A.passPerson(n)) vis[id] = 1; });
@@ -268,13 +327,13 @@
     if ((focusReq || refit) && !skipFocus && md === 'all' && sel) {
       if (sel.kind === 'person') { var nb = [sel.id]; (ADJ[sel.id] || []).forEach(function (e) { if (A.passEdge(e)) nb.push(e.source_id === sel.id ? e.target : e.source_id); }); focusOn(L, vis, W, H, nb, 2.4, 1.6); }
       else if (sel.kind === 'concept') { var ci = M.conceptInfo(sel.id); if (ci && ci.memberIds) focusOn(L, vis, W, H, ci.memberIds, 3, 1); }
-    } else if (refit && netzOn && !sel && md === 'all') {
+    } else if (refit && (netzOn || (W <= 600 && !showAll)) && !sel && md === 'all') {
       var cids = NETC && L.pos[NETC] ? [NETC] : null;
-      view.k = view.kfit * NETZ;
+      view.k = view.kfit * (netzOn ? NETZ : 3.4);
       if (!cids) { var cx = (L.bbox[0] + L.bbox[2]) / 2, cy = (L.bbox[1] + L.bbox[3]) / 2; view.x = W / 2 - cx * view.k; view.y = H / 2 + 14 - cy * view.k; }
       else { var pc = L.pos[NETC]; view.x = W / 2 - pc.x * view.k; view.y = H / 2 + 14 - pc.y * view.k; }
     }
-    focusReq = false; skipFocus = false;
+    focusReq = false; skipFocus = false; showAll = false;
     var hlE = {}; hl.edges.forEach(function (e) { hlE[e.source_id + '|' + e.target + '|' + e.type] = 1; });
     var z = view.k / view.kfit;
     relMapN = {};
@@ -287,7 +346,7 @@
 
 
     var pair = {}, edges = L.edges.filter(function (e) { return vis[e.source_id] && vis[e.target] && A.passEdge(e); });
-    var edgeEls = [], relC = [];
+    var edgeEls = [], relC = [], arrowBoxes = [];
     edges.forEach(function (e) { var k = [e.source_id, e.target].sort().join('|'); (pair[k] = pair[k] || []).push(e); });
     var nEdges = 0;
     edges.forEach(function (e) {
@@ -303,7 +362,9 @@
       var d0 = 'M' + sx.toFixed(1) + ',' + sy.toFixed(1) + 'Q' + cx.toFixed(1) + ',' + cy.toFixed(1) + ' ' + ex.toFixed(1) + ',' + ey.toFixed(1);
       var g = el('g', { 'class': 'net-edge' + (dim ? ' dim' : ''), 'data-s': e.source_id, 'data-t': e.target }, gEdge);
       if (on) el('path', { d: d0, fill: 'none', stroke: P.paper, 'stroke-width': ls.width + 4, 'stroke-linecap': 'round' }, g);
-      var p = el('path', { d: d0, fill: 'none', stroke: on ? P.brick : P.ink, 'stroke-width': on ? ls.width + 0.9 : ls.width, 'stroke-opacity': on ? 1 : ls.opacity * 0.72, 'stroke-dasharray': ls.dash || null, 'stroke-linecap': ls.cap, 'marker-end': directed ? (on ? 'url(#netArrB)' : 'url(#netArrI)') : null }, g);
+      var calm = !hl.kind, sw = on ? ls.width + 0.9 : (calm ? Math.max(0.8, ls.width * 0.8) : ls.width);
+      var p = el('path', { d: d0, fill: 'none', stroke: on ? P.brick : P.ink, 'stroke-width': sw, 'stroke-opacity': on ? 1 : (calm ? 0.35 : ls.opacity * 0.72), 'stroke-dasharray': ls.dash || null, 'stroke-linecap': ls.cap, 'marker-end': directed ? (on ? 'url(#netArrB)' : (calm ? 'url(#netArrL)' : 'url(#netArrI)')) : null }, g);
+      if (directed) { var hs = 3.6 * sw; arrowBoxes.push([ex - ux * hs - hs, ey - uy * hs - hs, ex - ux * hs + hs, ey - uy * hs + hs]); }
       var t = el('title', {}, g); t.textContent = M.byId[e.source_id].name + ' → ' + M.byId[e.target].name + ' · ' + C.typeKo(e.type) + (C.isInterp(e) ? ' (해석)' : '') + ' · ' + A.format.yearsOf(e) + ' · 확신도 ' + e.conf;
       nEdges++; edgeEls.push(g);
       if (selId && (e.source_id === selId || e.target === selId)) relC.push({ e: e, sx: sx, sy: sy, cx: cx, cy: cy, ex: ex, ey: ey });
@@ -330,8 +391,11 @@
     } else keysEl.innerHTML = '';
 
 
-    var nN = 0, labShow = labelPlan(L, vis, md, hl, selId, z);
-    if (regOn && md === 'all') drawRegions(L, vis, z, gReg); else { root.setAttribute('data-school-regions', '0'); root.setAttribute('data-school-intruders', '0'); }
+    var nN = 0, regTexts = [], obst = arrowBoxes.map(function (b) { return b.slice(); });
+    if (regOn && md === 'all') regTexts = drawRegions(L, vis, z, gReg, [(4 - view.x) / view.k, (4 - view.y) / view.k, (W - 4 - view.x) / view.k, (H - 4 - view.y) / view.k], W < 600); else { root.setAttribute('data-school-regions', '0'); root.setAttribute('data-school-intruders', '0'); }
+    regTexts.forEach(function (t) { try { var bb = t.getBBox(); obst.push([bb.x - 2, bb.y - 1, bb.x + bb.width + 2, bb.y + bb.height + 1]); } catch (er) {} });
+    var vwRect = [(4 - view.x) / view.k, (4 - view.y) / view.k, (W - 4 - view.x) / view.k, (H - 4 - view.y) / view.k];
+    var labShow = labelPlan(L, vis, md, hl, selId, z, md === 'ego' ? null : obst, md === 'ego' ? null : vwRect);
     L.ids.forEach(function (id) {
       if (!vis[id]) return;
       var n = M.byId[id], p = L.pos[id], ns = C.nameSize(id), ps = C.personStyle(n), isSel = id === selId, isStub = n.kind === 'stub';
@@ -344,7 +408,8 @@
       var tt = el('title', {}, g); tt.textContent = n.name + (n.name_ko ? ' · ' + n.name_ko : '') + ' · 기록된 관계 ' + ns.degree + '건' + (isStub ? ' · 아카이브 밖 인물(stub)' : '');
       var lab = null;
       if (showLab) {
-        lab = el('text', { x: p.x + p.r + 3.5, y: p.y + fs * 0.34, 'font-size': fs, 'class': 'net-lab' + (isStub ? ' stub' : ''), fill: isStub ? P.muted : P.ink, stroke: P.paper, 'stroke-width': 3.4 / Math.max(1, Math.pow(z, 0.8)), 'stroke-linejoin': 'round', 'paint-order': 'stroke', 'font-weight': isSel ? 700 : 500 }, gLab);
+        var lc = labCand(labShow[id].c, p, fs, 0, labShow[id].d);
+        lab = el('text', { x: lc.x, y: lc.y, 'text-anchor': lc.a, 'font-size': fs, 'class': 'net-lab' + (isStub ? ' stub' : ''), fill: isStub ? P.muted : P.ink, stroke: P.paper, 'stroke-width': 3.4 / Math.max(1, Math.pow(z, 0.8)), 'stroke-linejoin': 'round', 'paint-order': 'stroke', 'font-weight': isSel ? 700 : 500 }, gLab);
         lab.textContent = label(n);
         if (dim) lab.setAttribute('opacity', '.2');
         lab.setAttribute('data-pid', id);
@@ -352,6 +417,39 @@
       g._lab = lab; nN++;
     });
 
+
+    var ovl = (function () {
+      var items = [];
+      Array.prototype.forEach.call(gLab.querySelectorAll('text'), function (t) { try { var b = t.getBBox(); items.push({ k: 'l', el: t, b: [b.x, b.y, b.x + b.width, b.y + b.height], pid: t.dataset.pid }); } catch (er) {} });
+      regTexts.forEach(function (t) { try { var b = t.getBBox(); items.push({ k: 'r', b: [b.x, b.y, b.x + b.width, b.y + b.height] }); } catch (er) {} });
+      arrowBoxes.forEach(function (b) { items.push({ k: 'a', b: b }); });
+      function hit(p, q) { return p.b[0] + 0.5 < q.b[2] && p.b[2] - 0.5 > q.b[0] && p.b[1] + 0.5 < q.b[3] && p.b[3] - 0.5 > q.b[1]; }
+      function pri(it) { var ns = C.nameSize(it.pid); return (it.pid === selId ? 1e6 : 0) + (hl.kind && hl.has(it.pid) ? 1e5 : 0) + ns.degree * 10 + ns.tier; }
+      if (md !== 'ego') {
+        var changed2 = true, guard = 0;
+        while (changed2 && guard++ < 60) {
+          changed2 = false;
+          for (var i2 = 0; i2 < items.length && !changed2; i2++) for (var j2 = i2 + 1; j2 < items.length; j2++) {
+            var p = items[i2], q = items[j2];
+            if (p.removed || q.removed || !hit(p, q) || (p.k !== 'l' && q.k !== 'l')) continue;
+            var drop = p.k !== 'l' ? q : (q.k !== 'l' ? p : (pri(p) < pri(q) ? p : q));
+            if (drop.pid === selId) drop = drop === p ? q : p;
+            if (drop.k !== 'l' || drop.pid === selId) continue;
+            drop.removed = true; if (drop.el.parentNode) drop.el.parentNode.removeChild(drop.el); changed2 = true; break;
+          }
+        }
+      }
+      var live = items.filter(function (it) { return !it.removed; }), n = 0;
+      for (var a2 = 0; a2 < live.length; a2++) for (var b2 = a2 + 1; b2 < live.length; b2++) if (!(live[a2].k === 'a' && live[b2].k === 'a') && hit(live[a2], live[b2])) n++;
+      return n;
+    })();
+    root.setAttribute('data-label-overlaps', String(ovl));
+    var top15 = L.ids.filter(function (id) { return vis[id]; }).sort(function (a, b) { return C.nameSize(b).degree - C.nameSize(a).degree || (a < b ? -1 : 1); }).slice(0, 15);
+    var shownLab = {}; Array.prototype.forEach.call(gLab.querySelectorAll('text'), function (t0) { shownLab[t0.dataset.pid] = 1; });
+    var missTop = top15.filter(function (id) { return !shownLab[id]; });
+    root.setAttribute('data-top15-missing', missTop.join(','));
+    var kk0 = view.k, cvW = Math.round((fitB[2] - fitB[0]) * kk0 / W * 100), cvH = Math.round((fitB[3] - fitB[1]) * kk0 / H * 100);
+    root.setAttribute('data-net-cover', cvW + 'x' + cvH);
 
     var gRel = el('g', { 'class': 'net-rels' }, world), relN = 0, relBad = 0;
     if (relC.length) {
@@ -400,6 +498,8 @@
     var bad = checkRings(L, vis, rings);
     root.setAttribute('data-hull-violations', String(bad.length)); root.setAttribute('data-hull-areas', String(nHull)); root.setAttribute('data-hull-rings', String(rings.length)); root.setAttribute('data-hull-detail', bad.join(','));
     countEl.textContent = (md === 'ego' ? '1단계: ' : '전체: ') + nN + '명 · 관계 ' + nEdges + '건' + (nHull ? ' · 경향 ' + nHull : '');
+    if (DBG) countEl.textContent += ' · 상위15 미표시 ' + missTop.length + ' · 겹침 ' + ovl + ' · 범위 ' + cvW + '%×' + cvH + '% · z' + z.toFixed(2);
+    if (DBG) { var dbgEl = root.querySelector('.net-dbg'); if (!dbgEl) { dbgEl = document.createElement('div'); dbgEl.className = 'net-dbg'; dbgEl.style.cssText = 'position:absolute;left:8px;bottom:6px;font:11px/1.3 sans-serif;background:#fff;border:1px solid #171512;padding:2px 6px;z-index:5'; root.appendChild(dbgEl); } dbgEl.textContent = '상위15 미표시: ' + (missTop.length ? missTop.map(function (i0) { return M.byId[i0].name; }).join(', ') : '없음'); }
     var showBtn = sel && sel.kind === 'person' && !st.route;
     egoBtn.style.display = showBtn ? '' : 'none';
     egoBtn.textContent = egoOn ? '전체 관계망 보기' : '선택 인물 1단계만';
@@ -413,13 +513,15 @@
     else { var sel = A.state.sel, o = sel && sel.id === e.source_id ? e.target : e.source_id; A.select('person', o); }
   }
   function fit(L, W, H) {
-    var b = L.bbox.slice(), pad = 36;
+    var b = L.bbox.slice(), pad = FPAD;
+    b[0] -= FB[0]; b[1] -= FB[1]; b[2] += FB[2]; b[3] += FB[3];
+    fitB = b.slice();
      [].forEach(function (h) { var r = h.rect; b[0] = Math.min(b[0], r[0], h.hp.pts.reduce(function (m, p) { return Math.min(m, p[0]); }, 1e9)); b[1] = Math.min(b[1], r[1], h.hp.pts.reduce(function (m, p) { return Math.min(m, p[1]); }, 1e9)); b[2] = Math.max(b[2], r[2], h.hp.pts.reduce(function (m, p) { return Math.max(m, p[0]); }, -1e9)); b[3] = Math.max(b[3], r[3], h.hp.pts.reduce(function (m, p) { return Math.max(m, p[1]); }, -1e9)); });
     var bw = b[2] - b[0], bh = b[3] - b[1];
 
-    var k = Math.min((W - pad * 2) / bw, (H - pad * 2 - 40) / bh);
+    var k = Math.min((W - pad * 2) / bw, (H - pad * 2 - FTOP) / bh);
     if (!isFinite(k) || k <= 0) k = 1;
-    k = Math.min(k, 1.15);
+    k = Math.min(k, 1.8);
     view.kfit = k; view.k = k;
     view.x = (W - bw * k) / 2 - b[0] * k; view.y = (H - bh * k) / 2 - b[1] * k + 14;
   }
@@ -465,6 +567,7 @@
         '<svg class="net-svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="인물 관계망"><defs>' +
         M.tendencies.map(function (t) { return C.conceptPattern(t.id, 'netpat-' + t.id, 'dark'); }).join('') +
         '<marker id="netArrI" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,1 L10,5 L0,9z" fill="#171512" fill-opacity=".75"/></marker>' +
+        '<marker id="netArrL" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,1 L10,5 L0,9z" fill="#171512" fill-opacity=".4"/></marker>' +
         '<marker id="netArrB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,1 L10,5 L0,9z" fill="#8E3720"/></marker></defs><g class="net-world"></g></svg>';
       svg = el0.querySelector('.net-svg'); world = el0.querySelector('.net-world'); bar = el0.querySelector('.net-bar'); countEl = el0.querySelector('.net-count'); keysEl = el0.querySelector('.net-keys'); egoBtn = el0.querySelector('.net-ego');
       egoBtn.addEventListener('click', function () { egoOn = !egoOn; lastKey = ''; focusReq = !egoOn; render([]); });
@@ -472,16 +575,39 @@
       regBtn.addEventListener('click', function () { regOn = !regOn; regBtn.setAttribute('aria-pressed', String(regOn)); render([]); });
       bar.addEventListener('click', function (e) {
         var kb = e.target.closest('.net-key'); if (kb) { A.select('concept', kb.dataset.c); return; } var b = e.target.closest('[data-z]'); if (!b) return; var W = root.clientWidth, H = root.clientHeight;
-        if (b.dataset.z === 'fit') { lastKey = ''; netzOn = false; skipFocus = true; render([]); } else zoomAt(W / 2, H / 2, view.k * (b.dataset.z === 'in' ? 1.3 : 1 / 1.3));
+        if (b.dataset.z === 'fit') { lastKey = ''; netzOn = false; skipFocus = true; showAll = true; render([]); } else zoomAt(W / 2, H / 2, view.k * (b.dataset.z === 'in' ? 1.3 : 1 / 1.3));
       });
       svg.addEventListener('wheel', function (e) { e.preventDefault(); var r = svg.getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, view.k * (e.deltaY < 0 ? 1.15 : 1 / 1.15)); }, { passive: false });
-      svg.addEventListener('pointerdown', function (e) { if (e.button !== 0) return; drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y }; dragMoved = false; });
+      svg.addEventListener('pointerdown', function (e) {
+        if (e.button !== 0) return; ptrs[e.pointerId] = { x: e.clientX, y: e.clientY };
+        var ids = Object.keys(ptrs);
+        if (ids.length === 2) {
+          var a = ptrs[ids[0]], b = ptrs[ids[1]], r = svg.getBoundingClientRect();
+          pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, k: view.k, vx: view.x, vy: view.y, mx: (a.x + b.x) / 2 - r.left, my: (a.y + b.y) / 2 - r.top };
+          drag = null; dragMoved = true; return;
+        }
+        if (ids.length > 2) return;
+        drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y }; dragMoved = false;
+      });
       window.addEventListener('pointermove', function (e) {
+        if (ptrs[e.pointerId]) { ptrs[e.pointerId].x = e.clientX; ptrs[e.pointerId].y = e.clientY; }
+        if (pinch) {
+          var ks = Object.keys(ptrs); if (ks.length < 2) return;
+          var a = ptrs[ks[0]], b = ptrs[ks[1]], r = svg.getBoundingClientRect(), d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+          var k2 = Math.max(view.kfit * 0.7, Math.min(view.kfit * 5, pinch.k * d / pinch.d));
+          var wx = (pinch.mx - pinch.vx) / pinch.k, wy = (pinch.my - pinch.vy) / pinch.k, mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
+          view.k = k2; view.x = mx - wx * k2; view.y = my - wy * k2; applyView(); return;
+        }
         if (!drag) return; var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
         if (Math.abs(dx) + Math.abs(dy) > 4) dragMoved = true;
         if (dragMoved) { view.x = drag.vx + dx; view.y = drag.vy + dy; applyView(); }
       });
-      window.addEventListener('pointerup', function () { if (drag && dragMoved) { drag = null; setTimeout(function () { dragMoved = false; }, 0); render([]); } else drag = null; });
+      function ptrEnd(e) {
+        delete ptrs[e.pointerId];
+        if (pinch) { if (Object.keys(ptrs).length < 2) { pinch = null; drag = null; setTimeout(function () { dragMoved = false; }, 0); render([]); } return; }
+        if (drag && dragMoved) { drag = null; setTimeout(function () { dragMoved = false; }, 0); render([]); } else drag = null;
+      }
+      window.addEventListener('pointerup', ptrEnd); window.addEventListener('pointercancel', ptrEnd);
       svg.addEventListener('click', function (e) {
         if (dragMoved) return;
         var rl = e.target.closest('.net-rel'); if (rl) { relGo(rl.dataset.ek); return; }

@@ -17,3 +17,14 @@
 .net-rel:hover rect{fill:#fff}
 .net-rel:focus{outline:none}
 .net-rel:focus-visible rect{stroke:#171512;stroke-width:3px;vector-effect:non-scaling-stroke}
+
+
+@media (max-width:600px){
+  .net-bar{left:0;right:0;top:0;padding:6px 10px;gap:8px;flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;background:rgba(241,234,216,.92);border-bottom:1px solid var(--rule);-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .net-bar>*{flex:none}
+  .net-count{max-width:none;font-size:13px;white-space:nowrap}
+  .net-keys{flex-wrap:nowrap;margin-left:0;display:inline-flex}
+  .net-key{white-space:nowrap;min-height:40px;font-size:13px}
+  .net-btn{min-height:40px;min-width:40px;font-size:14px;white-space:nowrap}
+  .net-zoom{margin-left:0;display:inline-flex;gap:6px}
+}
