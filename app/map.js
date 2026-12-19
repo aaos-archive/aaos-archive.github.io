@@ -252,20 +252,49 @@
 
 
   function setOffOpen(o) { o.classList.toggle('open', offOpen); var h = o.querySelector('[data-offopen]'); if (h) h.setAttribute('aria-expanded', String(offOpen)); }
+
+  function phoneMap() { return window.innerWidth <= 800; }
+  var MC = (/[#&]mcard=([a-z]+):([^&]+)/.exec(location.hash) || [])
+  ;
+  function cardEl() { return rootEl && rootEl.querySelector('#map-card'); }
+  function closeCard() { var c = cardEl(); if (c && !c.hidden) { c.hidden = true; c.innerHTML = ''; } }
+  function cardRow(w, extra, more) {
+    var ds = designers(w).map(nm).join(', ');
+    return '<button type="button" class="map-cardrow" data-cw="' + esc(w.id) + '"><b>' + esc(w.title_ko || w.title) + '</b>' + (w.title_ko && w.title ? '<em>' + esc(w.title) + '</em>' : '') +
+      '<span>' + esc(w.years || w.year || '연도 미상') + (w.place ? ' · ' + esc(w.place) : '') + '</span>' + (ds ? '<span>' + esc(ds) + '</span>' : '') + (extra || '') + (more ? '<span class="map-cardmore">자세히 →</span>' : '') + '</button>';
+  }
+  function showCard(kind, head, works, note) {
+    var c = cardEl(); if (!c) return;
+    c.className = 'map-card ' + kind + (works.length > 1 ? ' list' : '');
+    c.innerHTML = '<button type="button" class="map-cardx" data-cx="1" aria-label="카드 닫기">×</button>' + (head ? '<div class="map-cardhd">' + head + '</div>' : '') +
+      '<div class="map-cardbody">' + works.map(function (w) { return cardRow(w, '', kind === 'pt'); }).join('') + '</div>' + (note ? '<p class="map-cardnote">' + note + '</p>' : '');
+    c.hidden = false;
+  }
+  function pointCard(w) {
+    var pr = w.coords && w.coords.precision, apx = pr && /approx|city|area|region/i.test(pr);
+    showCard('pt', '', [w], apx ? '≈ 대략 위치 (좌표 정밀도: ' + esc(pr) + ')' : '');
+  }
+  function onCardClick(ev) {
+    if (ev.target.closest('[data-cx]')) { ev.stopPropagation(); closeCard(); return; }
+    var b = ev.target.closest('[data-cw]'); if (!b) return;
+    var id = b.getAttribute('data-cw'); closeCard(); clickSel = id; A.select('work', id);
+  }
   function mount(el) {
     rootEl = el;
     el.innerHTML =
       '<div class="map-wrap">' +
       '<div class="map-bar">' +
-        '<span class="map-yr"><b>연도</b> <input type="number" class="map-in" id="map-from" min="1800" max="2100" aria-label="시작 연도"> – <input type="number" class="map-in" id="map-to" min="1800" max="2100" aria-label="끝 연도"></span>' +
+        '<button type="button" class="rt map-offbtn" id="map-offbtn">지도 밖 작품</button><button type="button" class="rt map-yrtog" id="map-yrtog" aria-expanded="false">연도 ▾</button>' +
+        '<span class="map-yrgrp"><span class="map-yr"><b>연도</b> <input type="number" class="map-in" id="map-from" min="1800" max="2100" aria-label="시작 연도"> – <input type="number" class="map-in" id="map-to" min="1800" max="2100" aria-label="끝 연도"></span>' +
         '<label class="map-ck"><input type="checkbox" id="map-undated" checked> 연도 없는 작품도</label>' +
-        '<button type="button" class="rt reset" id="map-yreset">연도 초기화</button>' +
+        '<button type="button" class="rt reset" id="map-yreset">연도 초기화</button></span>' +
         '<button type="button" class="rt" id="map-home">스위스 전체 보기</button>' +
         '<button type="button" class="rt" id="map-all" title="좌표가 있는 모든 작품이 한 화면에 들어오게 맞춤">전체 작품 보기</button>' +
         '<span class="map-count" id="map-count" role="status"></span>' +
       '</div>' +
       '<div class="map-guide" id="map-guide" role="status" hidden></div>' +
       '<div class="map-main"><div class="map-cwrap"><div class="map-canvas" id="map-canvas"></div><div class="map-loading" id="map-loading" role="status"><i></i>지도 불러오는 중</div>' +
+      '<div class="map-card" id="map-card" hidden></div>' +
       '<button type="button" class="map-edge" id="map-edge" hidden><span class="map-edgearrow" aria-hidden="true">➤</span><span>선택한 작품으로 이동</span></button></div>' +
       '<aside class="map-off" id="map-off" aria-label="지도에 없는 작품" tabindex="-1"></aside></div>' +
       '</div>';
@@ -279,17 +308,20 @@
     fi.addEventListener('input', onYear); ti.addEventListener('input', onYear);
     el.querySelector('#map-undated').addEventListener('change', function (ev) { undated = ev.target.checked; render(false); });
     el.querySelector('#map-yreset').addEventListener('click', function () { yFrom = yMin; yTo = yMax; fi.value = yFrom; ti.value = yTo; undated = true; el.querySelector('#map-undated').checked = true; render(false); });
+    el.querySelector('#map-yrtog').addEventListener('click', function () { var o = el.querySelector('.map-wrap').classList.toggle('yr-open'); this.setAttribute('aria-expanded', String(o)); });
+    el.querySelector('#map-offbtn').addEventListener('click', function () { A.setMapOff(true); });
+    el.querySelector('#map-card').addEventListener('click', onCardClick);
     el.querySelector('#map-home').addEventListener('click', function () { if (map) { userMoved = false; fitCH(true); } });
     el.querySelector('#map-all').addEventListener('click', function () { if (map) fitAll(); });
     el.querySelector('#map-guide').addEventListener('click', function (ev) {
       if (ev.target.closest && ev.target.closest('[data-goff]')) {
-        var o = el.querySelector('#map-off'); if (window.innerWidth <= 800) { offOpen = true; setOffOpen(o); }
+        var o = el.querySelector('#map-off'); if (window.innerWidth <= 800) { A.setMapOff(true); return; }
         if (o.scrollIntoView) o.scrollIntoView({ block: 'nearest' });
         o.scrollTop = 0; try { o.focus({ preventScroll: true }); } catch (e) { o.focus(); }
       }
     });
     el.querySelector('#map-off').addEventListener('click', function (ev) {
-      if (window.innerWidth <= 800 && ev.target.closest && ev.target.closest('[data-offopen]')) { offOpen = !offOpen; setOffOpen(this); return; }
+      if (ev.target.closest && ev.target.closest('[data-offclose]')) { A.setMapOff(false); return; }
       if (ev.target.closest && ev.target.closest('[data-offtoggle]')) { offAll = !offAll; render(false); return; }
       var b = ev.target.closest && ev.target.closest('[data-w]');
       if (b) A.select('work', b.getAttribute('data-w'));
@@ -324,7 +356,7 @@
     if (map || noL || !rootEl) return;
     var cv = rootEl.querySelector('#map-canvas');
     if (!cv || cv.clientWidth < 50 || cv.clientHeight < 50) return;
-    map = L.map(cv, { zoomControl: true, worldCopyJump: false, zoomSnap: .5, minZoom: 2, maxBounds: [[-80, -200], [84, 200]], maxBoundsViscosity: .7 });
+    map = L.map(cv, { zoomControl: true, worldCopyJump: false, zoomSnap: .5, minZoom: 2, maxBounds: [[-80, -200], [84, 200]], maxBoundsViscosity: .7, clickTolerance: phoneMap() ? 10 : 3 });
     map.getContainer().addEventListener("keydown", function (e) {
       if ((e.key === "Enter" || e.key === " ") && e.target.classList && e.target.classList.contains("leaflet-marker-icon")) { e.preventDefault(); e.target.click(); }
     });
@@ -373,6 +405,7 @@
     map.on('move zoomend resize', updateEdge);
     map.on('zoomend', function () { draw(true); });
     map.on('zoomstart click', clearSpider);
+    map.on('zoomstart click', function () { if (phoneMap()) closeCard(); });
     render(false);
   }
 
@@ -406,7 +439,7 @@
     });
     var m = L.marker(ll || o.c, { icon: icon, title: w.title, alt: w.title, zIndexOffset: o.isSel ? 2000 : (o.mine ? 1000 : (cs.ink === 1 ? 100 : 0)), riseOnHover: true });
     m.bindTooltip(tipHtml(w), { direction: 'top', offset: [0, -12], className: 'map-tip' });
-    m.on('click', function () { clickSel = w.id; A.select('work', w.id); });
+    m.on('click', function () { if (phoneMap()) { pointCard(w); return; } clickSel = w.id; A.select('work', w.id); });
     return m;
   }
   function clearSpider() { if (spiderLayer) spiderLayer.clearLayers(); }
@@ -431,7 +464,7 @@
     if (!map) return;
     layer.clearLayers(); clearSpider(); markers = {}; lastCls = [];
     var z = map.getZoom(), R = z >= 17 ? 5 : CL_R, cls = [];
-    mkBoxes = []; mkZoom = z;
+    mkBoxes = []; mkZoom = z; try { map.getContainer().dataset.z = z; } catch (e) {}
     try { map.getContainer().classList.toggle('map-lite', z >= 12); map.getContainer().classList.toggle('map-lite13', z >= 13); map.getContainer().classList.toggle('map-lite14', z >= 14); } catch (e) {}
     items.slice().sort(function (a, b) { return a.w.id < b.w.id ? -1 : 1; }).forEach(function (o) {
       if (o.keep) return;
@@ -452,7 +485,7 @@
       m.on('click', function () {
         var b = L.latLngBounds(cl.list.map(function (o) { return o.c; }));
         var tiny = map.latLngToContainerPoint(b.getNorthEast()).distanceTo(map.latLngToContainerPoint(b.getSouthWest())) < 14;
-        if (map.getZoom() >= 16 || (tiny && map.getZoom() >= 13)) spiderfy(cl);
+        if (map.getZoom() >= 16 || (tiny && map.getZoom() >= 13)) { if (phoneMap()) showCard('cl', '<b>' + cl.list.length + '개 작품</b> (더 확대해도 갈라지지 않는 묶음)', cl.list.map(function (o) { return o.w; })); else spiderfy(cl); }
         else if (tiny) map.setView(cl.ll, 16, { animate: false });
         else map.fitBounds(b, { padding: [70, 70], maxZoom: 17, animate: false });
       });
@@ -559,6 +592,7 @@
     return '<b>≈ 대략 위치 · ' + esc(g.area.a.n) + ' 일대</b><br>' + g.list.slice(0, 5).map(function (o) { return esc(o.w.title_ko || o.w.title); }).join('<br>') + (g.list.length > 5 ? '<br>…' : '') + '<br><i>정확한 주소 미확정</i>';
   }
   function apxPick(g, ll) {
+    if (phoneMap()) { showCard('apx', '<b>≈ 대략 위치 · ' + esc(g.area.a.n) + ' 일대</b>', g.list.map(function (o) { return o.w; }), '정확한 주소는 확정하지 못해 점선 영역으로만 표시합니다.'); return; }
     if (g.list.length === 1) { clickSel = g.list[0].w.id; A.select('work', g.list[0].w.id); return; }
     L.popup({ className: 'map-apxpop', offset: [0, -6] }).setLatLng(ll || g.area.cen).setContent('<b>≈ ' + esc(g.area.a.n) + ' 일대</b> — 정확한 주소 미확정<br>' + g.list.map(function (o) { return '<button type="button" class="map-apxbtn" data-apxw="' + esc(o.w.id) + '">' + esc(o.w.title_ko || o.w.title) + '</button>'; }).join('')).openOn(map);
   }
@@ -729,7 +763,9 @@
       }
     } else { guide.hidden = true; guide.innerHTML = ''; }
     var nrw = window.innerWidth <= 800;
-    off.innerHTML = '<h3' + (nrw ? ' data-offopen="1" role="button" tabindex="0" aria-expanded="' + offOpen + '"' : '') + '>' + esc(head) + '</h3>' + tog + '<p class="map-offnote">좌표를 확정하지 못한 작품입니다. 도시 중심 좌표로 추정해 점으로 찍지 않습니다. 출처에 시·읍 이름이 있는 작품(≈ 표시)만 점선 영역으로 대략 보여 줍니다. 현재 필터가 적용됩니다.</p>' +
+    var offbtn = rootEl.querySelector('#map-offbtn'); if (offbtn) offbtn.textContent = '지도 밖 작품 (' + without.length + ')';
+    rootEl.classList.toggle('mo-open', nrw && !!st.mo);
+    off.innerHTML = (nrw ? '<div class="map-offhd"><button type="button" data-offclose="1">← 돌아가기</button><h3>' + esc(head) + '</h3></div>' : '<h3>' + esc(head) + '</h3>') + tog + '<p class="map-offnote">좌표를 확정하지 못한 작품입니다. 도시 중심 좌표로 추정해 점으로 찍지 않습니다. 출처에 시·읍 이름이 있는 작품(≈ 표시)만 점선 영역으로 대략 보여 줍니다. 현재 필터가 적용됩니다.</p>' +
       (isPerson && !listing.length ? '<p class="map-offnote">지도 밖 작품이 없습니다.</p>' : '') +
       listing.map(function (w) {
         var isSel = sel && sel.kind === 'work' && sel.id === w.id, mine = dimMode && hl.has(w.id);
@@ -741,6 +777,14 @@
       }).join('');
     off.classList.toggle('open', offOpen);
     var onEl = off.querySelector('.on'); if (onEl && onEl.scrollIntoView) onEl.scrollIntoView({ block: 'nearest' });
+    if (map && MC[1] && !MC.done && phoneMap()) {
+      MC.done = 1; var mid = decodeURIComponent(MC[2]);
+      setTimeout(function () {
+        if (MC[1] === 'point') { var o = items.filter(function (x) { return x.w.id === mid; })[0]; if (o) { map.setView(o.c, 14, { animate: false }); pointCard(o.w); } }
+        else if (MC[1] === 'list') { showCard('cl', '<b>' + mid.split(',').length + '개 작품</b> (더 확대해도 갈라지지 않는 묶음)', mid.split(',').map(function (id) { return M.works.filter(function (w) { return w.id === id; })[0]; }).filter(Boolean)); }
+        else if (MC[1] === 'apx') { var g = apxGroups.filter(function (x) { return x.area.key === mid; })[0]; if (g) { map.setView(g.area.cen, 11, { animate: false }); apxPick(g); } }
+      }, 700);
+    }
 
     if (map && allowMove) {
       var key = sel ? sel.kind + ':' + sel.id : '';

@@ -384,8 +384,8 @@ body.on-page #app{grid-template-columns:1fr;grid-template-rows:auto 1fr;grid-tem
   @media (prefers-reduced-motion:reduce){#panel,body.sheet-open #panel{transition:none}}
 
   #app:has(#view-net.active) #viewhost{height:calc(100vh - 48px - 49px - 60px - env(safe-area-inset-bottom));min-height:420px}
-  #app:has(#view-map.active) #viewhost{height:auto;min-height:0;overflow:visible}
-  #view-map.active{position:relative;inset:auto;display:block}
+  body:not(.on-page) #app:has(#view-map.active) #viewhost{flex:1 1 auto;height:calc(100vh - 48px - 49px - 60px - env(safe-area-inset-bottom));min-height:0;overflow:hidden}
+  #view-map.active{position:absolute;inset:0;display:block}
 
   #panel,#panel .sumrow,#panel .item,#panel .sumbox{font-size:15px}
   #panel .sumttl,#panel .linkbtn,#panel .obsbox,#panel .obsbox>summary{font-size:14px}
