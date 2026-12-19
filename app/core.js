@@ -267,7 +267,7 @@
   var VIEWS = ['flow', 'net', 'map'];
   var SEL_KEY = { person: 'p', concept: 'c', event: 'e', org: 'o', work: 'w' };
   var DEF_FILTERS = function () { return { schools: SCHOOLS.slice(), interp: true, conf: { A: true, B: true, C: true }, leads: false, current: false, sz: 'eq' }; };
-  var state = { view: 'flow', page: '', rt: '', ev: false, fromRt: '', sel: null, route: '', filters: DEF_FILTERS(), curList: false };
+  var state = { view: 'flow', page: '', rt: '', ev: false, fromRt: '', sel: null, route: '', filters: DEF_FILTERS(), curList: false, nc: '', nf: false };
   var listeners = { change: [] };
   AAOS.state = state;
   AAOS.on = function (ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); };
@@ -291,6 +291,8 @@
     if (state.sel) q.push(SEL_KEY[state.sel.kind] + '=' + encodeURIComponent(state.sel.id));
     if (state.sel && state.fromRt) q.push('fr=' + encodeURIComponent(state.fromRt));
     if (state.route) q.push('r=' + state.route);
+    if (state.view === 'net' && state.nc) q.push('nc=' + encodeURIComponent(state.nc));
+    if (state.view === 'net' && state.nf) q.push('nf=1');
     var f = state.filters;
     if (f.schools.length !== SCHOOLS.length) q.push('s=' + (f.schools.join(',') || '-'));
     if (!f.interp) q.push('i=0');
@@ -324,9 +326,10 @@
     if (q.get('cur') === '1') s.filters.current = true;
     if (q.get('sz') === 'desc') s.filters.sz = 'desc'; else if (q.get('sz') === 'deg') s.filters.sz = 'deg';
     if (q.get('cl') === '1' && s.view === 'flow' && s.page !== 'about') s.curList = true;
+    var nc = q.get('nc'); s.nc = (nc && kindOfId(nc) === 'person') ? nc : ''; s.nf = q.get('nf') === '1';
     return s;
   }
-  function applyParsed(s) { state.ev = !!s.ev; state.fromRt = s.fromRt || ''; state.view = s.view; state.page = s.page; state.rt = s.rt || ''; state.sel = s.sel; state.route = s.route; state.filters = s.filters; state.curList = !!s.curList; }
+  function applyParsed(s) { state.ev = !!s.ev; state.fromRt = s.fromRt || ''; state.view = s.view; state.page = s.page; state.rt = s.rt || ''; state.sel = s.sel; state.route = s.route; state.filters = s.filters; state.curList = !!s.curList; state.nc = s.nc || ''; state.nf = !!s.nf; }
   function pushHash(replace) {
     var q = serialize(), h = q ? '#' + q : '';
     if (location.hash === h) return;
@@ -398,6 +401,12 @@
     if (VIEWS.indexOf(view) < 0) view = 'flow';
     state.page = ''; state.view = view; state.route = routes[route] ? route : state.route; state.sel = null;
     pushHash(false); activateView(); emit(['page', 'view', 'route', 'sel', 'resize']);
+  };
+
+  AAOS.setEgo = function (id, full) {
+    id = (id && kindOfId(id) === 'person') ? id : ''; full = !!full;
+    if (id === state.nc && full === state.nf && state.view === 'net' && !state.page) return;
+    state.page = ''; state.view = 'net'; state.nc = id; state.nf = full; pushHash(false); activateView(); emit(['ego', 'view']);
   };
   AAOS.setRoute = function (r) { r = routes[r] ? r : ''; if (r === state.route) return; state.page = ''; state.route = r; pushHash(false); emit(['route']); };
   AAOS.setFilters = function (patch) {

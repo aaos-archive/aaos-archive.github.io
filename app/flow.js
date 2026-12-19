@@ -59,7 +59,7 @@
         if (!segs.length) return;
         var lo = Infinity, hi = -Infinity;
         segs = segs.map(function (s) {
-          var o = { a: s.a, b: s.b, ab: s.from_basis, bb: s.to_basis, conf: s.conf, type: s.type, role: (s.edge && s.edge.role) || null, fy: s.edge ? U.yearInt(s.edge.from) : null, ty: s.edge ? U.yearInt(s.edge.to) : null, apx: !!(s.edge && s.edge.date_precision === 'approx') };
+          var o = { a: s.a, b: s.b, ab: s.from_basis, bb: s.to_basis, conf: s.conf, type: s.type, role: (s.edge && s.edge.role) || null, fy: s.edge ? U.yearInt(s.edge.from) : null, ty: s.edge ? U.yearInt(s.edge.to) : null, apx: !!(s.edge && s.edge.date_precision === 'approx'), emer: !!(s.edge && /\bemerit(us|a|i)\b/i.test([s.edge.role_as_stated, s.edge.title, s.edge.quote, s.edge.role].join(" "))), obs: !!(s.edge && (A.isObs(s.edge) || (s.edge.from && s.edge.from === s.edge.to))) };
           o.da = s.a != null ? s.a : s.b - 4;
           o.db = s.b != null ? s.b : Math.min(s.a + 6, Y1);
           if (s.b == null && s.a != null && p.current && sc === curSc) o.db = 2026.95;
@@ -328,6 +328,13 @@
   }
   function yrsM(it, maxW) {
     var sg0 = it.segs.filter(function (sg) { return sg.fy != null || sg.ty != null; });
+    var noEm = sg0.filter(function (sg) { return !sg.emer; }); if (noEm.length) sg0 = noEm;
+    var stated = sg0.filter(function (sg) { return !(sg.obs && sg.fy != null && sg.fy === sg.ty) && !(sg.obs && (sg.fy == null || sg.ty == null)); });
+    var pts = sg0.filter(function (sg) { return stated.indexOf(sg) < 0; });
+    if (stated.length && pts.length) {
+      var openStated = stated.some(function (sg) { return sg.fy != null && sg.ty == null; }), mxS = Math.max.apply(null, stated.map(function (sg) { return sg.ty != null ? sg.ty : sg.fy; }));
+      if (!openStated) sg0 = stated.concat(pts.filter(function (sg) { var y = sg.ty != null ? sg.ty : sg.fy; return y <= mxS; }));
+    }
     var parts = [];
     if (sg0.length) {
       var apS = function (sg) { return sg.ab === 'inferred' || sg.apx; }, apE = function (sg) { return sg.bb === 'inferred' || sg.apx; };
