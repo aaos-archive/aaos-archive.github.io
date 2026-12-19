@@ -373,3 +373,6 @@ body.on-page #app{grid-template-columns:1fr;grid-template-rows:auto 1fr;grid-tem
   .pg,.pg .lead{font-size:15px}
   #legend{font-size:13px}
 }
+
+
+@media (max-width:800px){ body.on-page .view{display:none} }

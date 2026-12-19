@@ -599,7 +599,7 @@
           view.k = k2; view.x = mx - wx * k2; view.y = my - wy * k2; applyView(); return;
         }
         if (!drag) return; var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-        if (Math.abs(dx) + Math.abs(dy) > 4) dragMoved = true;
+        if (e.pointerType === 'touch' || e.pointerType === 'pen' ? dx * dx + dy * dy > 100 : Math.abs(dx) + Math.abs(dy) > 4) dragMoved = true;
         if (dragMoved) { view.x = drag.vx + dx; view.y = drag.vy + dy; applyView(); }
       });
       function ptrEnd(e) {
