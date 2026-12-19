@@ -59,7 +59,7 @@
         if (!segs.length) return;
         var lo = Infinity, hi = -Infinity;
         segs = segs.map(function (s) {
-          var o = { a: s.a, b: s.b, ab: s.from_basis, bb: s.to_basis, conf: s.conf, type: s.type, role: (s.edge && s.edge.role) || null };
+          var o = { a: s.a, b: s.b, ab: s.from_basis, bb: s.to_basis, conf: s.conf, type: s.type, role: (s.edge && s.edge.role) || null, fy: s.edge ? U.yearInt(s.edge.from) : null, ty: s.edge ? U.yearInt(s.edge.to) : null, apx: !!(s.edge && s.edge.date_precision === 'approx') };
           o.da = s.a != null ? s.a : s.b - 4;
           o.db = s.b != null ? s.b : Math.min(s.a + 6, Y1);
           if (s.b == null && s.a != null && p.current && sc === curSc) o.db = 2026.95;
@@ -307,7 +307,153 @@
       '<text class="ko" x="' + (tx + (CUR_MK - 6) / 2).toFixed(1) + '" y="' + (ty - 1.2).toFixed(1) + '" text-anchor="middle" font-size="10" font-weight="700" fill="' + P.ink + '">' + (b && b.vis ? '객원' : '현직') + '</text></g>';
   }
 
+
+
+  var flowM = null, fyParam = null;
+  try { var fym = /[#&?]fy=(\d{4})/.exec(location.hash); if (fym) fyParam = +fym[1]; } catch (e) {}
+  function isNarrowFlow() { return !!(window.matchMedia && window.matchMedia('(max-width:800px)').matches); }
+  function trunc(str, maxW, size) { if (textW(str, size, false) <= maxW) return str; var s = str; while (s.length > 1 && textW(s + '…', size, false) > maxW) s = s.slice(0, -1); return s + '…'; }
+  function wrapM(str, maxW, size) {
+    var toks = String(str).match(/[^ \-]+-?/g) || [str], lines = [], cur = '', prevDash = false;
+    toks.forEach(function (tk) {
+      var cand = cur ? cur + (prevDash ? '' : ' ') + tk : tk;
+      if (!cur || textW(cand, size, false) <= maxW) cur = cand; else { lines.push(cur); cur = tk; }
+      prevDash = /-$/.test(tk);
+    });
+    if (cur) lines.push(cur);
+    if (lines.length > 2) { var rest = lines.slice(1).join(' '); lines = [lines[0], rest]; }
+    if (lines.length === 2 && textW(lines[1], size, false) > maxW) lines[1] = trunc(lines[1], maxW, size);
+    if (textW(lines[0], size, false) > maxW) lines[0] = trunc(lines[0], maxW, size);
+    return lines;
+  }
+  function yrsM(it, maxW) {
+    var sg0 = it.segs.filter(function (sg) { return sg.fy != null || sg.ty != null; });
+    var parts = [];
+    if (sg0.length) {
+      var apS = function (sg) { return sg.ab === 'inferred' || sg.apx; }, apE = function (sg) { return sg.bb === 'inferred' || sg.apx; };
+      var ends = sg0.filter(function (sg) { return sg.ty != null; }).map(function (sg) { return sg.ty; }), maxEnd = ends.length ? Math.max.apply(null, ends) : null;
+      var openStarts = sg0.filter(function (sg) { return sg.fy != null && sg.ty == null; }).map(function (sg) { return sg.fy; }), openFrom = openStarts.length ? Math.max.apply(null, openStarts) : null;
+      var isOpen = openFrom != null && (maxEnd == null || maxEnd <= openFrom);
+      var iv = sg0.map(function (sg) {
+        var s = sg.fy != null ? sg.fy : sg.ty, e = sg.ty != null ? sg.ty : (isOpen && sg.fy === openFrom ? Infinity : (sg.fy != null ? sg.fy : sg.ty));
+        return { s: s, e: e, sOnly: sg.fy == null, sA: sg.fy != null ? apS(sg) : apE(sg), eA: sg.ty != null ? apE(sg) : false, eKnown: sg.ty != null, noStart: sg.fy == null };
+      }).sort(function (a, b) { return a.s - b.s || a.e - b.e; });
+      var merged = [];
+      iv.forEach(function (v) { var c = merged[merged.length - 1]; if (c && v.s <= c.e + 5) { if (v.e > c.e) { c.e = v.e; c.eA = v.eA; c.eKnown = v.eKnown; } else if (v.e === c.e && !v.eA) c.eA = false; if (v.s === c.s && !v.sA) c.sA = false; if (!v.noStart) c.noStart = false; } else merged.push({ s: v.s, e: v.e, sA: v.sA, eA: v.eA, eKnown: v.eKnown, noStart: v.noStart }); });
+      if (merged.length > 2) { var a0 = merged[0], z = merged[merged.length - 1]; merged = [{ s: a0.s, e: z.e, sA: a0.sA, eA: z.eA, eKnown: z.eKnown, noStart: a0.noStart }]; }
+      var dash = sg0.every(function (sg) { return C.isInterp && C.isInterp({ type: sg.type }); });
+      parts = merged.map(function (m) {
+        var ys = (m.sA ? '약 ' : '') + m.s, ye = m.e === Infinity ? '' : (m.eA ? '약 ' : '') + m.e, txt;
+        if (m.noStart) txt = '–' + ye;
+        else if (m.e === Infinity) txt = ys + '–';
+        else if (m.e === m.s && m.s != null) txt = ys;
+        else txt = ys + '–' + ye;
+        return { txt: txt, dash: dash };
+      });
+    }
+    var lines = [], cur = [];
+    parts.forEach(function (p) { var w = textW(cur.concat([p]).map(function (x) { return x.txt; }).join(', '), 13, true); if (cur.length && w > maxW) { lines.push(cur); cur = []; } cur.push(p); });
+    if (cur.length) lines.push(cur);
+    return lines;
+  }
+  function yrsSvg(line) {
+    return line.map(function (p, i) { return (i ? '<tspan>, </tspan>' : '') + '<tspan' + (p.dash ? ' text-decoration="underline" style="text-decoration-style:dashed;text-underline-offset:2px"' : '') + '>' + p.txt + '</tspan>'; }).join('');
+  }
+  function renderM(changed) {
+    var f = A.state.filters, hl = A.highlight(), sel = A.state.sel, items = buildItems(), d = A.meta && A.meta.density;
+    var W = Math.max(300, Math.floor(flowM.clientWidth || (window.innerWidth - 2))), AX = 40, GAP = 6, cw = Math.floor((W - AX - GAP * 2) / 3), cx = function (i) { return AX + i * (cw + GAP / 2 * 0) + i * GAP / 2 * 0 + i * 3; };
+    var scs = C.schools.filter(function (s) { return A.passSchool(s); });
+    var colX = {}; scs.forEach(function (s, i) { colX[s] = AX + i * (cw + 3); });
+    var ROW = 40, SEC_H = 22, EV_H = 28, YS = 1950, YE = 2027;
+    var secs = []; for (var y = YS; y < 2025; y += 5) secs.push({ y0: y, y1: y + 5, rows: {}, evs: [] });
+    secs.push({ y0: 2025, y1: 2027, rows: {}, evs: [] });
+    var secOf = function (yr) { for (var i = secs.length - 1; i >= 0; i--) if (yr >= secs[i].y0) return secs[i]; return secs[0]; };
+    var unknown = {}; scs.forEach(function (s) { unknown[s] = []; });
+    items.forEach(function (it) {
+      if (!colX.hasOwnProperty(it.school)) return;
+      var st = Infinity; it.segs.forEach(function (sg) { if (sg.a != null && sg.a < st) st = sg.a; });
+      if (!isFinite(st)) { unknown[it.school].push(it); return; }
+      it.start = st; var sc = secOf(Math.max(YS, Math.floor(st)));
+      (sc.rows[it.school] = sc.rows[it.school] || []).push(it);
+    });
+    var evs = M.nodes.filter(function (n) { return n.kind === 'event' && n.year; }).sort(function (a, b) { return a.year - b.year; });
+    var definingEv = {}; M.tendencies.forEach(function (c) { (c.defining_events || []).forEach(function (id) { definingEv[id] = 1; }); });
+    evs.forEach(function (e) { secOf(+e.year).evs.push(e); });
+    secs.forEach(function (s) { scs.forEach(function (sc) { (s.rows[sc] || []).sort(function (a, b) { return a.start - b.start || (a.text < b.text ? -1 : 1); }); }); });
+    var prep = function (it) { it.nl = wrapM(it.text, cw - 8, 13.5); it.yl = yrsM(it, cw - 6); it.h = it.nl.length * 16 + it.yl.length * 15 + 12; return it.h; };
+    var colH = function (arr) { var n = 0; arr.forEach(function (it) { n += prep(it); }); return n; };
+
+    var yy = 0;
+    secs.forEach(function (s) {
+      s.top = yy; yy += SEC_H; s.evTop = yy; yy += s.evs.length * EV_H; s.rowTop = yy;
+      var mx = 0; scs.forEach(function (sc) { mx = Math.max(mx, colH(s.rows[sc] || [])); });
+      yy += Math.max(mx, ROW); s.bottom = yy;
+    });
+    var umax = 0, uh = 0; scs.forEach(function (sc) { umax = Math.max(umax, unknown[sc].length); uh = Math.max(uh, colH(unknown[sc])); });
+    var uTop = yy; if (umax) yy += SEC_H + uh;
+    var H = yy + 6, o = '';
+    o += '<defs><pattern id="mNoAnn" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="' + P.paper + '"/><line x1="0" y1="0" x2="0" y2="5" stroke="' + P.ink + '" stroke-width="1.2"/></pattern>' +
+      '<pattern id="mPre" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="' + P.muted + '" stroke-width="1.3" stroke-opacity=".55"/></pattern></defs>';
+    o += '<rect width="' + W + '" height="' + H + '" fill="' + P.paper + '"/>';
+    var barX = function (sc, yr) { return colX[sc] + 2 + (Math.max(YS, Math.min(YE, yr)) - YS) / (YE - YS) * (cw - 4); };
+    var focusDim = function (pid) { if (f.current && !A.isCurrent(pid)) return ' dimc'; if (!hl.kind) return ''; if (hl.has(pid)) return ''; return A.routes[A.state.route] ? ' dimr' : ' dims'; };
+    var preTxt = {};
+    var nameM = function (it, sc, ry, isSel, extra) {
+      var nm = M.byId[it.pid] ? M.byId[it.pid].name : it.pid;
+      var g = '<g class="flow-lab' + focusDim(it.pid) + (isSel ? ' sel' : '') + '" data-pid="' + esc(it.pid) + '" tabindex="0" role="button" aria-label="' + esc(nm) + '"><title>' + esc(nm + ' · ' + sc + (extra || '')) + '</title>' +
+        '<rect class="hit" x="' + colX[sc] + '" y="' + ry + '" width="' + cw + '" height="' + it.h + '" fill="' + (isSel ? P.ink : 'transparent') + '" fill-opacity="' + (isSel ? .1 : 0) + '"/>';
+      it.nl.forEach(function (ln, k) { g += '<text x="' + (colX[sc] + 3) + '" y="' + (ry + 17 + k * 16) + '" font-size="13.5" font-weight="700" fill="' + P.ink + '" font-family="Oswald, \'Barlow Condensed\', \'Arial Narrow\', sans-serif" letter-spacing=".02em">' + esc(ln) + '</text>'; });
+      it.yl.forEach(function (ln, k) { g += '<text x="' + (colX[sc] + 3) + '" y="' + (ry + 17 + (it.nl.length - 1) * 16 + 17 + k * 15) + '" font-size="13" fill="' + P.muted + '">' + yrsSvg(ln) + '</text>'; });
+      return g + '</g>';
+    };
+    secs.forEach(function (s) {
+      var major = s.y0 % 10 === 0;
+      o += '<line x1="0" x2="' + W + '" y1="' + s.top + '" y2="' + s.top + '" stroke="' + P.ink + '" stroke-opacity="' + (major ? .5 : .2) + '" stroke-width="' + (major ? 1.4 : .8) + '"/>';
+      o += '<text x="' + (AX - 6) + '" y="' + (s.top + 16) + '" text-anchor="end" font-size="' + (major ? 15 : 13) + '" font-weight="' + (major ? 700 : 500) + '" fill="' + (major ? P.ink : P.muted) + '">' + s.y0 + '</text>';
+
+      scs.forEach(function (sc) {
+        var x0 = colX[sc], dens = d && d.schools && d.schools[sc], fy = dens && dens.founded, h = s.bottom - s.top;
+        if (fy && s.y1 <= fy) { o += '<g><title>' + esc(sc + ' ' + s.y0 + '–' + (s.y1 - 1) + ': 설립 전 (' + fy + ')') + '</title><rect x="' + x0 + '" y="' + (s.top + 1) + '" width="' + cw + '" height="' + (h - 1) + '" fill="url(#mPre)"/></g>'; if (!preTxt[sc]) { preTxt[sc] = 1; o += '<text x="' + (x0 + 4) + '" y="' + (s.top + 16) + '" font-size="12" font-weight="600" fill="' + P.ink + '" stroke="' + P.paper + '" stroke-width="3" paint-order="stroke">설립 전 (' + fy + ')</text>'; } }
+        var na = d && d.no_annals && d.no_annals[sc];
+        if (na && s.y0 <= na[1] && s.y1 > na[0]) { o += '<g><title>' + esc(sc + ' ' + na[0] + '–' + na[1] + ': 연보 미확보(연차보고서를 아직 확보하지 못함)') + '</title><rect x="' + x0 + '" y="' + (s.top + 1) + '" width="7" height="' + (h - 1) + '" fill="url(#mNoAnn)" stroke="' + P.ink + '" stroke-width=".8"/></g>'; if (!(preTxt['na' + sc])) { preTxt['na' + sc] = 1; o += '<text x="' + (x0 + 11) + '" y="' + (s.top + 16) + '" font-size="12" font-weight="700" fill="' + P.ink + '" stroke="' + P.paper + '" stroke-width="3" paint-order="stroke">연보 미확보 ' + na[0] + '–' + na[1] + '</text>'; } }
+        if (dens && dens.cells) { var di = Math.floor((s.y0 - 1950) / 10), c = dens.cells[di]; if (c && c.thin && !c.pre) o += '<rect x="' + (x0 + .5) + '" y="' + (s.top + 1) + '" width="' + (cw - 1) + '" height="' + (h - 1) + '" fill="none" stroke="' + P.ink + '" stroke-opacity=".45" stroke-dasharray="3 3"><title>' + esc(sc + ' ' + (1950 + di * 10) + '년대: 자료 엷음(그 학교 최대 칸의 25% 미만)') + '</title></rect>'; }
+      });
+
+      s.evs.forEach(function (e, i) {
+        var ey = s.evTop + i * EV_H, act = hl.kind && hl.has(e.id), dim = hl.kind && !act, def = definingEv[e.id];
+        o += '<g class="flow-ev" data-e="' + esc(e.id) + '" tabindex="0" role="button" aria-label="' + esc(e.year + ' ' + (e.name || e.id)) + '" opacity="' + (dim ? .3 : 1) + '"><title>' + esc(e.year + ' · ' + (e.name || e.id)) + '</title>' +
+          '<rect x="' + AX + '" y="' + (ey + 2) + '" width="' + (W - AX) + '" height="' + (EV_H - 4) + '" fill="' + (def ? P.brick : P.ink) + '" fill-opacity="' + (act ? .95 : .85) + '"/>' +
+          '<text x="' + (AX + 6) + '" y="' + (ey + 19) + '" font-size="13" font-weight="700" fill="' + P.paper + '">' + esc(trunc(e.year + ' · ' + (e.name || e.id), W - AX - 12, 13)) + '</text></g>';
+      });
+
+      scs.forEach(function (sc) {
+        var yo = s.rowTop;
+        (s.rows[sc] || []).forEach(function (it) {
+          var ry = yo; yo += it.h; o += nameM(it, sc, ry, sel && sel.kind === 'person' && sel.id === it.pid, '');
+        });
+      });
+    });
+
+    if (umax) {
+      o += '<line x1="0" x2="' + W + '" y1="' + uTop + '" y2="' + uTop + '" stroke="' + P.ink + '" stroke-width="1.4"/><text x="' + (AX - 6) + '" y="' + (uTop + 16) + '" text-anchor="end" font-size="12" font-weight="700" fill="' + P.muted + '">?</text>';
+      scs.forEach(function (sc) {
+        o += '<text x="' + (colX[sc] + 3) + '" y="' + (uTop + 16) + '" font-size="12" font-weight="700" fill="' + P.ink + '">연도 미상 ' + unknown[sc].length + '명</text>';
+        var yo = uTop + SEC_H;
+        unknown[sc].sort(function (a, b) { return a.text < b.text ? -1 : 1; }).forEach(function (it) { var ry = yo; yo += it.h; o += nameM(it, sc, ry, false, ' · 시작 연도 미상'); });
+      });
+    }
+
+    scs.forEach(function (sc, i) { if (i) o += '<line x1="' + (colX[sc] - 1.5) + '" x2="' + (colX[sc] - 1.5) + '" y1="0" y2="' + H + '" stroke="' + P.ink + '" stroke-opacity=".25"/>'; });
+    var hdr = '<div class="flowm-head" style="padding-left:' + AX + 'px">' + scs.map(function (sc, i) { var st = C.schoolStyle(sc); return '<span style="width:' + cw + 'px;margin-right:3px;border-color:' + st.color + '">' + C.glyphSvg(st.shape, 12, st.color) + ' ' + esc(sc) + '</span>'; }).join('') + '</div>';
+    flowM.innerHTML = hdr + '<svg class="flowm-svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="세로 연표: 위가 1950, 아래가 2026. 학교별 열에 재직 시작 연도 순으로 인물과 재직 막대" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">' + o + '</svg>' +
+      '<p class="flowm-note">위 1950 → 아래 2026. 이름 아래 숫자가 재직 연도입니다(1985– = 현재까지·끝 미상, ~ = 자료가 추정으로 표기, 점선 밑줄 = 해석 층). 표시 인물 ' + items.length + '건' + (umax ? ' · 시작 연도 미상은 맨 아래 묶음' : '') + '.</p>';
+    flowM.dataset.rows = String(items.length); flowM.dataset.unknown = String(scs.reduce(function (n, s) { return n + unknown[s].length; }, 0));
+    var fym2 = /[#&?]fy=(\d{4})/.exec(location.hash); if (fym2) fyParam = +fym2[1];
+    if (fyParam) { flowM._fyTop = secOf(fyParam).top; if (!flowM._fy) { flowM._fy = 1; var go = function () { flowM.scrollTop = flowM._fyTop - 4; }; go(); setTimeout(go, 60); setTimeout(go, 500); } else if (flowM._fy < 4) { flowM._fy++; flowM.scrollTop = flowM._fyTop - 4; } }
+  }
+
   function render(changed) {
+    if (flowM) { var nrw = isNarrowFlow(); flowM.hidden = !nrw; if (nrw) { if (wrap) wrap.style.display = 'none'; renderM(changed); return; } if (wrap && wrap.style.display) wrap.style.display = ''; }
     var W = Math.max(600, Math.floor(wrap.clientWidth - 2));
     var items = buildItems();
     var f = A.state.filters;
@@ -729,6 +875,7 @@
     mount: function (el) {
       el.innerHTML = '<div class="flow-wrap" id="flowWrap"><svg id="flowHead" class="flow-head" xmlns="http://www.w3.org/2000/svg" aria-label="연도 축과 사건"></svg><svg id="flowSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="1950–2026 학교별 재직 흐름도"></svg><div class="flow-unplaced" id="flowUnplaced"></div></div><div class="flow-curlist" id="flowCur" role="region" aria-label="흐름도 밖 인물" hidden></div>' +
         '<svg width="0" height="0" style="position:absolute"><defs><pattern id="legHat" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#EE8D6C" stroke-width="1.9"/></pattern><pattern id="legDot" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.8" fill="#BAC468"/></pattern><pattern id="legBarD" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#8E3720"/><line x1="0" y1="0" x2="0" y2="6" stroke="#F1EAD8" stroke-width="2"/></pattern></defs></svg>';
+      flowM = document.createElement('div'); flowM.className = 'flowm'; flowM.hidden = true; el.insertBefore(flowM, el.firstChild);
       wrap = el.querySelector('#flowWrap'); headSvg = el.querySelector('#flowHead'); svg = el.querySelector('#flowSvg'); unplacedEl = el.querySelector('#flowUnplaced'); curEl = el.querySelector('#flowCur');
       el.addEventListener('click', function (e) {
         if (e.target.closest('[data-curopen]')) { A.setCurList(true); return; }
@@ -756,6 +903,7 @@
         e.preventDefault(); t.dispatchEvent(new MouseEvent('click', { bubbles: true }));
       });
       if (document.fonts) document.fonts.ready.then(function () { if (A.state.view === 'flow') render([]); });
+      if (window.matchMedia) { var mq = window.matchMedia('(max-width:800px)'), onmq = function () { if (A.state.view === 'flow') render([]); }; if (mq.addEventListener) mq.addEventListener('change', onmq); }
     },
     update: function (state, changed) { if (curEl && curEl.parentNode) curEl.parentNode.classList.toggle('cl-open', !!state.curList); render(changed || []); renderCurList(state); },
     legend: legend

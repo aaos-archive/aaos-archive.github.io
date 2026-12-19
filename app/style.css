@@ -396,3 +396,15 @@ body.on-page #app{grid-template-columns:1fr;grid-template-rows:auto 1fr;grid-tem
 
 
 @media (max-width:800px){ body.on-page .view{display:none} }
+
+
+.flowm{display:none}
+@media (max-width:800px){
+  .flowm:not([hidden]){display:block;overflow-y:auto;overflow-x:hidden;height:100%;background:var(--paper,#f1ece1)}
+  body:not(.on-page) #app:has(#view-flow.active) #viewhost{flex:1 1 auto;height:calc(100vh - 48px - 49px - 60px - env(safe-area-inset-bottom));min-height:0}
+  .flowm-head{position:sticky;top:0;z-index:3;display:flex;background:#f1ece1;border-bottom:1.5px solid #171512;padding-top:4px;padding-bottom:4px}
+  .flowm-head span{display:block;font-size:13px;font-weight:700;border-bottom:3px solid;padding:2px 3px;box-sizing:border-box;overflow:hidden;white-space:nowrap}
+  .flowm-svg{display:block;max-width:100%}
+  .flowm-note{font-size:12.5px;line-height:1.5;margin:8px 10px 80px;color:#5b554a}
+  .flowm .flow-lab{cursor:pointer}.flowm .flow-lab.dimr,.flowm .flow-lab.dims,.flowm .flow-lab.dimc{opacity:.28}
+}
