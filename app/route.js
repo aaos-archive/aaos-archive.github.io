@@ -34,12 +34,12 @@
   }
 
 
-  function aaosItem(s) { return '<li class="ai">' + (s.label ? '<b>' + esc(s.label) + ':</b> ' : '') + esc(s.text) + '</li>'; }
+  function aaosItem(s) { return '<li class="ai' + (s.sub ? ' sub' : '') + '">' + (s.label ? '<b>' + esc(s.label) + ':</b> ' : '') + esc(s.text) + '</li>'; }
   function aaosBox(title, items, id, withGroups) {
-    var body = '', last = null, open = false;
+    var body = '', last, open = false;
     items.forEach(function (s) {
-      if (withGroups && s.group !== last) { if (open) body += '</ul>'; body += '<div class="ag">' + esc(s.group || '') + '</div><ul>'; open = true; last = s.group; }
-      else if (!open) { body += '<ul>'; open = true; }
+      var g = s.group || '';
+      if (!open || g !== last) { if (open) body += '</ul>'; if (g) body += '<div class="ag">' + esc(g) + '</div>'; body += '<ul>'; open = true; last = g; }
       body += aaosItem(s);
     });
     if (open) body += '</ul>';
@@ -71,7 +71,7 @@
   }
   function peopleCount(r) {
     var seen = {};
-    r.people.forEach(function (p) { p.names.forEach(function (x) { var nd = A.model.byId[x.id]; if (nd && nd.kind !== 'event') seen[x.id] = 1; }); });
+    r.people.forEach(function (p) { p.names.forEach(function (x) { var nd = A.model.byId[x.id]; if (nd && (nd.kind === 'person' || nd.kind === 'stub')) seen[x.id] = 1; }); });
     return Object.keys(seen).length;
   }
   function listHtml() {
@@ -95,7 +95,10 @@
       var nums = {}; pp.sentences.forEach(function (s) { (s.src || []).forEach(function (n) { nums[n] = 1; }); });
       var list = Object.keys(nums).map(Number).sort(function (a, b) { return a - b; });
       if (ev) return '<div class="ovp ev">' + pp.sentences.map(function (s) { return sentHtml(s, true); }).join('') + '</div>';
-      return '<p class="prose">' + pp.sentences.map(function (s) { return esc(s.text); }).join(' ') + (list.length ? ' ' + srcNums(list) : '') + '</p>';
+      var segs = [], cur = null;
+      pp.sentences.forEach(function (s) { var t = s.sub ? 'ul' : 'p'; if (!cur || cur.t !== t) { cur = { t: t, items: [] }; segs.push(cur); } cur.items.push(s.text); });
+      var nums = list.length ? ' ' + srcNums(list) : '';
+      return '<div class="ovp">' + segs.map(function (g, i) { var last = i === segs.length - 1; if (g.t === 'ul') return '<ul class="prosel">' + g.items.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' + (last ? '<p class="prose">' + nums + '</p>' : ''); return '<p class="prose">' + g.items.map(esc).join(' ') + (last ? nums : '') + '</p>'; }).join('') + '</div>';
     }).join('');
     return '<div class="evbar">' + tog + '<span class="note">문장마다 사실·해석 표지와 확신도를 봅니다.</span></div>' + body;
   }
@@ -133,12 +136,12 @@
       '<h2 tabindex="-1">' + esc(r.label) + ' — ' + esc(r.title) + ' <span class="note">(' + esc(r.period) + ')</span></h2>' +
       '<p class="note"> aaos 운영자 · 확인 ' + esc(r.checked || '') + ' · 표지 <span class="tag fact">사실</span> 실선 / <span class="tag int">해석</span> 점선, 확신도 ' + chip('A') + chip('B') + chip('C') + ', [번호]는 맨 아래 출처 표.</p>' +
       sec('rt-summary', '개요 <span class="note">이야기로 읽기</span>', overviewHtml(r)) +
-      (r.lead || (r.aaos_box && r.aaos_box.length) ? aaosBox('aaos의 정리', (r.lead ? [r.lead] : []).concat(r.aaos_box || []), 'rt-aaosbox', false) : '') +
+      (r.lead || (r.aaos_box && r.aaos_box.length) ? aaosBox('aaos의 정리', (r.lead ? [r.lead] : []).concat(r.aaos_box || []), 'rt-aaosbox', true) : '') +
       sec('rt-people', '인물 순서 <span class="note">이름을 누르면 인물 패널</span>', peopleHtml(r)) +
       sec('rt-details', '문장별 설명', detailsHtml(r)) +
-      sec('rt-works', '지도에서 볼 건물', worksHtml(r)) +
+      (r.works && r.works.length ? sec('rt-works', '지도에서 볼 건물', worksHtml(r)) : '') +
       sec('rt-reads', '무료로 읽을 수 있는 글', '<ol class="rtreads">' + r.reads.map(function (x) { return '<li>' + ext(x.url, x.label + ' ↗') + '</li>'; }).join('') + '</ol>') +
-      sec('rt-gaps', '이 경로의 근거 수준과 빈 곳', gapsHtml(r)) +
+      (r.gaps && r.gaps.length ? sec('rt-gaps', '이 경로의 근거 수준과 빈 곳', gapsHtml(r)) : '') +
       sec('rt-sources', '출처', sourcesHtml(r)) + '</div>';
   }
   A.routeHtml = function (id) {

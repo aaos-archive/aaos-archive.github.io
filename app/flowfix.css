@@ -169,3 +169,6 @@ table.lim td.thin{border-style:dashed;color:var(--muted)}
 .aaosbox .ag{font-weight:700;margin-top:6px;color:#3f4a53}
 .aaosbox b{font-weight:700;color:#3f4a53}
 #panel .note.fn,.note.fn{font-size:11px;color:#6a6252}
+
+.pg-route ul.prosel{margin:.2em 0 .4em;padding-left:22px;line-height:1.75;font-size:15px}
+.aaosbox li.sub{list-style:circle;margin-left:16px}
