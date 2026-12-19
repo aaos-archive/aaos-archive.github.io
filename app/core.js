@@ -543,7 +543,7 @@
   function sources(e) {
     var list = (e.sources && e.sources.length) ? e.sources : [{ source: e.source, quote: e.quote, conf: e.conf, notes: e.notes }];
     return list.map(function (s) {
-      return '<div>' + (list.length > 1 && s.conf ? chip(s.conf) : '') + srcLink(s.source) + (s.quote ? '<div class="q">“' + esc(s.quote) + '”</div>' : '') + (list.length > 1 ? noteBlock(s.note_public, s.notes) : '') + '</div>';
+      return '<div>' + (list.length > 1 && s.conf ? chip(s.conf) : '') + srcLink(s.source, s.source_label ? '출처 ↗ ' + s.source_label : '') + (s.quote ? '<div class="q">“' + esc(s.quote) + '”</div>' : '') + (list.length > 1 ? noteBlock(s.note_public, s.notes) : '') + '</div>';
     }).join('');
   }
   function relItem(e, selfId) {
@@ -735,7 +735,7 @@
     var key = edgeKey(e) + '|' + e.type, open = !!qOpen[key], id = 'q' + (++qSeq);
     var first = String(best.quote).split(/\r?\n/)[0];
     var full = qs.map(function (s) {
-      return '<div class="qitem">' + (qs.length > 1 && s.conf ? chip(s.conf) : '') + '<span class="qtext">“' + esc(s.quote) + '”</span> ' + (s.source ? '<a class="srclink" href="' + safeUrl(s.source) + '" target="_blank" rel="noopener noreferrer">출처 ↗ ' + esc(host(s.source)) + '</a>' : '') + '</div>';
+      return '<div class="qitem">' + (qs.length > 1 && s.conf ? chip(s.conf) : '') + '<span class="qtext">“' + esc(s.quote) + '”</span> ' + (s.source ? '<a class="srclink" href="' + safeUrl(s.source) + '" target="_blank" rel="noopener noreferrer">출처 ↗ ' + esc(s.source_label || host(s.source)) + '</a>' : '') + '</div>';
     }).join('');
     return '<div class="qprev" data-qkey="' + esc(key) + '"><span class="qline">“' + esc(first) + '”</span>' +
       '<button type="button" class="qtog" data-qtog aria-expanded="' + open + '" aria-controls="' + id + '">' + (open ? '접기' : '펼치기') + '<span class="sr"> (인용 전문·출처)</span></button></div>' +

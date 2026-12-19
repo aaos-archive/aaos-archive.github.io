@@ -21,7 +21,7 @@
   function srcNums(list) { return (list || []).map(function (n) { return '<button type="button" class="srcn" data-srcjump="' + esc(n) + '" aria-label="출처 ' + esc(n) + '번으로 이동">[' + esc(n) + ']</button>'; }).join(''); }
   function refLinks(refs) {
     var seen = {}, out = [];
-    (refs || []).forEach(function (r) { if (!r.source || seen[r.source]) return; seen[r.source] = 1; out.push(ext(r.source, '출처 ↗ ' + hostOf(r.source))); });
+    (refs || []).forEach(function (r) { if (!r.source || seen[r.source]) return; seen[r.source] = 1; out.push(ext(r.source, '출처 ↗ ' + (r.source_label || hostOf(r.source)))); });
     return out.join(' · ');
   }
   function sentHtml(s, withNums) {
