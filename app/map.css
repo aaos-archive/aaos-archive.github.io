@@ -114,8 +114,8 @@
   .map-card.pt .map-cardrow{padding-top:12px;padding-bottom:10px}
   .map-cardmore{text-align:right;font-weight:700;color:var(--brick)!important;font-size:13px;margin-top:4px}
 
-  .map-off{display:none}
-  #view-map.mo-open .map-off{display:block;position:fixed;inset:0;z-index:250;overflow-y:auto;background:var(--paper);padding:0 14px calc(84px + env(safe-area-inset-bottom));width:auto;border:0}
+  .map-off{display:block;position:fixed;inset:0;z-index:250;overflow-y:auto;background:var(--paper);padding:0 14px calc(84px + env(safe-area-inset-bottom));width:auto;border:0;transform:translateY(100%);visibility:hidden;pointer-events:none;transition:transform var(--dur-m,250ms) var(--ease-out,ease-out),visibility 0s linear var(--dur-m,250ms)}
+  #view-map.mo-open .map-off{transform:none;visibility:visible;pointer-events:auto;transition:transform var(--dur-m,250ms) var(--ease-out,ease-out)}
   .map-offhd{display:flex;position:sticky;top:0;z-index:3;align-items:center;gap:12px;min-height:52px;margin:0 -14px 8px;padding:0 14px;background:var(--paper);border-bottom:2px solid var(--ink)}
   .map-offhd button{min-height:40px;padding:0 14px;font:700 14px var(--font-ko);border:1.5px solid var(--ink);border-radius:20px;background:var(--paper);color:var(--ink)}
   .map-offhd h3{margin:0;font-size:15px}

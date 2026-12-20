@@ -1,6 +1,8 @@
 
 (function () {
   'use strict';
+
+  try { var h0 = location.hash; if (/[#&]rm=1/.test(h0)) document.documentElement.classList.add('rm'); var dm0 = /[#&]dm=(\d+)/.exec(h0); if (dm0) document.documentElement.style.setProperty('--dur-m', dm0[1] + 'ms'); if (/[#&]dm=mid/.test(h0)) document.documentElement.classList.add('dbgmid');     } catch (e) {}
   var D = window.AAOS_DATA;
   var AAOS = window.AAOS = {};
 
@@ -267,7 +269,7 @@
   var VIEWS = ['flow', 'net', 'map'];
   var SEL_KEY = { person: 'p', concept: 'c', event: 'e', org: 'o', work: 'w' };
   var DEF_FILTERS = function () { return { schools: SCHOOLS.slice(), interp: true, conf: { A: true, B: true, C: true }, leads: false, current: false, sz: 'eq' }; };
-  var state = { view: 'flow', page: '', rt: '', ev: false, fromRt: '', sel: null, route: '', filters: DEF_FILTERS(), curList: false, nc: '', nf: false, mo: false };
+  var state = { view: 'flow', page: '', rt: '', ev: false, fromRt: '', sel: null, route: '', filters: DEF_FILTERS(), curList: false, nc: '', nf: false, mo: false, fz: 0 };
   var listeners = { change: [] };
   AAOS.state = state;
   AAOS.on = function (ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); };
@@ -293,6 +295,7 @@
     if (state.route) q.push('r=' + state.route);
     if (state.view === 'net' && state.nc) q.push('nc=' + encodeURIComponent(state.nc));
     if (state.view === 'net' && state.nf) q.push('nf=1');
+    if (state.view === 'flow' && state.fz) q.push('fz=' + state.fz);
     if (state.view === 'map' && state.mo) q.push('mo=1');
     var f = state.filters;
     if (f.schools.length !== SCHOOLS.length) q.push('s=' + (f.schools.join(',') || '-'));
@@ -328,15 +331,18 @@
     if (q.get('sz') === 'desc') s.filters.sz = 'desc'; else if (q.get('sz') === 'deg') s.filters.sz = 'deg';
     if (q.get('cl') === '1' && s.view === 'flow' && s.page !== 'about') s.curList = true;
     var nc = q.get('nc'); s.nc = (nc && kindOfId(nc) === 'person') ? nc : ''; s.nf = q.get('nf') === '1'; s.mo = q.get('mo') === '1' && s.view === 'map';
+    var fzq = parseInt(q.get('fz'), 10), fyq = parseInt(q.get('fy'), 10);
+    s.fz = 0; s.fy = 0;
+    if (s.view === 'flow' && !s.page) { if (fzq >= 1950 && fzq <= 2020 && fzq % 10 === 0) s.fz = fzq; else if (fyq >= 1950 && fyq <= 2026) { s.fz = Math.floor(fyq / 10) * 10; s.fy = fyq; } }
     return s;
   }
-  function applyParsed(s) { state.ev = !!s.ev; state.fromRt = s.fromRt || ''; state.view = s.view; state.page = s.page; state.rt = s.rt || ''; state.sel = s.sel; state.route = s.route; state.filters = s.filters; state.curList = !!s.curList; state.nc = s.nc || ''; state.nf = !!s.nf; state.mo = !!s.mo; }
+  function applyParsed(s) { state.ev = !!s.ev; state.fromRt = s.fromRt || ''; state.view = s.view; state.page = s.page; state.rt = s.rt || ''; state.sel = s.sel; state.route = s.route; state.filters = s.filters; state.curList = !!s.curList; state.nc = s.nc || ''; state.nf = !!s.nf; state.mo = !!s.mo; state.fz = s.fz || 0; }
   function pushHash(replace) {
     var q = serialize(), h = q ? '#' + q : '';
     if (location.hash === h) return;
     try { (replace ? history.replaceState : history.pushState).call(history, null, '', h || (location.pathname + location.search)); } catch (e) { location.hash = h; }
   }
-  function onHashMove() { if (location.hash.replace(/^#/, '') !== serialize()) { applyParsed(parseHash()); if (!state.sel) sheetPush = false; activateView(); emit(['page', 'view', 'sel', 'route', 'filters', 'resize']); } }
+  function onHashMove() { if (location.hash.replace(/^#/, '') !== serialize()) { var ps = parseHash(); applyParsed(ps); if (ps.fy) { AAOS.fyYear = ps.fy; fzPush = false; pushHash(true); } else if (!state.fz) fzPush = false; if (!state.sel) sheetPush = false; activateView(); emit(['page', 'view', 'sel', 'route', 'filters', 'resize']); } }
   window.addEventListener('hashchange', onHashMove);
   window.addEventListener('popstate', onHashMove);
 
@@ -408,6 +414,15 @@
     id = (id && kindOfId(id) === 'person') ? id : ''; full = !!full;
     if (id === state.nc && full === state.nf && state.view === 'net' && !state.page) return;
     state.page = ''; state.view = 'net'; state.nc = id; state.nf = full; pushHash(false); activateView(); emit(['ego', 'view']);
+  };
+
+  var fzPush = false;
+  AAOS.setFlowZoom = function (dec) {
+    dec = (dec >= 1950 && dec <= 2020) ? Math.floor(dec / 10) * 10 : 0;
+    if (dec === state.fz) return;
+    if (!dec) { if (fzPush) { fzPush = false; history.back(); return; } state.fz = 0; pushHash(true); emit(['fz']); return; }
+    var was = !!state.fz; state.page = ''; state.view = 'flow'; state.fz = dec;
+    if (!was) fzPush = true; pushHash(was); activateView(); emit(['fz', 'view']);
   };
 
   var moPush = false;
@@ -1132,6 +1147,7 @@
     document.querySelectorAll('#tabs button').forEach(function (b) { b.setAttribute('aria-selected', !state.page && b.dataset.view === state.view ? 'true' : 'false'); });
     document.querySelectorAll('#tabbar button[data-view]').forEach(function (b) { b.setAttribute('aria-selected', !state.page && b.dataset.view === state.view ? 'true' : 'false'); });
     var tr = document.querySelector('#tabbar [data-tbpage]'); if (tr) tr.setAttribute('aria-selected', state.page === 'route' ? 'true' : 'false');
+    (function () { var tb = document.getElementById('tabbar'); if (!tb) return; var bs = tb.querySelectorAll('button'), ind = tb.querySelector('.tb-ind'), k = -1; for (var i = 0; i < bs.length; i++) if (bs[i].getAttribute('aria-selected') === 'true' || (bs[i].id === 'tbmore' && (state.page === 'intro' || state.page === 'about'))) k = i; if (ind) { ind.style.opacity = k < 0 ? '0' : '1'; if (k >= 0) ind.style.transform = 'translateX(' + (k * 100) + '%)'; } })();
     var tm = document.getElementById('tbmore'); if (tm) tm.setAttribute('aria-selected', state.page === 'intro' || state.page === 'about' ? 'true' : 'false');
     document.querySelectorAll('#pagebtns button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.page === state.page ? 'true' : 'false'); });
     document.body.classList.toggle('on-page', !!state.page);
@@ -1249,7 +1265,7 @@
     document.getElementById('counts').textContent = '인물 ' + meta.people_count + '명 · 관계 ' + meta.relations_merged + '건' + (meta.public ? '' : ' · 비공개 빌드');
     if (AAOS.stageText && AAOS.stageText()) { var sb = document.createElement('span'); sb.className = 'stage-badge'; sb.textContent = AAOS.stageText(); document.querySelector('#brand small').appendChild(sb); }
     buildFilters(); buildSearch();
-    applyParsed(parseHash());
+    var ps0 = parseHash(); applyParsed(ps0); if (ps0.fy) { AAOS.fyYear = ps0.fy; var fyLand = true; }
     activateView();
 
     document.getElementById('pagebtns').addEventListener('click', function (e) { var b = e.target.closest('button[data-page]'); if (b) { document.body.classList.remove('more-open'); document.getElementById('moretog').setAttribute('aria-expanded', 'false'); AAOS.showPage(b.dataset.page === state.page ? '' : b.dataset.page); } });
@@ -1341,7 +1357,8 @@
     document.addEventListener('click', function (e) { if (!e.target.closest('#searchbox')) resultsEl.classList.remove('open'); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && document.activeElement !== searchEl && state.sel) AAOS.select(null); });
     var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { updateActive(['resize']); }, 120); });
-    pushHash(true);
+    if (state.fz && fyLand) { var z0 = state.fz; state.fz = 0; pushHash(true); state.fz = z0; fzPush = true; pushHash(false); }
+    else pushHash(true);
     emit(['init']);
     try { var ui = new URLSearchParams(location.search).get('ui');
       if (ui === 'filt') { document.body.classList.add('filt-open'); document.getElementById('filtog').setAttribute('aria-expanded', 'true'); }
