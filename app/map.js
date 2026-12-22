@@ -241,7 +241,7 @@
     var e = C.schoolStyle('ETH');
     return '' +
       '<div>' + sw('circle', '#554E40') + sw('square', '#554E40') + sw('triangle', '#554E40') + sw('pentagon', '#554E40') + '<span>모양 = 설계 인물의 학교 (ETH 원 · EPFL 네모 · USI 삼각 · 복수·기타 오각형). 같은 학교 색(파랑·황토·자주)은 학교를 알리는 표시일 뿐 평가가 아님</span></div>' +
-      '<div>' + glyph({ size: 26, r: 7, shape: 'circle', color: e.color, status: 'built' }) + glyph({ size: 26, r: 7, shape: 'circle', color: e.color, status: 'project' }) + glyph({ size: 26, r: 7, shape: 'circle', color: e.color, status: 'unknown' }) + '<span>꽉 찬 면 = 준공 · 빈 면+점선 윤곽 = 계획·공모 · 빈 면+가는 실선 = 상태 미상</span></div>' +
+      '<div>' + glyph({ size: 26, r: 7, shape: 'circle', color: e.color, status: 'built' }) + glyph({ size: 26, r: 7, shape: 'circle', color: e.color, status: 'project' }) + glyph({ size: 26, r: 7, shape: 'circle', color: e.color, status: 'unknown' }) + '<span>꽉 찬 면 = 준공 · 빈 면+점선 윤곽 = 계획안·공모안 · 빈 면+가는 실선 = 상태 미상</span></div>' +
       '<div>' + glyph({ size: 26, r: 7, shape: 'circle', color: e.color, status: 'built' }) + glyph({ size: 26, r: 7, shape: 'circle', color: e.color, status: 'built', prec: 'address' }) + glyph({ size: 26, r: 7, shape: 'circle', color: e.color, status: 'built', prec: 'wikidata' }) + '<span>좌표 정밀도: 고리 없음 = 건물 · 실선 고리 = 주소 · 점선 고리 = 위키데이터(대략 위치)</span></div>' +
       '<div>' + glyph({ size: 26, r: 7, shape: 'circle', color: e.color, status: 'built', opacity: 1 }) + glyph({ size: 26, r: 7, shape: 'circle', color: e.color, status: 'built', opacity: .68 }) + glyph({ size: 26, r: 7, shape: 'circle', color: e.color, status: 'built', opacity: .4 }) + '<span>진하기 A · B · C = 작품 출처 확신도</span></div>' +
       '<div><span class="map-cl lg">3</span><span>숫자 원 = 가까이 겹친 작품 묶음. 누르면 확대·펼침 (선택한 작품·인물의 작품은 묶이지 않음)</span></div>' +
@@ -273,7 +273,7 @@
   }
   function pointCard(w) {
     var pr = w.coords && w.coords.precision, apx = pr && /approx|city|area|region/i.test(pr);
-    showCard('pt', '', [w], apx ? '≈ 대략 위치 (좌표 정밀도: ' + esc(pr) + ')' : '');
+    showCard('pt', '', [w], apx ? '≈ 대략 위치 (좌표 정밀도: ' + esc(C.vocab('precision', pr)) + ')' : '');
   }
   function onCardClick(ev) {
     if (ev.target.closest('[data-cx]')) { ev.stopPropagation(); closeCard(); return; }
@@ -433,7 +433,8 @@
     if (map || noL || !rootEl) return;
     var cv = rootEl.querySelector('#map-canvas');
     if (!cv || cv.clientWidth < 50 || cv.clientHeight < 50) return;
-    map = L.map(cv, { zoomControl: true, worldCopyJump: false, zoomSnap: .5, minZoom: 2, maxBounds: [[-80, -200], [84, 200]], maxBoundsViscosity: .7, clickTolerance: phoneMap() ? 10 : 3 });
+    map = L.map(cv, { zoomControl: false, worldCopyJump: false, zoomSnap: .5, minZoom: 2, maxBounds: [[-80, -200], [84, 200]], maxBoundsViscosity: .7, clickTolerance: phoneMap() ? 10 : 3 });
+    L.control.zoom({ zoomInTitle: '확대', zoomOutTitle: '축소' }).addTo(map);
     map.getContainer().addEventListener("keydown", function (e) {
       if ((e.key === "Enter" || e.key === " ") && e.target.classList && e.target.classList.contains("leaflet-marker-icon")) { e.preventDefault(); e.target.click(); }
     });
@@ -853,7 +854,7 @@
         var isSel = sel && sel.kind === 'work' && sel.id === w.id, mine = dimMode && hl.has(w.id);
         return '<button type="button" class="map-offitem' + (isSel ? ' on' : '') + (mine ? ' mine' : '') + (dimMode && !mine ? ' dim' : '') + '" data-w="' + esc(w.id) + '">' +
           '<span class="map-offt">' + esc(w.title) + '</span> <span class="map-offy">' + esc(w.years || w.year || '연도 미상') + '</span>' +
-          '<span class="map-offd">' + esc(designers(w).map(nm).join(', ')) + ' · ' + esc(w.status || '') + '</span>' +
+          '<span class="map-offd">' + esc(designers(w).map(nm).join(', ')) + ' · ' + esc(C.vocab('status', w.status)) + '</span>' +
           (w.approx && AP.areas[w.approx.key] ? '<span class="map-offapx">≈ 대략 위치 · ' + esc(w.approx.name) + ' 일대 (지도에 점선 영역으로 표시, 정확한 주소 미확정)</span>' : '') +
           (w.coords_note_public ? '<span class="map-offn">' + esc(w.coords_note_public) + '</span>' :  '<span class="map-offn">주소 자료를 아직 찾지 못함</span>') + '</button>';
       }).join('');

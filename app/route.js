@@ -74,15 +74,19 @@
     r.people.forEach(function (p) { p.names.forEach(function (x) { var nd = A.model.byId[x.id]; if (nd && (nd.kind === 'person' || nd.kind === 'stub')) seen[x.id] = 1; }); });
     return Object.keys(seen).length;
   }
-  function listHtml() {
-    var cards = routes.map(function (r) {
+
+  function cardsHtml(brief) {
+    return routes.map(function (r) {
       var d = dist(r);
       return '<button type="button" class="route-card rtcard" data-rt="' + esc(r.id) + '"><b>' + esc(r.label) + ' · ' + esc(r.title) + '</b>' +
-        '<span>' + esc(r.period) + ' · 인물 ' + peopleCount(r) + '명 · 근거 등급 A ' + d.A + ' · B ' + d.B + ' · C ' + d.C + '</span></button>';
+        '<span>' + esc(r.period) + ' · 인물 ' + peopleCount(r) + '명' + (brief ? '' : ' · 근거 등급 A ' + d.A + ' · B ' + d.B + ' · C ' + d.C) + '</span></button>';
     }).join('');
+  }
+  A.routeCardsHtml = function () { return routes.length ? '<div class="routes learn">' + cardsHtml(true) + '</div>' : ''; };
+  function listHtml() {
     return '<div class="pg pg-route"><h2 tabindex="-1">학습 경로</h2>' +
       '<p class="lead">한 줄기의 수업 계보를 순서대로 따라가는 읽기 경로입니다. 문장마다 <span class="tag fact">사실</span>(실선) 또는 <span class="tag int">해석</span>(점선) 표지와 출처가 붙고, 확신도 A·B·C를 함께 적습니다. 근거 등급 수는 인물 순서 표의 근거 항목 수입니다.</p>' +
-      '<div class="routes">' + cards + '</div></div>';
+      '<div class="routes">' + cardsHtml(false) + '</div></div>';
   }
 
 

@@ -394,7 +394,7 @@
     };
     var mm = !rows.left.length && !rows.right.length ? ' m1' : (!rows.right.length ? ' m2l' : (!rows.left.length ? ' m2r' : ''));
     var fig = '<div class="eg-fig">' + egoRow('up', '조교로 일한 곳 · 지도교수', rows.up, hl) + (up ? '<div class="eg-conn' + mm + (rows.up.every(function (it) { return it.edges.every(function (e) { return C.isInterp(e); }); }) ? ' int' : '') + '"></div>' : '') +
-      '<div class="eg-mid' + mm + '">' + (rows.left.length ? side('left', '같은 사무소', rows.left) : '') +
+      '<div class="eg-mid' + mm + '">' + (rows.left.length ? side('left', '함께 일한 파트너', rows.left) : '') +
       '<button type="button" class="egom-center eg-center" data-info="' + esc(pid) + '" aria-label="' + esc(cn.name + ' 인물 정보 열기') + '"><span class="eg-g">' + C.glyphSvg(cst.shape, 20, cst.color) + '</span><b>' + cp.map(esc).join('<br>') + '</b><span class="eg-y">인물 정보</span></button>' +
       (rows.right.length ? side('right', '공동 저술·작업', rows.right) : '') + '</div>' +
       (dn ? '<div class="eg-conn' + mm + (rows.down.every(function (it) { return it.edges.every(function (e) { return C.isInterp(e); }); }) ? ' int' : '') + '"></div>' : '') + egoRow('down', '조교·제자', rows.down, hl) +
@@ -555,7 +555,7 @@
       if (isSel) el('path', { d: C.glyphPath(C.nodeShape(n), p.x, p.y, p.r + 5), fill: P.paper, stroke: P.brick, 'stroke-width': 2.4 }, g);
       el('path', { d: C.glyphPath(C.nodeShape(n), p.x, p.y, p.r), fill: isStub ? P.paper : ps.color, stroke: isStub ? P.muted : ps.color, 'stroke-width': isStub ? 1.6 : 1, 'stroke-dasharray': isStub ? '2.2 1.8' : null }, g);
       el('circle', { cx: p.x, cy: p.y, r: Math.max(p.r + 4, 9), fill: 'transparent' }, g);
-      var tt = el('title', {}, g); tt.textContent = n.name + (n.name_ko ? ' · ' + n.name_ko : '') + ' · 기록된 관계 ' + ns.degree + '건' + (isStub ? ' · 아카이브 밖 인물(stub)' : '');
+      var tt = el('title', {}, g); tt.textContent = n.name + (n.name_ko ? ' · ' + n.name_ko : '') + ' · 기록된 관계 ' + ns.degree + '건' + (isStub ? ' · 아카이브 밖 인물' : '');
       var lab = null;
       if (showLab) {
         var lc = labCand(labShow[id].c, p, fs, 0, labShow[id].d);
@@ -701,10 +701,10 @@
 
   function legend() {
     var hat = M.tendencies.slice(0, 2).map(function (t) { return swatch(t.id, 46, 16); }).join('');
-    return '<div>' + hat + '<span>경향 고리 = 그 경향에 묶인 구성원(귀속 대상) 노드에만 붙는 고리. 모양으로 구분: 빗금 + 긴 파선 = Tendenza, 점무늬 + 짧은 점선 = Analoge Architektur(색 없이도). 고리 안에는 그 노드뿐(비구성원 0, 화면 속성 data-hull-violations로 검사). 위쪽 경향 버튼 = 이름 · 귀속 원문은 마우스를 올리면 표시</span></div>' +
+    return '<div>' + hat + '<span>경향 고리 = 그 경향에 묶인 구성원(귀속 대상) 노드에만 붙는 고리. 모양으로 구분: 빗금 + 긴 파선 = Tendenza, 점무늬 + 짧은 점선 = Analoge Architektur(색 없이도). 고리 안에는 그 노드뿐(구성원이 아닌 노드는 들어가지 않음). 위쪽 경향 버튼 = 이름 · 귀속 원문은 마우스를 올리면 표시</span></div>' +
       '<div><svg width="46" height="16"><rect x="2" y="2" width="42" height="12" rx="6" fill="#1B3560" fill-opacity=".14" stroke="#1B3560" stroke-opacity=".14" stroke-width="4"/></svg><span>옅은 색 영역 = 한 학교에만 속한 인물들을 감싼 소속 바탕(학교 이름·인원 표시). 관계·경향이 아니며, 다른 학교·복수 소속 인물이 영역 안에 놓일 수 있음(위치는 배치 결과). 위쪽 "학교 영역"으로 끄기</span></div>' +
-      '<div><svg width="46" height="16"><path d="M2 8 L44 8" stroke="#171512" stroke-width="2.1"/></svg><span>선 = 인물↔인물 관계(조교·지도·수학·파트너·공저·편집·친족 등). 화살표 = 방향이 있는 관계(source → target). 점선 = 해석</span></div>' +
-      '<div>' + C.glyphSvg('pentagon', 14, 'none', '#554E40', 1.6) + '<span>점선 윤곽 도형 = 아카이브에 항목이 없는 외부 인물(stub)</span></div>' +
+      '<div><svg width="46" height="16"><path d="M2 8 L44 8" stroke="#171512" stroke-width="2.1"/></svg><span>선 = 인물↔인물 관계(조교·지도·수학·파트너·공저·편집·친족 등). 화살표 = 방향이 있는 관계(화살표가 가리키는 쪽이 상대). 점선 = 해석</span></div>' +
+      '<div>' + C.glyphSvg('pentagon', 14, 'none', '#554E40', 1.6) + '<span>점선 윤곽 도형 = 아카이브에 항목이 없는 외부 인물</span></div>' +
       '<div><span>배치는 힘 계산(결정론적). 같은 학교끼리 모이고 관계선이 이름을 당긴다. <b>거리·위치는 의미 없음</b>. 휠 = 확대, 끌기 = 이동. 이름 라벨은 큰 이름 위주, 확대하면 겹치지 않는 범위에서 더 보임. 이름을 고르면(검색 포함) 그 인물과 이웃으로 이동·확대</span></div>';
   }
 

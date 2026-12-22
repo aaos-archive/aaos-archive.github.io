@@ -15,8 +15,6 @@
   AAOS.coordCredit = function (u) { try { return AAOS.COORD_CREDITS[new URL(u).hostname.replace(/^www\./, '')] || null; } catch (e) { return null; } };
   var SCHOOLS = ['ETH', 'EPFL', 'USI'];
 
-
-
   function noteBlock(pub, internal) {
     var h = pub ? '<div class="note">' + esc(pub) + '</div>' : '';
 
@@ -43,7 +41,6 @@
   function yEnd(s) { var p = yparse(s); if (!p) return null; return p.prec === 'y' ? p.y + 1 : (p.prec === 'm' ? p.y + p.m / 12 : ynum(p) + 1 / 372); }
   function yearInt(s) { var p = yparse(s); return p ? p.y : null; }
   AAOS.util = { esc: esc, safeUrl: safeUrl, host: host, norm: norm, yStart: yStart, yEnd: yEnd, yearInt: yearInt };
-
 
   var nodes = D.nodes, edges = D.edges, meta = D.meta;
   var byId = {}; nodes.forEach(function (n) { byId[n.id] = n; });
@@ -87,7 +84,6 @@
   function nameSize(id) { var t = sizeTier(id); return { tier: t, px: SIZE_PX[t - 1], degree: degree(id) }; }
   var tierCount = [0, 0, 0, 0];
   people.forEach(function (p) { tierCount[sizeTier(p.id) - 1]++; });
-
 
   var DESC_CUTS = [1, 3, 6];
   var descRaw = null;
@@ -139,8 +135,21 @@
   var INTERP_TYPES = { associated_with: 1, influenced: 1 };
   var ATTR_KO = { self: '본인 주장', contemporary: '동시대 문헌', scholarly: '후대 연구자' };
   function typeKo(t) { return TYPE_KO[t] || t; }
-  function isInterp(e) { return !!INTERP_TYPES[e.type]; }
 
+  var VOCAB_KO = {
+    status: { built: '준공', unbuilt: '미실현', project: '계획안', competition: '공모안', unknown: '상태 미상' },
+    field: { design: '설계', 'history-theory': '역사·이론', planning: '도시계획', conservation: '보존', criticism: '비평', landscape: '조경', technology: '기술' },
+    org: { school: '학교', department: '학과', institute: '연구소', chair: '연구실', office: '사무소', journal: '잡지', archive: '아카이브', museum: '미술관·박물관' },
+    event: { exhibition: '전시', competition: '공모전', award: '상' },
+    concept: { tendency: '경향', discourse: '담론', group: '그룹' },
+    kind: { person: '인물', org: '기관', event: '사건', concept: '경향', work: '작품', text: '텍스트' },
+    precision: { wikidata: '위키데이터', building: '건물', address: '주소' },
+    lead: { open: '확인 전', confirmed: '확인됨', rejected: '기각', 'ai-memory': 'AI 기억', 'secondary-unsourced': '출처 없는 2차 자료', user: '사용자', inference: '추론', 'weak-source': '약한 출처' }
+  };
+  function vocab(group, v) { var m = VOCAB_KO[group]; return v == null ? '' : (m && Object.prototype.hasOwnProperty.call(m, v) ? m[v] : String(v)); }
+  function yearOr(v, alt) { return v == null || v === '' || v === 'null' || v === 'unknown' ? alt : v; }
+  function semKo(s) { var m = /^(HS|FS)(\d{4})$/.exec(s || ''); return m ? m[2] + '년 ' + (m[1] === 'HS' ? '가을' : '봄') + '학기' : (s || ''); }
+  function isInterp(e) { return !!INTERP_TYPES[e.type]; }
 
   var TENURE_TYPES = { taught_at: 1, directed: 1, founded: 1, worked_at: 1 };
   var tenureCache = {};
@@ -159,8 +168,6 @@
     });
     return (tenureCache[pid] = out);
   }
-
-
 
   var conceptCache = {};
   function conceptInfo(cid) {
@@ -216,7 +223,6 @@
   }
   var tendencies = nodes.filter(function (n) { return n.kind === 'concept' && n.concept_kind === 'tendency'; });
 
-
   var routes = {};
   function nm(id) { return byId[id] ? byId[id].name : id; }
   function edgeSentence(e) { return nm(e.source_id) + ' → ' + typeKo(e.type) + ' → ' + nm(e.target) + ' (' + e.conf + ')'; }
@@ -243,9 +249,9 @@
     var pathEs = es.filter(function (e) { return e.type !== 'associated_with'; });
     routes.rossi = {
       id: 'rossi', label: 'Rossi → Analoge Architektur', people: ids, concepts: [cid], events: [], edges: es,
-      note: '데이터에 있는 관계만 따라갑니다(assistant_of·partner_of, 그리고 경향 귀속): ' + pathEs.map(edgeSentence).join(' / ') +
+      note: '데이터에 있는 관계만 따라갑니다(조교·파트너 관계, 그리고 경향 귀속): ' + pathEs.map(edgeSentence).join(' / ') +
         '. 이 관계들이 이어 주는 인물 중 Analoge Architektur로 귀속된 사람은 ' + info.memberIds.filter(function (m) { return ids[m]; }).map(nm).join(', ') + '.' +
-        (missing.length ? ' 이 두 종류 관계로는 Rossi와 이어지지 않는 귀속 대상(경로 없음): ' + missing.map(nm).join(', ') + '.' : '')
+        (missing.length ? ' 이 두 종류 관계로는 Rossi와 이어지지 않는 귀속 대상: ' + missing.map(nm).join(', ') + '.' : '')
     };
   }
   function buildEventRoute(id, label, cid, evIds, textIds) {
@@ -264,7 +270,6 @@
   buildRossiRoute();
   buildEventRoute('tend75', 'Tendenzen 1975', 'tendenza', ['tendenzen-1975'], []);
   buildEventRoute('analog', 'Analoge Architektur 1987 · 1989', 'analoge-architektur', ['analoge-architektur-1987', 'architecture-analogue-archizoom-1989'], ['analoge-architektur-katalog-1987']);
-
 
   var VIEWS = ['flow', 'net', 'map'];
   var SEL_KEY = { person: 'p', concept: 'c', event: 'e', org: 'o', work: 'w' };
@@ -473,7 +478,6 @@
     return sc.some(function (c) { return AAOS.passSchool(c); });
   };
 
-
   AAOS.highlight = function () {
     var ids = {}, es = [], kind = null;
     var r = routes[state.route];
@@ -490,7 +494,6 @@
     }
     return { kind: kind, ids: ids, edges: es, has: function (x) { return !!ids[x]; } };
   };
-
 
   var SCHOOL_STYLE = {
     ETH:  { color: '#1B3560', light: '#A9C8EE', shape: 'circle',   label: 'ETH Zürich' },
@@ -534,7 +537,7 @@
   AAOS.codes = {
     schools: SCHOOLS, schoolStyle: schoolStyle, personStyle: personStyle, nodeShape: nodeShape,
     confStyle: confStyle, lineStyle: lineStyle, isInterp: isInterp, glyphPath: glyphPath, glyphSvg: glyphSvg,
-    nameSize: nameSize, flowSize: flowSize, descendants: descendants, descTierCounts: descTierCounts, descCuts: DESC_CUTS, roleLabel: roleLabel, sizeCuts: SIZE_CUTS, sizePx: SIZE_PX, tierCounts: tierCount.slice(), typeKo: typeKo, attrKo: ATTR_KO,
+    nameSize: nameSize, flowSize: flowSize, descendants: descendants, descTierCounts: descTierCounts, descCuts: DESC_CUTS, roleLabel: roleLabel, sizeCuts: SIZE_CUTS, sizePx: SIZE_PX, tierCounts: tierCount.slice(), typeKo: typeKo, vocab: vocab, attrKo: ATTR_KO,
     palette: { paper: '#F1EAD8', paper2: '#E6DDC4', ink: '#171512', muted: '#554E40', olive: '#56652A', brick: '#8E3720', oliveL: '#BAC468', brickL: '#EE8D6C' },
 
     conceptStyle: function (cid) {
@@ -551,7 +554,6 @@
     interpTypes: Object.keys(INTERP_TYPES)
   };
 
-
   AAOS.data = D; AAOS.meta = meta;
   AAOS.model = {
     nodes: nodes, edges: edges, people: people, byId: byId, orgById: orgById, works: worksList, workById: workById,
@@ -561,7 +563,6 @@
   };
   AAOS.routes = routes;
   AAOS.format = { yearsOf: function (e) { if (!e.from && !e.to) return '연도 미기재'; var inf = (e.from_basis === 'inferred' || e.to_basis === 'inferred') ? '(추정)' : ''; if (e.from && e.to && e.to === e.from) return e.from + inf; return (e.from || '?') + ' – ' + (e.to || '?') + inf; } };
-
 
   var panelEl;
   function chip(c) { return '<span class="chip ' + esc(c) + '" title="확신도 ' + esc(c) + '">' + esc(c || '–') + '</span>'; }
@@ -611,8 +612,6 @@
   function secd(key, title, inner, tags) { return '<details class="psec" data-sec="' + key + '"' + (secIsOpen(key) ? ' open' : '') + '><summary><h3>' + title + (tags || '') + '</h3></summary><div class="psec-b">' + inner + '</div></details>'; }
   function empty(t) { return '<div class="item q">' + t + '</div>'; }
   function schoolPills(list) { return (list || []).map(function (c) { var st = schoolStyle(c); return '<span class="pill">' + glyphSvg(st.shape, 12, st.color) + ' ' + esc(c) + '</span>'; }).join(''); }
-
-
 
   function edgeKey(e) { return [e.source_id, e.type, e.target, e.from == null ? '' : e.from].join('|'); }
   AAOS.edgeKey = edgeKey;
@@ -787,7 +786,7 @@
   function curBadge(n) {
     var c = n && n.current; if (!c) return null;
     var vis = c.visiting === true || c.rank === 'visiting', chk = c.checked || '확인일 미기재';
-    var label = vis ? '객원 (' + (c.semester ? c.semester + ', ' : '') + chk + ' 확인)' : '현직 (' + chk + ' 확인)';
+    var label = vis ? '객원 (' + (c.semester ? semKo(c.semester) + ', ' : '') + chk + ' 확인)' : '현직 (' + chk + ' 확인)';
     var rk = !vis && RANK_KO[c.rank] ? RANK_KO[c.rank] : '';
     return { vis: vis, label: label, rank: rk, title: c.title || '', org: c.org, source: c.source, checked: c.checked };
   }
@@ -817,7 +816,6 @@
     return evid + '<div class="sumbox"><div class="sumttl">핵심 관계 <span class="note">· 전체 ' + AAOS.model.edgesOf(n.id).length + '건은 아래 “자세히 보기”</span></div>' + rows.join('') + '</div>';
   }
 
-
   function mapBtn(wid) { return '<button type="button" class="wmap" data-showmap="' + esc(wid) + '">' + glyphSvg('invtriangle', 11, '#8E3720', '#8E3720') + '지도에서 보기</button>'; }
   function personWorks(n) {
     var ws = worksOfPerson(n.id).slice();
@@ -827,14 +825,13 @@
     ws.sort(function (a, b) { return (yStart(a.years || a.year) || 9999) - (yStart(b.years || b.year) || 9999) || (a.title < b.title ? -1 : 1); });
     h += '<div class="worksum">설계한 작품 <b>' + ws.length + '</b> · 지도 위 <b>' + on + '</b> · 위치 미확정 <b>' + (ws.length - on - apx) + '</b>' + (apx ? ' · 대략 위치 <b>' + apx + '</b>' : '') + '</div>';
     function row(w) {
-      return '<div class="sumrow wrow"><div>' + selLink(w.id, w.title_ko || w.title) + ' <span class="note">' + esc((w.years || w.year || '연도 미상') + (w.coords && w.place ? ' · ' + w.place : '')) + '</span></div>' +
+      return '<div class="sumrow wrow"><div>' + selLink(w.id, w.title_ko || w.title) + ' <span class="note">' + esc((yearOr(w.years, '') || yearOr(w.year, '연도 미상')) + (w.coords && w.place ? ' · ' + w.place : '')) + '</span></div>' +
         '<div class="wstat">' + (w.coords ? mapBtn(w.id) : w.approx ? '<span class="wnomap">대략 위치 · ' + esc(w.approx.name) + ' 일대 (정확한 주소 미확정)</span> ' + mapBtn(w.id) : '<span class="wnomap">지도에 없음 · 위치 미확정</span>' + (w.place ? ' <span class="wcity">도시: ' + esc(w.place) + ' (정확한 주소 미확정)</span>' : '')) + '</div></div>';
     }
     h += ws.slice(0, 6).map(row).join('');
     if (ws.length > 6) h += '<div class="hiddenmore" hidden>' + ws.slice(6).map(row).join('') + '</div><button class="more" data-allworks="' + (ws.length - 6) + '">모두 보기 (+' + (ws.length - 6) + ')</button>';
     return h + '</details>';
   }
-
 
   var DESC_REL_KO = { assistant_of: '조교', diploma_under: '졸업설계 지도' };
   function descBlock(n) {
@@ -850,15 +847,14 @@
   function personPanel(n) {
     var ns = nameSize(n.id), h = head(n);
     if (AAOS.profileBox) h += AAOS.profileBox(n);
-    h += '<div class="meta">' + esc(n.born || '생년 미상') + ' – ' + esc(n.died || (n.born ? '' : '사망 미상')) + (n.field && n.field.length ? ' · ' + esc(n.field.join(', ')) : '') + '</div>';
+    h += '<div class="meta">' + esc(n.born || '생년 미상') + ' – ' + esc(n.died || (n.born ? '' : '사망 미상')) + (n.field && n.field.length ? ' · ' + esc(n.field.map(function (f) { return vocab('field', f); }).join(', ')) : '') + '</div>';
     h += '<div>' + schoolPills(n.schools) + '</div>';
     if (n.registration_basis) { var hasPP = AAOS.model.edgesOf(n.id).some(function (e) { var o = byId[e.source_id === n.id ? e.target : e.source_id]; return o && o.kind === 'person'; }); h += '<div class="meta regline">1970–89 연보 등록' + (hasPP ? '' : ', 다른 인물과의 연결은 아직 없음') + '</div>'; }
     h += curBlock(n);
     h += personSummary(n);
     h += personWorks(n);
 
-    h += '<details class="pdetails"><summary>자세히 보기 <span class="note">tier · 관계 수 · Wikidata · 재직 원문 · 전체 관계 · 경향 · 작품 · 텍스트</span></summary>';
-    h += '<div class="meta">' + (n.tier ? 'tier ' + esc(n.tier) : 'tier 미기재') + '</div>';
+    h += '<details class="pdetails"><summary>자세히 보기 <span class="note">관계 수 · Wikidata · 재직 원문 · 전체 관계 · 경향 · 작품 · 텍스트</span></summary>';
     h += '<div class="sizeline">이 아카이브에 기록된 관계 ' + ns.degree + '건 → 이름 크기 ' + ns.tier + '단계. 관계 수 ≠ 중요도: 관계 수는 중요도가 아니라 기록량입니다.</div>';
     h += descBlock(n);
     h += websiteHtml(n.website);
@@ -898,7 +894,7 @@
     h += secd('tend', '경향', cs || empty('경향으로 귀속되거나 경향 정의 사건에 참여한 기록 없음'), ' ' + factTag(true));
 
     var ws = worksOfPerson(n.id);
-    h += secd('worksall', '작품 (' + ws.length + ')', ws.length ? ws.map(function (w) { return '<div class="item">' + chip(w.conf) + selLink(w.id, w.title_ko || w.title) + ' <span class="note">' + esc(w.title_ko ? w.title : '') + '</span><br>' + esc(w.years || w.year || '연도 미상') + ' · ' + esc(w.status || '') + (w.place ? ' · ' + esc(w.place) : '') + '<br>' + srcLink(w.source) + '</div>'; }).join('') : empty('등록된 작품 없음'));
+    h += secd('worksall', '작품 (' + ws.length + ')', ws.length ? ws.map(function (w) { return '<div class="item">' + chip(w.conf) + selLink(w.id, w.title_ko || w.title) + ' <span class="note">' + esc(w.title_ko ? w.title : '') + '</span><br>' + esc(yearOr(w.years, '') || yearOr(w.year, '연도 미상')) + ' · ' + esc(vocab('status', w.status)) + (w.place ? ' · ' + esc(w.place) : '') + '<br>' + srcLink(w.source) + '</div>'; }).join('') : empty('등록된 작품 없음'));
 
     var tx = n.texts || [], first = tx.slice(0, 8), rest = tx.slice(8);
     function trow(t) { return '<div class="item">' + esc(t.year || '?') + ' · ' + (t.url ? '<a href="' + safeUrl(t.url) + '" target="_blank" rel="noopener noreferrer">' + esc(t.title) + ' ↗</a>' : esc(t.title)) + (t.venue ? ' <span class="note">· ' + esc(byId[t.venue] ? byId[t.venue].name : t.venue) + '</span>' : '') + (t.role_unsure ? ' <span class="note">(저자/편자 미확정)</span>' : '') + '</div>'; }
@@ -906,13 +902,13 @@
 
     if (state.filters.leads && AAOS.model.leads().length) {
       var ls = AAOS.model.leads().filter(function (l) { return (l.subject === n.id || l.object === n.id) && l.status !== 'rejected'; });
-      if (ls.length) h += sec('미검증 lead (' + ls.length + ')', ls.map(function (l) { return '<div class="item"><span class="tag int">미검증</span>' + esc(nm(l.subject)) + ' · ' + esc(l.type) + ' · ' + esc(nm(l.object)) + '<div class="q">' + esc(l.claim_text) + ' (origin ' + esc(l.origin) + ', ' + esc(l.status) + ')</div></div>'; }).join(''));
+      if (ls.length) h += sec('미검증 단서 (' + ls.length + ')', ls.map(function (l) { return '<div class="item"><span class="tag int">미검증</span>' + esc(nm(l.subject)) + ' · ' + esc(typeKo(l.type)) + ' · ' + esc(nm(l.object)) + '<div class="q">' + esc(l.claim_text) + ' (출처 구분: ' + esc(vocab('lead', l.origin)) + ', ' + esc(vocab('lead', l.status)) + ')</div></div>'; }).join(''));
     }
     if (n.note_public || n.notes) h += sec('메모', noteBlock(n.note_public, n.notes));
     return h + '</details>';
   }
   function stubPanel(n) {
-    return head(n, null) + '<div class="meta">아직 항목이 없는 ' + esc(n.type || '대상') + (n.external_person ? ' · 이 묶음 밖의 인물' : '') + '</div>' + noteBlock(null, n.why) +
+    return head(n, null) + '<div class="meta">아직 항목이 없는 ' + esc(vocab('kind', n.type) || '대상') + (n.external_person ? ' · 이 묶음 밖의 인물' : '') + '</div>' + noteBlock(null, n.why) +
       sec('이 이름과 연결된 관계 (' + AAOS.model.edgesOf(n.id).length + ')', AAOS.model.edgesOf(n.id).map(function (e) { return relItem(e, n.id); }).join('') || empty('없음'));
   }
   function memberList(list, selfId) {
@@ -920,8 +916,8 @@
   }
   function orgPanel(n) {
     var h = head(n);
-    h += '<div class="kindline">' + glyphSvg('hexagon', 14, 'none', '#171512') + '기관 · ' + esc(n.org_kind || '') + (n.city ? ' · ' + esc(n.city) : '') + '</div>';
-    h += '<div class="meta">' + esc(n.founded || '?') + ' ~ ' + esc(n.dissolved || '') + (n.parent && byId[n.parent] ? ' · 상위: ' + selLink(n.parent, byId[n.parent].name) : '') + '</div>';
+    h += '<div class="kindline">' + glyphSvg('hexagon', 14, 'none', '#171512') + '기관 · ' + esc(vocab('org', n.org_kind)) + (n.city ? ' · ' + esc(n.city) : '') + '</div>';
+    h += '<div class="meta">' + esc(yearOr(n.founded, '?')) + ' ~ ' + esc(yearOr(n.dissolved, '')) + (n.parent && byId[n.parent] ? ' · 상위: ' + selLink(n.parent, byId[n.parent].name) : '') + '</div>';
     if (n.schools && n.schools.length) h += '<div>' + schoolPills(n.schools) + '</div>';
     h += websiteHtml(n.website);
     if (n.wikidata) h += '<div class="meta">Wikidata: ' + wdLink(n.wikidata) + '</div>';
@@ -933,7 +929,7 @@
   }
   function eventPanel(n) {
     var h = head(n);
-    h += '<div class="kindline">' + glyphSvg('diamond', 14, '#8E3720', '#8E3720') + '사건 · ' + esc(n.event_kind || '') + ' · ' + esc(n.year || '') + (n.place ? ' · ' + esc(n.place) : '') + '</div>';
+    h += '<div class="kindline">' + glyphSvg('diamond', 14, '#8E3720', '#8E3720') + '사건 · ' + esc(vocab('event', n.event_kind)) + ' · ' + esc(n.year || '') + (n.place ? ' · ' + esc(n.place) : '') + '</div>';
     if (n.org && byId[n.org]) h += '<div class="meta">기관: ' + selLink(n.org, byId[n.org].name) + '</div>';
     if (n.url) h += '<div class="meta">' + srcLink(n.url, '링크 ↗ ' + host(n.url)) + '</div>';
     if (n.quote) h += '<div class="q">“' + esc(n.quote) + '”</div>';
@@ -1012,7 +1008,7 @@
   function conceptPanel(n) {
     var ci = conceptInfo(n.id), h = head(n);
     var cst = AAOS.codes.conceptStyle(n.id), cpid = 'pn' + Math.random().toString(36).slice(2, 7);
-    h += '<div class="kindline"><svg width="26" height="16" aria-hidden="true" style="vertical-align:middle;margin-right:6px"><defs>' + AAOS.codes.conceptPattern(n.id, cpid, 'dark') + '</defs><rect x="1" y="1" width="24" height="14" rx="7" fill="url(#' + cpid + ')" stroke="' + cst.color + '" stroke-width="1.6" stroke-dasharray="' + cst.dash + '" stroke-linecap="' + cst.cap + '"/></svg>경향 덩어리 · 해석 층 · ' + esc(n.concept_kind || '') + ' · ' + cst.name + '</div>';
+    h += '<div class="kindline"><svg width="26" height="16" aria-hidden="true" style="vertical-align:middle;margin-right:6px"><defs>' + AAOS.codes.conceptPattern(n.id, cpid, 'dark') + '</defs><rect x="1" y="1" width="24" height="14" rx="7" fill="url(#' + cpid + ')" stroke="' + cst.color + '" stroke-width="1.6" stroke-dasharray="' + cst.dash + '" stroke-linecap="' + cst.cap + '"/></svg>경향 덩어리 · 해석 층 · ' + esc(vocab('concept', n.concept_kind)) + ' · ' + cst.name + '</div>';
 
     var nms = conceptNamers(n);
     h += '<div class="lead"><b>이 이름을 붙인/쓴 사람</b> <span class="note">(데이터상 이 이름의 전시 기획자·도록 저자만)</span></div>';
@@ -1061,19 +1057,19 @@
   }
   function workPanel(w) {
     var h = '<button class="close" data-close>닫기</button><h2>' + esc(w.title) + '</h2>' + (w.title_ko ? '<div class="ko">' + esc(w.title_ko) + '</div>' : '');
-    h += '<div class="kindline">' + glyphSvg('invtriangle', 14, 'none', '#171512') + '작품 · ' + esc(w.status || '') + '</div>';
+    h += '<div class="kindline">' + glyphSvg('invtriangle', 14, 'none', '#171512') + '작품 · ' + esc(vocab('status', w.status)) + '</div>';
 
     h += '<div class="locline ' + (w.coords ? 'on' : w.approx ? 'apx' : 'off') + '">' + (w.coords
       ? '<b>위치: 확인됨</b> (' + srcLink(w.coords.source, '좌표 출처 ↗') + ') ' + mapBtn(w.id)
       : w.approx ? '<b>위치: 대략(' + esc(w.approx.name) + ' 일대)</b> — 정확한 주소 미확정 · ' + srcLink(w.source, '출처 ↗') + ' ' + mapBtn(w.id)
       : '<b>위치: 미확정</b> — ' + esc(w.coords_note_public || '주소 자료를 아직 찾지 못함')) + '</div>';
     if (!w.coords && w.coords_note) h += noteBlock(null, w.coords_note);
-    h += '<div class="meta">' + chip(w.conf) + esc(w.years || w.year || '연도 미상') + (w.place ? ' · ' + esc(w.place) : '') + '</div>';
+    h += '<div class="meta">' + chip(w.conf) + esc(yearOr(w.years, '') || yearOr(w.year, '연도 미상')) + (w.place ? ' · ' + esc(w.place) : '') + '</div>';
     var des = (w.designed_by || []).concat(w.people.filter(function (p) { return (w.designed_by || []).indexOf(p) < 0; }));
     h += sec('설계', des.map(function (id) { return '<div class="item">' + selLink(id, byId[id] ? byId[id].name : id) + '</div>'; }).join('') || empty('설계자 기록 없음'));
     h += sec('출처', '<div class="item">' + srcLink(w.source) + '</div>');
     if (!w.coords && w.approx) h += sec('대략 위치', '<div class="item">' + esc(w.approx.name) + (w.approx.kind === 'muni' ? ' 자치체 경계(swisstopo swissBOUNDARIES3D)' : ' 도시 중심 점 주변 점선 원(고정 반경, 시 경계 아님)') + ' · 출처에 적힌 지명 “' + esc(w.place || '') + '”<br>' + srcLink(w.approx.src, '지명·경계 근거 ↗ ' + host(w.approx.src)) + '</div>');
-    if (w.coords) h += sec('좌표', '<div class="item">' + esc(w.coords.lat) + ', ' + esc(w.coords.lon) + ' · 정밀도 ' + esc(w.coords.precision || '?') + '<br>' + srcLink(w.coords.source, '좌표 출처 ↗ ' + host(w.coords.source)) + (AAOS.coordCredit(w.coords.source) ? '<br><span class="note">' + AAOS.coordCredit(w.coords.source).html + '</span>' : '') + '</div>');
+    if (w.coords) h += sec('좌표', '<div class="item">' + esc(w.coords.lat) + ', ' + esc(w.coords.lon) + ' · 정밀도 ' + esc(vocab('precision', w.coords.precision) || '?') + '<br>' + srcLink(w.coords.source, '좌표 출처 ↗ ' + host(w.coords.source)) + (AAOS.coordCredit(w.coords.source) ? '<br><span class="note">' + AAOS.coordCredit(w.coords.source).html + '</span>' : '') + '</div>');
     if (w.wikidata) h += '<div class="meta">Wikidata: ' + wdLink(w.wikidata) + '</div>';
     return h;
   }
@@ -1111,7 +1107,6 @@
     el.classList.add('hl'); setTimeout(function () { el.classList.remove('hl'); }, 2400);
   };
 
-
   var filtersEl, legendEl, resultsEl, searchEl;
 
   function qmark(w) { return '<button type="button" class="qm" data-fhelp="' + w + '" aria-expanded="false" aria-controls="fhelp" aria-label="필터·현직 보기 설명 펼치기"><span aria-hidden="true">?</span></button>'; }
@@ -1124,8 +1119,8 @@
       '<dt>이름 크기</dt><dd>기본은 같은 크기입니다. 크기가 자료량을 영향력처럼 보이게 하지 않으려는 선택입니다. 흐름도에서만 [관계 수] [후속 계보 수]로 바꿀 수 있고, 이때 크기는 중요도가 아니라 기록량입니다.</dd>' +
       '<dt>자료 밀도 띠</dt><dd>흐름도 연도 축 아래 학교별 띠입니다. 진할수록 그 연대·학교의 기록(재직·수학·조교 중 연도가 있는 것)이 많습니다. 점선 칸은 사람이 적었다는 뜻이 아니라 자료가 엷다는 뜻입니다.</dd>' +
       '<dt>흐름도 밖 인물</dt><dd>다른 인물과 이어진 기록이 없어 흐름도 밖에 둔 인물을 흐름도 옆(작은 화면은 아래 시트)에 엽니다. 탭은 [현직][그 밖] 둘이고, 이름 옆 글이 흐름도 밖에 있는 이유입니다. 이름 검색·학교 거름망이 있고, 이름을 누르면 인물 패널이 열립니다. 흐름도는 그대로 보입니다.</dd>' +
-      (meta.public ? '' : '<dt>미검증 leads</dt><dd>검증 전 단서입니다. 비공개 빌드에서만 있고 기본은 숨깁니다.</dd>') +
-      '<dt>추천 경로</dt><dd>눌러서 고른 경로의 설명이 아래 줄에 나옵니다.</dd></dl>' +
+      (meta.public ? '' : '<dt>미검증 단서</dt><dd>검증 전 단서입니다. 비공개 빌드에서만 있고 기본은 숨깁니다.</dd>') +
+      '<dt>연결 강조</dt><dd>정해 둔 인물과 그 사이의 선만 진하게 보여 줍니다. 고르면 설명이 아래 줄에 나옵니다.</dd></dl>' +
       '<p class="fh-links"><button type="button" class="linkbtn" data-helplink="about:a12">방법론: 현직 교수층(§12) →</button> <button type="button" class="linkbtn" data-helplink="about:a4">방법론: 사실과 해석 →</button> <button type="button" class="linkbtn" data-helplink="legend">읽는 법 · 범례 →</button></p>';
   }
   function buildFilters() {
@@ -1134,8 +1129,8 @@
     h += '<div class="grp"><button class="tg" data-interp aria-pressed="true" title="점선·빗금으로 그리는 해석 층(경향 귀속, 연관)">' + '<span class="tag int">&nbsp;&nbsp;&nbsp;</span>해석 층 표시</button></div>';
     h += '<div class="grp" id="curGrp"><button class="tg opt" data-cur aria-pressed="false" aria-label="현직 인물만 보기: 흐름도에서 현직이 아닌 이름을 흐리게 합니다" title="흐름도에서 현직이 아닌 이름을 흐리게 합니다"><span class="tag cur" aria-hidden="true">현직</span>인물만 보기</button><button class="tg opt" data-curlist aria-pressed="false" title="다른 인물과 이어진 기록이 없어 흐름도 밖에 둔 인물(현직·그 밖)을 엽니다">흐름도 밖 인물</button>' + qmark('cur') + '</div>';
     h += '<div class="grp" id="szGrp"><span class="lbl">이름 크기</span><button class="tg opt" data-sz="eq" aria-pressed="true" title="모든 이름을 같은 크기로(기본). 크기가 자료량을 영향력처럼 보이게 하지 않으려는 선택">같은 크기(기본)</button><button class="tg opt" data-sz="deg" aria-pressed="false" title="이름 크기 = 기록된 관계 수">관계 수</button><button class="tg opt" data-sz="desc" aria-pressed="false" title="이름 크기 = 한 단계로 이어진 조교·지도 학생·사무소 출신 인물 수">후속 계보 수</button></div>';
-    if (!meta.public && AAOS.model.leads().length) h += '<div class="grp"><button class="tg" data-leads aria-pressed="false" title="검증 전 단서(leads). 비공개 빌드에서만 있고 기본은 숨김">미검증 leads</button></div>';
-    h += '<div class="grp"><span class="lbl">추천 경로</span>' + Object.keys(routes).map(function (r) { return '<button class="rt" data-route="' + r + '" aria-pressed="false">' + esc(routes[r].label) + '</button>'; }).join('') + '<button class="rt reset" data-route="">경로 해제</button></div>';
+    if (!meta.public && AAOS.model.leads().length) h += '<div class="grp"><button class="tg" data-leads aria-pressed="false" title="검증 전 단서. 비공개 빌드에서만 있고 기본은 숨김">미검증 단서</button></div>';
+    h += '<div class="grp"><span class="lbl">연결 강조</span>' + Object.keys(routes).map(function (r) { return '<button class="rt" data-route="' + r + '" aria-pressed="false">' + esc(routes[r].label) + '</button>'; }).join('') + '<button class="rt reset" data-route="">강조 해제</button></div>';
     h += '<div class="grp">' + qmark('all') + '</div>';
     h += '<div id="routeNote"></div>';
     h += '<div id="fhelp" class="fhelp" role="region" aria-label="필터 설명" hidden>' + filterHelpHtml() + '</div>';
@@ -1209,13 +1204,12 @@
       '<div>' + sw('<path d="M2 12 Q22 -2 44 11" fill="none" stroke="#8E3720" stroke-width="2.2" stroke-dasharray="2 4.5" stroke-linecap="round"/>') + glyphSvg('pill', 22, 'none', '#8E3720') + '<span>점선·빗금 = 해석(누가 그렇게 묶었는가)</span></div>' +
       '<div>' + sg.replace(/ &nbsp;/g, '&nbsp; ') + '</div>' +
       (eqz ? '<div style="grid-column:span 2"><span>이름 크기: 기본은 같은 크기. 크기가 자료량을 영향력처럼 보이게 하지 않으려는 선택입니다. 위 필터 줄에서 관계 수나 후속 계보 수로 바꿀 수 있습니다.</span></div>' : dsc ? '<div style="grid-column:span 2" class="lg-desc"><span>' + esc(DESC_NOTE) + '<br>' + dtiers + '<br>' + dcount + ' (현재 확신도 필터 기준, 한 단계만)</span></div>'
-        : '<div style="grid-column:span 2"><span>이름 크기 = 이 아카이브에 기록된 관계 수(관계 수 ≠ 중요도): ' + tiers + '<br>' + tcount + ' (관계 = 인물이 source 또는 target인 병합 간선)</span></div>') +
+        : '<div style="grid-column:span 2"><span>이름 크기 = 이 아카이브에 기록된 관계 수(관계 수 ≠ 중요도): ' + tiers + '<br>' + tcount + ' (관계 = 인물이 어느 한쪽인 관계, 같은 관계는 하나로 합침)</span></div>') +
       '<div>' + glyphSvg('hexagon', 14, 'none', '#171512') + ' 기관 ' + glyphSvg('diamond', 14, '#8E3720') + ' 사건 ' + glyphSvg('pill', 20, 'none', '#8E3720') + ' 경향 ' + glyphSvg('invtriangle', 14, 'none', '#171512') + ' 작품</div>' +
       (extra || '') +
       '<div class="warn">색은 좋고 나쁨을 뜻하지 않습니다. 사실과 해석은 색이 아니라 모양(실선·면 / 점선·빗금)으로 구분합니다.</div></div></details>';
     legendEl.innerHTML = html;
   }
-
 
   var searchIndex = null;
   function buildSearch() {
@@ -1240,7 +1234,6 @@
     resultsEl.innerHTML = r.length ? r.map(function (x, i) { return '<button role="option" data-pick="' + x.kind + ':' + esc(x.id) + '"' + (i === 0 ? ' class="on"' : '') + '><span class="k">' + x.tag + '</span><span>' + esc(x.label) + (x.sub ? ' · ' + esc(x.sub) : '') + '</span></button>'; }).join('') : '<div class="none">일치하는 항목 없음</div>';
     resultsEl.classList.add('open');
   }
-
 
   var views = {};
   AAOS.registerView = function (name, def) { views[name] = { def: def, mounted: false, el: null }; };

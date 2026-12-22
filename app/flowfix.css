@@ -175,3 +175,7 @@ table.lim td.thin{border-style:dashed;color:var(--muted)}
 
 
 .pg-route .rtfree{display:inline-block;font-size:11px;line-height:1;padding:2px 5px;border:1px solid #2f6b3a;color:#2f6b3a;border-radius:3px;margin-right:2px;vertical-align:1px}
+
+.pg .routes.learn{gap:8px 12px;margin-bottom:16px}
+.pg .routes.learn .route-card{padding:10px 13px;gap:3px}
+@media (min-width:801px){.pg .routes.learn{grid-template-columns:repeat(2,minmax(0,1fr))}}
