@@ -257,7 +257,7 @@
   var MC = (/[#&]mcard=([a-z]+):([^&]+)/.exec(location.hash) || [])
   ;
   function cardEl() { return rootEl && rootEl.querySelector('#map-card'); }
-  function closeCard() { var c = cardEl(); if (c && !c.hidden) { c.hidden = true; c.innerHTML = ''; } }
+  function closeCard() { var c = cardEl(); if (c && !c.hidden) { c.hidden = true; c.innerHTML = ''; } if (typeof hlClear === 'function') hlClear(); }
   function cardRow(w, extra, more) {
     var ds = designers(w).map(nm).join(', ');
     return '<button type="button" class="map-cardrow" data-cw="' + esc(w.id) + '"><b>' + esc(w.title_ko || w.title) + '</b>' + (w.title_ko && w.title ? '<em>' + esc(w.title) + '</em>' : '') +
@@ -265,6 +265,7 @@
   }
   function showCard(kind, head, works, note) {
     var c = cardEl(); if (!c) return;
+    if (!shKeep) hlClear(); if (phoneMap() && shEl && shSt !== 'collapsed') shSet('collapsed');
     c.className = 'map-card ' + kind + (works.length > 1 ? ' list' : '');
     c.innerHTML = '<button type="button" class="map-cardx" data-cx="1" aria-label="카드 닫기">×</button>' + (head ? '<div class="map-cardhd">' + head + '</div>' : '') +
       '<div class="map-cardbody">' + works.map(function (w) { return cardRow(w, '', kind === 'pt'); }).join('') + '</div>' + (note ? '<p class="map-cardnote">' + note + '</p>' : '');
@@ -278,6 +279,80 @@
     if (ev.target.closest('[data-cx]')) { ev.stopPropagation(); closeCard(); return; }
     var b = ev.target.closest('[data-cw]'); if (!b) return;
     var id = b.getAttribute('data-cw'); closeCard(); clickSel = id; A.select('work', id);
+  }
+
+  var SHQ = (/[#&]msh=(collapsed|half|expanded)/.exec(location.hash) || []), SHP = (/[#&]mpick=([^&]+)/.exec(location.hash) || []);
+  var shSt = SHQ[1] || 'collapsed', shEl = null, shTimer = null, shDrag = null, shOffN = 0, shKeep = false, hlLayer = null, hlId = null, SH_COL = 72, SH_CAP = 150;
+  function rmNow() { return REDUCED || document.documentElement.classList.contains('rm'); }
+  function yearKey(w) { var y = wYears(w); return y ? y[0] : 99999; }
+  function shMain() { return rootEl && rootEl.querySelector('.map-main'); }
+  function shSet(st) {
+    if (!shEl) return; shSt = st; shEl.setAttribute('data-st', st);
+    var h = shEl.querySelector('.map-sh-handle'); if (h) h.setAttribute('aria-expanded', String(st !== 'collapsed'));
+    var mn = shMain(), H = mn ? mn.clientHeight : 600;
+    var vis = st === 'collapsed' ? SH_COL : st === 'half' ? Math.round(H * .45) : H;
+    mn.style.setProperty('--shv', vis + 'px'); shEl.style.setProperty('--shpad', (st === 'half' ? Math.round(H * .55) : 8) + 'px');
+    shEl.style.transform = '';
+  }
+  function shSnap(y, H) {
+    var c = { expanded: 0, half: Math.round(H * .55), collapsed: H - SH_COL }, best = 'collapsed', bd = 1e9;
+    Object.keys(c).forEach(function (k) { var d = Math.abs(c[k] - y); if (d < bd) { bd = d; best = k; } }); return best;
+  }
+  function shRefresh() {
+    if (!shEl || !map || !phoneMap()) return;
+    var b = map.getBounds(), sel = A.state.sel;
+    var list = items.filter(function (o) { return b.contains(o.c); });
+    list.sort(function (a, c) { return yearKey(a.w) - yearKey(c.w) || (a.w.title < c.w.title ? -1 : 1); });
+    var n = list.length, cap = list.slice(0, SH_CAP);
+    shEl.querySelector('#map-sh-title').textContent = '이 화면의 작품 ' + n + '개';
+    shEl.querySelector('#map-sh-list').innerHTML = (n ? '' : '<p class="map-shnote">이 화면에는 작품이 없습니다. 지도를 움직이거나 줄여 보세요.</p>') + cap.map(function (o) {
+      var w = o.w; return '<button type="button" class="map-shrow' + (hlId === w.id ? ' on' : '') + '" data-shw="' + esc(w.id) + '"><b>' + esc(w.title_ko || w.title) + '</b><span>' + esc(w.years || w.year || '연도 미상') + (w.place ? ' · ' + esc(w.place) : '') + '</span></button>';
+    }).join('') + (n > cap.length ? '<p class="map-shnote">… 외 ' + (n - cap.length) + '개. 지도를 확대하면 더 보입니다.</p>' : '');
+    shEl.querySelector('#map-sh-off').textContent = '지도 밖 작품 ' + shOffN + '건 · 좌표 미확정 ›';
+    shEl.dataset.n = n;
+    if (SHP[1] && !SHP.done) { SHP.done = 1; var pid = decodeURIComponent(SHP[1]); shPick(pid); }
+  }
+  function shSoon() { if (!shEl || !phoneMap()) return; clearTimeout(shTimer); shTimer = setTimeout(shRefresh, 150); }
+  function hlClear() { if (hlLayer) hlLayer.clearLayers(); if (hlId) { hlId = null; if (shEl) { var r = shEl.querySelector('.map-shrow.on'); if (r) r.classList.remove('on'); } } }
+  function hlAdd(o) {
+    if (!map) return; if (!hlLayer) hlLayer = L.layerGroup().addTo(map); hlLayer.clearLayers(); hlId = o.w.id;
+    L.marker(o.c, { icon: L.divIcon({ className: 'map-ringw', iconSize: [60, 60], iconAnchor: [30, 30], html: '<span class="map-ring' + (rmNow() ? '' : ' pulse') + '"><i></i><i></i></span>' }), interactive: false, keyboard: false, zIndexOffset: 3400 }).addTo(hlLayer);
+  }
+  function shPick(id) {
+    var o = items.filter(function (x) { return x.w.id === id; })[0]; if (!o || !map) return;
+    var t = targetOf(id), tz = (t && t.kind === 'exact') ? t.z : 15, z = Math.min(18, Math.max(map.getZoom(), tz));
+    userMoved = true; shSet('collapsed');
+    if (rmNow()) map.setView(o.c, z, { animate: false }); else map.flyTo(o.c, z, { duration: .4 });
+    shKeep = true; pointCard(o.w); shKeep = false; hlAdd(o);
+    var r = shEl.querySelector('.map-shrow.on'); if (r) r.classList.remove('on'); var rr = shEl.querySelector('[data-shw="' + id + '"]'); if (rr) rr.classList.add('on');
+  }
+  function shBind() {
+    shEl = rootEl.querySelector('#map-sheet'); if (!shEl) return;
+    var hd = shEl.querySelector('.map-sh-handle');
+    var toggle = function () { shSet(shSt === 'collapsed' ? 'half' : shSt === 'half' ? 'expanded' : 'collapsed'); };
+    hd.addEventListener('pointerdown', function (e) {
+      if (!phoneMap()) return; var mn = shMain(), H = mn.clientHeight, y0 = shSt === 'expanded' ? 0 : shSt === 'half' ? Math.round(H * .55) : H - SH_COL;
+      shDrag = { id: e.pointerId, sy: e.clientY, y0: y0, H: H, moved: false, y: y0 }; try { hd.setPointerCapture(e.pointerId); } catch (x) {}
+    });
+    hd.addEventListener('pointermove', function (e) {
+      var d = shDrag; if (!d || e.pointerId !== d.id) return; var dy = e.clientY - d.sy;
+      if (!d.moved) { if (Math.abs(dy) <= 10) return; d.moved = true; shEl.classList.add('drag'); }
+      d.y = Math.max(0, Math.min(d.H - SH_COL, d.y0 + dy)); shEl.style.transform = 'translateY(' + d.y + 'px)';
+    });
+    var end = function (e) {
+      var d = shDrag; if (!d || e.pointerId !== d.id) return; shDrag = null; shEl.classList.remove('drag');
+      if (e.type === 'pointercancel' && !d.moved) return;
+      if (d.moved) shSet(shSnap(d.y, d.H)); else toggle();
+      shDrag = null; shEl.__noclick = Date.now();
+    };
+    hd.addEventListener('pointerup', end); hd.addEventListener('pointercancel', end);
+    hd.addEventListener('click', function (e) { if (shEl.__noclick && Date.now() - shEl.__noclick < 600) return; toggle(); });
+    shEl.addEventListener('click', function (e) {
+      if (shEl.__noclick && Date.now() - shEl.__noclick < 600) return;
+      var r = e.target.closest && e.target.closest('[data-shw]'); if (r) { shPick(r.getAttribute('data-shw')); return; }
+      if (e.target.closest && e.target.closest('[data-sh-off]')) A.setMapOff(true);
+    });
+    if (phoneMap()) shSet(shSt);
   }
   function mount(el) {
     rootEl = el;
@@ -296,6 +371,7 @@
       '<div class="map-main"><div class="map-cwrap"><div class="map-canvas" id="map-canvas"></div><div class="map-loading" id="map-loading" role="status"><i></i>지도 불러오는 중</div>' +
       '<div class="map-card" id="map-card" hidden></div>' +
       '<button type="button" class="map-edge" id="map-edge" hidden><span class="map-edgearrow" aria-hidden="true">➤</span><span>선택한 작품으로 이동</span></button></div>' +
+      '<section class="map-sheet" id="map-sheet" data-st="collapsed" aria-label="이 화면의 작품 목록"><button type="button" class="map-sh-handle" aria-expanded="false"><i class="map-sh-grip" aria-hidden="true"></i><span id="map-sh-title">이 화면의 작품 0개</span></button><div class="map-sh-body"><button type="button" class="map-sh-offrow" id="map-sh-off" data-sh-off="1"></button><div id="map-sh-list"></div></div></section>' +
       '<aside class="map-off" id="map-off" aria-label="지도에 없는 작품" tabindex="-1"></aside></div>' +
       '</div>';
     var fi = el.querySelector('#map-from'), ti = el.querySelector('#map-to');
@@ -311,6 +387,7 @@
     el.querySelector('#map-yrtog').addEventListener('click', function () { var o = el.querySelector('.map-wrap').classList.toggle('yr-open'); this.setAttribute('aria-expanded', String(o)); });
     el.querySelector('#map-offbtn').addEventListener('click', function () { A.setMapOff(true); });
     el.querySelector('#map-card').addEventListener('click', onCardClick);
+    shBind();
     el.querySelector('#map-home').addEventListener('click', function () { if (map) { userMoved = false; fitCH(true); } });
     el.querySelector('#map-all').addEventListener('click', function () { if (map) fitAll(); });
     el.querySelector('#map-guide').addEventListener('click', function (ev) {
@@ -373,6 +450,7 @@
     tileLayer.on('tileload', function () { tileSeen(true); });
     tileLayer.addTo(map);
     map.on('zoomend moveend', function () { if (loadEl && !tilesInView()) loadEl.classList.remove('on'); });
+    map.on('moveend', shSoon);
 
     map.createPane('feather'); map.getPane('feather').style.zIndex = 250; map.getPane('feather').style.pointerEvents = 'none';
     var NS = 'http://www.w3.org/2000/svg', sv = document.createElementNS(NS, 'svg'), F = 12, P = '#E9E2CE';
@@ -417,6 +495,7 @@
       if (!rootEl || !rootEl.offsetParent) return;
       if (!map) { tryCreate(); if (!map) return; }
       map.invalidateSize({ animate: false });
+      if (phoneMap() && shEl) shSet(shSt);
       if (!userMoved && !lastSelKey) fitCH(false);
       draw();
     };
@@ -455,8 +534,9 @@
     });
     L.circleMarker(cl.ll, { radius: 3, color: '#554E40', weight: 1, fillColor: '#554E40', fillOpacity: 1, interactive: false }).addTo(spiderLayer);
   }
+  function clSize(n) { var s = n >= 20 ? 44 : n >= 8 ? 38 : 32; return phoneMap() ? Math.max(36, s) : s; }
   function clusterIcon(cl) {
-    var n = cl.list.length, s = n >= 20 ? 44 : n >= 8 ? 38 : 32;
+    var s = clSize(cl.list.length), n = cl.list.length;
     return L.divIcon({ className: 'map-clw', iconSize: [s, s], iconAnchor: [s / 2, s / 2],
       html: '<span class="map-cl' + (cl.dim ? ' dim' : '') + '" style="width:' + s + 'px;height:' + s + 'px;line-height:' + (s - 4) + 'px">' + n + '</span>' });
   }
@@ -476,7 +556,7 @@
     items.forEach(function (o) { if (o.keep) { var m = mkWork(o); m.addTo(layer); markers[o.w.id] = m; var kp = map.project(L.latLng(o.c[0], o.c[1]), z); mkBoxes.push({ x: kp.x, y: kp.y, w: 15, h: 15, t: 'm' }); } });
     cls.forEach(function (cl) {
       if (cl.list.length === 1) { var o = cl.list[0], m1 = mkWork(o); m1.addTo(layer); markers[o.w.id] = m1; mkBoxes.push({ x: cl.x, y: cl.y, w: 13, h: 13, t: 'm' }); return; }
-      var cs0 = cl.list.length >= 20 ? 44 : cl.list.length >= 8 ? 38 : 32; mkBoxes.push({ x: cl.x, y: cl.y, w: cs0 / 2 + 2, h: cs0 / 2 + 2, t: 'c' });
+      var cs0 = clSize(cl.list.length); mkBoxes.push({ x: cl.x, y: cl.y, w: cs0 / 2 + 2, h: cs0 / 2 + 2, t: 'c' });
       cl.ll = map.unproject(L.point(cl.x, cl.y), z);
       cl.dim = cl.list.every(function (o) { return o.dim; });
       var m = L.marker(cl.ll, { icon: clusterIcon(cl), title: cl.list.length + '개 작품 묶음', alt: cl.list.length + '개 작품 묶음', zIndexOffset: 50 });
@@ -487,6 +567,7 @@
         var tiny = map.latLngToContainerPoint(b.getNorthEast()).distanceTo(map.latLngToContainerPoint(b.getSouthWest())) < 14;
         if (map.getZoom() >= 16 || (tiny && map.getZoom() >= 13)) { if (phoneMap()) showCard('cl', '<b>' + cl.list.length + '개 작품</b> (더 확대해도 갈라지지 않는 묶음)', cl.list.map(function (o) { return o.w; })); else spiderfy(cl); }
         else if (tiny) map.setView(cl.ll, 16, { animate: false });
+        else if (phoneMap()) map.fitBounds(b, { paddingTopLeft: [70, 70], paddingBottomRight: [70, 70 + SH_COL], maxZoom: 17, animate: !rmNow(), duration: .4 });
         else map.fitBounds(b, { padding: [70, 70], maxZoom: 17, animate: false });
       });
       m.addTo(layer);
@@ -763,6 +844,7 @@
       }
     } else { guide.hidden = true; guide.innerHTML = ''; }
     var nrw = window.innerWidth <= 800;
+    shOffN = without.length; shSoon();
     var offbtn = rootEl.querySelector('#map-offbtn'); if (offbtn) offbtn.textContent = '지도 밖 작품 (' + without.length + ')';
     rootEl.classList.toggle('mo-open', nrw && !!st.mo);
     off.innerHTML = (nrw ? '<div class="map-offhd"><button type="button" data-offclose="1">← 돌아가기</button><h3>' + esc(head) + '</h3></div>' : '<h3>' + esc(head) + '</h3>') + tog + '<p class="map-offnote">좌표를 확정하지 못한 작품입니다. 도시 중심 좌표로 추정해 점으로 찍지 않습니다. 출처에 시·읍 이름이 있는 작품(≈ 표시)만 점선 영역으로 대략 보여 줍니다. 현재 필터가 적용됩니다.</p>' +
