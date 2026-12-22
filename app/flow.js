@@ -13,7 +13,7 @@
   try { var xm = /[#&?]x=([^&]+)/.exec(location.hash); if (xm) decodeURIComponent(xm[1]).split(',').forEach(function (k) { expanded[k] = true; }); } catch (e) {}
   var cvs = document.createElement('canvas').getContext('2d');
   var esc = U.esc;
-  var GEN = { assistant_of: 1, diploma_under: 1, phd_under: 1, studied_at: 1, partner_of: 1, coauthored_with: 1 };
+  var GEN = { assistant_of: 1, diploma_under: 1, phd_under: 1, studied_with: 1, studied_at: 1, partner_of: 1, coauthored_with: 1 };
   var STRONG_OP = { A: 1, B: .85, C: .65 }, FAINT_OP = { A: .30, B: .21, C: .13 };
 
   function textW(str, size, ko) {
@@ -43,6 +43,7 @@
     var items = [];
     M.people.forEach(function (p) {
       if (A.isListOnly(p.id)) return;
+      if (A.isPreAxis(p.id)) return;
       var tn = M.tenures(p.id), curSc = p.current && M.orgById[p.current.org] && M.orgById[p.current.org].schools[0];
       Object.keys(tn).forEach(function (sc) {
         if (!A.passSchool(sc)) return;
@@ -90,7 +91,7 @@
         if (it.inC || !cc.info.members[it.pid]) return;
         if (it.lo < cc.info.range.b && it.hi > cc.info.range.a) { it.inC = cc.c.id; ay = Math.max(it.lo, cc.info.range.a); }
       });
-      it.x0 = Math.min(xs(ay), W - 8 - it.ext);
+      it.x0 = Math.max(mL + 6, Math.min(xs(ay), W - 8 - it.ext));
       it.xb0 = xs(it.lo); it.xb1 = xs(it.hi);
       it.l = Math.min(it.x0, it.xb0); it.r = Math.max(it.xb1, it.x0 + it.ext) + 4;
       (byPid[it.pid] = byPid[it.pid] || []).push(it);
@@ -847,7 +848,7 @@
       return !has;
     });
     var lo = outPeople().length, loSp = outSplit();
-    unplacedEl.innerHTML = (lo ? '<div class="flow-curnote">다른 인물과 이어진 기록이 없어 흐름도 밖에 둔 인물 ' + lo + '명(현직 ' + loSp.cur.length + ' · 그 밖 ' + loSp.other.length + ') · <button type="button" class="flow-curopen" data-curopen>흐름도 밖 인물 열기</button></div>' : '') + '<details><summary>흐름도에 배치하지 않은 인물 ' + un.length + '명 (재직 연도가 데이터에 없음)</summary>' + un.map(function (p) { return '<a class="name" data-pid="' + esc(p.id) + '" tabindex="0">' + esc(p.name) + '</a>'; }).join(', ') + '</details>';
+    unplacedEl.innerHTML = (lo ? '<div class="flow-curnote">흐름도 밖에 둔 인물 ' + lo + '명(현직 ' + loSp.cur.length + ' · 그 밖 ' + loSp.other.length + ') · 다른 인물과 이어진 기록이 없거나 재직이 모두 1950년 이전인 사람 · <button type="button" class="flow-curopen" data-curopen>흐름도 밖 인물 열기</button></div>' : '') + '<details><summary>흐름도에 배치하지 않은 인물 ' + un.length + '명 (재직 연도가 데이터에 없음)</summary>' + un.map(function (p) { return '<a class="name" data-pid="' + esc(p.id) + '" tabindex="0">' + esc(p.name) + '</a>'; }).join(', ') + '</details>';
 
     if (changed && (changed.indexOf('sel') >= 0 || changed.indexOf('init') >= 0) && sel && sel.kind === 'person' && !(changed.indexOf('init') < 0 && window.matchMedia && window.matchMedia('(max-width:800px)').matches)) {
       var its = L.byPid[sel.id];
@@ -928,6 +929,7 @@
       '<div><svg width="46" height="16"><rect width="46" height="16" rx="4" fill="#171512"/><line x1="3" x2="43" y1="8" y2="8" stroke="#F1EAD8" stroke-width="2"/><line x1="3" x2="43" y1="12" y2="12" stroke="#F1EAD8" stroke-width="1.1" stroke-dasharray="4 3"/></svg><span>위 실선 = 교수 재직, 아래 가는 점선 = 강사·객원 강사. 직위 원문은 패널에 적힘. 강사 기록이 없는 인물은 모두 실선</span></div>' +
       '<div><svg width="46" height="16"><rect width="46" height="16" rx="4" fill="#171512"/><text x="3" y="12" font-size="11" fill="#F1EAD8" font-weight="600">이름</text></svg><span>검은 면 = 학교, 폭 = 그 무렵 이름이 놓인 재직 인원. 이름 아래 막대 = 재직 기간(점선 끝 = 연도 추정, 흐려지는 끝 = 연도 미기재)</span></div>' +
       '<div><svg width="46" height="16"><path d="M2 12 Q22 -2 44 11" fill="none" stroke="#EE8D6C" stroke-opacity=".5" stroke-width="1.6"/></svg><span>옅은 곡선 = 인물 간 계보·협업 관계(조교·지도·수학·파트너·공저). 이름이나 연결 강조를 고르면 그 선만 진해집니다. 점선 = 해석</span></div>' +
+      '<div><svg width="46" height="16"><path d="M2 12 Q22 -2 44 11" fill="none" stroke="#EE8D6C" stroke-opacity=".5" stroke-width="0.9"/></svg><span>더 가는 실선 곡선 = 배움. 출처에 “제자”이거나 “~에게 배웠다”고만 적힌 관계이며, 디플롬이나 조교였다는 뜻은 아님. 점선이 아니므로 해석도 아님</span></div>' +
       '<div>' + dia(true) + dia(false) + '<span>번호 마름모 = 사건(세로선). 채움 = 경향을 정의한 전시</span></div>' +
       '<div><svg width="46" height="16"><rect x="1" y="4" width="20" height="8" fill="url(#legBarD)" stroke="#8E3720" stroke-width="1.2"/><line x1="26" x2="43" y1="8" y2="8" stroke="#56652A" stroke-width="5" stroke-dasharray="0.1 6.5" stroke-linecap="round"/></svg><span>경향 덩어리의 위치 = 그 경향을 만든 사실의 기간(막대). 귀속 연도는 위치에 쓰지 않음(경향마다 막대 모양이 다름: 줄무늬 막대 = Tendenza, 점으로 이어진 막대 = Analoge)</span></div>' +
       '<div><svg width="46" height="16"><rect width="46" height="16" rx="4" fill="#171512"/><rect x="2" y="2" width="20" height="12" rx="6" fill="url(#legHat)" stroke="#EE8D6C" stroke-width="1.4" stroke-dasharray="6 2.5"/><rect x="24" y="2" width="20" height="12" rx="6" fill="url(#legDot)" stroke="#BAC468" stroke-width="1.6" stroke-dasharray="0.1 3.6" stroke-linecap="round"/></svg><span><b>경향 구분(색 없이도)</b>: 빗금 + 긴 파선 윤곽 = Tendenza, 점무늬 + 짧은 점선 윤곽 = Analoge Architektur. 이름 윤곽·이름표 아이콘·막대·기간 밖 표지·관계망 고리에 같은 모양. 해석 층: 그 기간 안에 이름이 놓인 구성원만 감쌈. 이름은 기간 안에 걸치는 재직이면 기간 시작 지점에 놓임</span></div>';
@@ -950,14 +952,14 @@
   function outPeople() { return M.people.filter(function (p) { return A.isOutside(p.id); }); }
   function outSplit() { var o = outPeople(); return { cur: o.filter(function (p) { return p.current; }), other: o.filter(function (p) { return !p.current; }) }; }
   function onFlowNow(p) {
-    if (A.isListOnly(p.id)) return false;
+    if (A.isListOnly(p.id) || A.isPreAxis(p.id)) return false;
     var tn = M.tenures(p.id), has = false;
     Object.keys(tn).forEach(function (sc) { tn[sc].forEach(function (x) { if (x.a != null || x.b != null) has = true; }); });
     return has;
   }
   function curRow(p, sc, tab) {
     var b = A.curBadge(p.id), units = curUnits(p, sc), on = onFlowNow(p), why = A.outReason(p.id);
-    var title = tab === 'cur' && b ? (b.rank ? esc(b.rank) + ' · ' : '') + esc(b.title) + (units.length ? ' · ' + esc(units.join(', ')) : '') : esc((p.field || []).map(function (f) { return C.vocab('field', f); }).join(', ') || (p.born ? p.born + ' –' + (p.died || '') : ''));
+    var title = tab === 'cur' && b ? (b.rank ? esc(b.rank) + ' · ' : '') + esc(b.title) + (units.length ? ' · ' + esc(units.join(', ')) : '') : A.isPreAxis(p.id) ? esc('재직 ' + A.preAxisYears(p.id) + (p.born || p.died ? ' · ' + (p.born ? String(p.born).slice(0, 4) : '') + '–' + (p.died ? String(p.died).slice(0, 4) : '') : '')) : esc((p.field || []).map(function (f) { return C.vocab('field', f); }).join(', ') || (p.born ? p.born + ' –' + (p.died || '') : ''));
     return '<li><button type="button" class="cur-row" data-pid="' + esc(p.id) + '"><span class="cr-who"><span class="cr-name">' + esc(p.name) + '</span>' + (p.name_ko ? '<span class="cr-ko">' + esc(p.name_ko) + '</span>' : '') + '</span>' +
       '<span class="cr-title">' + title + '</span>' +
       '<span class="cr-badge">' + (b ? '<span class="tag cur' + (b.vis ? ' vis' : '') + '">' + esc(b.label) + '</span>' : '') + '<span class="cr-why" title="' + esc(why.full) + '">' + esc(why.word) + '</span>' + (on ? '<span class="cr-on">흐름도에도 표시</span>' : '<span class="cr-on">흐름도에 놓지 않음</span>') + '</span></button></li>';
@@ -992,7 +994,7 @@
     }).join('');
     curEl.querySelector('#clNote').innerHTML = clTab === 'cur'
       ? '공식 교수 명단 기준 현직 중, 다른 인물과 이어진 기록이 없어 흐름도에 놓지 않은 ' + sp.cur.length + '명입니다. 확인일 ' + esc((cc.checked || []).join(', ') || '미기재') + ' · 매년 다시 확인합니다. ETH·EPFL은 학교 공식 교수 명단, USI는 공식 인물 디렉터리 기준입니다. 이름 옆 글은 흐름도 밖에 있는 이유입니다. <button type="button" class="linkbtn" data-helplink="about:a12">설명 보기 →</button>'
-      : '현직 표지는 없지만 다른 인물과 이어진 기록을 공유하지 않는 ' + sp.other.length + '명입니다. 재직 연도가 있으면 흐름도에도 막대로 놓이고(“흐름도에도 표시”), 이 목록은 그 사람에게 닿는 길을 하나 더 둔 것입니다. 이름 옆 글은 흐름도 밖에 있는 이유입니다. <button type="button" class="linkbtn" data-helplink="about:a12">설명 보기 →</button>';
+      : '현직 표지는 없는 사람 중, 다른 인물과 이어진 기록을 공유하지 않는 사람과 연도가 적힌 재직이 모두 흐름도 연도 축의 시작(1950년) 앞에서 끝난 사람 ' + sp.other.length + '명입니다. 1950년 이전 재직 인물은 막대를 그리지 않고 이 목록에 재직 연도와 함께 둡니다(인물 패널·관계망·검색에는 그대로 있음). 그 밖에는 재직 연도가 있으면 흐름도에도 막대로 놓이고(“흐름도에도 표시”), 이 목록은 그 사람에게 닿는 길을 하나 더 둔 것입니다. 이름 옆 글은 흐름도 밖에 있는 이유입니다. <button type="button" class="linkbtn" data-helplink="about:a12">설명 보기 →</button>';
     C.schools.concat(Object.keys(groups).filter(function (k) { return C.schools.indexOf(k) < 0; })).forEach(function (sc) {
       var list = groups[sc]; if (!list) return;
       if (clSc && sc !== clSc) return;

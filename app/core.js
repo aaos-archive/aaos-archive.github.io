@@ -133,7 +133,7 @@
 
     assistant_of: '조교로 일함', diploma_under: '지도로 졸업설계를 함', phd_under: '지도로 박사 과정을 밟음', studied_at: '수학함',
     taught_at: '가르침', worked_at: '근무함', founded: '설립함', directed: '장(長)을 지냄', edited: '편집함',
-    partner_of: '파트너로 함께 일함', coauthored_with: '공저·공동 작업을 함', associated_with: '연관됨(귀속·해석)', wrote: '저술함',
+    studied_with: '배움', partner_of: '파트너로 함께 일함', coauthored_with: '공저·공동 작업을 함', associated_with: '연관됨(귀속·해석)', wrote: '저술함',
     curated: '기획함', participated_in: '참여함', won: '수상함', responds_to: '응답함', relative_of: '가족 관계', juried: '심사를 맡음', designed: '설계함'
   };
   var INTERP_TYPES = { associated_with: 1, influenced: 1 };
@@ -462,8 +462,20 @@
   AAOS.isCurrent = function (id) { var n = byId[id]; return !!(n && n.kind === 'person' && n.current); };
   AAOS.isListOnly = function (id) { return AAOS.isCurrent(id) && !!isoSharedSet[id]; };
 
-  AAOS.isOutside = function (id) { var n = byId[id]; return !!(n && n.kind === 'person' && isoSharedSet[id]); };
+  var preAxisSet = {}; (meta.pre_axis || []).forEach(function (id) { preAxisSet[id] = 1; });
+  AAOS.isPreAxis = function (id) { var n = byId[id]; return !!(n && n.kind === 'person' && preAxisSet[id]); };
+  AAOS.preAxisYears = function (id) {
+    var tn = tenures(id), out = [];
+    Object.keys(tn).forEach(function (sc) {
+      var lo = Infinity, hi = -Infinity;
+      tn[sc].forEach(function (s) { var a = yearInt(s.from), b = yearInt(s.to); if (a != null) lo = Math.min(lo, a); if (b != null) { hi = Math.max(hi, b); if (a == null) lo = Math.min(lo, b); } });
+      if (isFinite(lo)) out.push(sc + ' ' + (isFinite(hi) && hi !== lo ? lo + '–' + hi : (isFinite(hi) ? '' + lo : lo + '–')));
+    });
+    return out.join(', ');
+  };
+  AAOS.isOutside = function (id) { var n = byId[id]; return !!(n && n.kind === 'person' && (isoSharedSet[id] || preAxisSet[id])); };
   AAOS.outReason = function (id) {
+    if (AAOS.isPreAxis(id)) return { word: '1950년 이전 재직', full: '연도가 적힌 재직이 모두 흐름도 연도 축의 시작(1950년) 앞에서 끝나 흐름도에는 그리지 않습니다. 인물 패널·관계망·검색에는 그대로 있습니다.' };
     var es = edgesOf[id] || [], others = 0, stubs = 0;
     es.forEach(function (e) { var o = byId[e.source_id === id ? e.target : e.source_id]; if (o && o.kind === 'stub') stubs++; else if (o && o.kind === 'person') others++; });
     if (!es.length) return { word: '관계 기록 없음', full: '이 인물에게 걸린 관계 기록이 데이터에 없어 흐름도에 이을 곳이 없습니다.' };
@@ -521,7 +533,8 @@
 
   function lineStyle(e) {
     var cs = confStyle(e.conf), it = isInterp(e);
-    return { dash: it ? '2 4.5' : '', cap: it ? 'round' : 'butt', width: cs.width, opacity: cs.opacity, interp: it };
+
+    return { dash: it ? '2 4.5' : '', cap: it ? 'round' : 'butt', width: e.type === 'studied_with' ? Math.max(1, cs.width * 0.6) : cs.width, opacity: cs.opacity, interp: it, thin: e.type === 'studied_with' };
   }
 
   function glyphPath(shape, cx, cy, r) {
@@ -574,7 +587,7 @@
     leads: function () { return (meta.public || !D.leads) ? [] : D.leads; }
   };
   AAOS.routes = routes;
-  AAOS.format = { yearsOf: function (e) { if (!e.from && !e.to) return '연도 미기재'; var inf = (e.from_basis === 'inferred' || e.to_basis === 'inferred') ? '(추정)' : ''; if (e.from && e.to && e.to === e.from) return e.from + inf; return (e.from || '?') + ' – ' + (e.to || '?') + inf; } };
+  AAOS.format = { yearsOf: function (e) { if (!e.from && !e.to) return '연도 미기재'; var inf = (e.from_basis === 'inferred' || e.to_basis === 'inferred') ? '(추정)' : ''; if (!e.from && (e.type === 'diploma_under' || e.type === 'phd_under')) return e.to + inf; if (e.from && e.to && e.to === e.from) return e.from + inf; return (e.from || '?') + ' – ' + (e.to || '?') + inf; } };
 
 
   var panelEl;
@@ -645,6 +658,7 @@
     assistant_of: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + '의 조교로 일함' + c.ctx; },
     diploma_under: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + '의 지도로 졸업설계를 함' + c.ctx; },
     phd_under: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + '의 지도로 박사 과정을 밟음' + c.ctx; },
+    studied_with: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + '에게 배움' + c.ctx; },
     studied_at: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + '에서 수학함' + c.ctx; },
     taught_at: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + (c.role ? '에서 ' + esc(c.role) + '(으)로 가르침' : '에서 가르침') + c.ctx; },
     worked_at: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + '에서 근무함' + c.ctx; },
@@ -671,6 +685,14 @@
       return S.h + jo(S, '과/와') + ' ' + T.h + jo(T, '이/가') + ' 연관된 것으로 기록됨 (해석)' + c.ctx;
     }
   };
+
+  var NAME_PARTICLES = { de: 1, del: 1, della: 1, delle: 1, dei: 1, degli: 1, di: 1, da: 1, do: 1, dos: 1, das: 1, du: 1, des: 1, la: 1, le: 1, van: 1, von: 1, der: 1, den: 1, ter: 1, ten: 1, zu: 1, zur: 1, zum: 1, af: 1, el: 1, al: 1, st: 1 };
+  AAOS.nameSplit = function (name) {
+    var k = String(name == null ? '' : name).trim().split(/\s+/), i = k.length - 1;
+    if (i < 1) return { given: '', sur: k.join(' ') };
+    while (i > 1 && NAME_PARTICLES[k[i - 1].toLowerCase().replace(/\.$/, '')]) i--;
+    return { given: k.slice(0, i).join(' '), sur: k.slice(i).join(' ') };
+  };
   AAOS.josa = function (name, pair) { return JOSA[pair][batchim(name) ? 0 : 1]; };
   function relSentence(e, selfId, extra) {
     var sid = e.source_id, tid = e.target, tn = byId[tid];
@@ -679,7 +701,7 @@
     var parts = (extra && extra.parts) || [];
     var c = { ctx: '', concept: !!(tn && tn.kind === 'concept'), by: e.attributed_by, attr: e.attribution, labelKo: e.label_ko, ckind: (tn && tn.concept_kind === 'group') ? '그룹' : '경향', role: e.type === 'taught_at' ? roleLabel(e) : '' };
     if (!extra || !extra.parts) {
-      if ((e.type === 'assistant_of' || e.type === 'diploma_under' || e.type === 'phd_under') && byId[sid] && byId[tid]) {
+      if ((e.type === 'assistant_of' || e.type === 'diploma_under' || e.type === 'phd_under' || e.type === 'studied_with') && byId[sid] && byId[tid]) {
         var a = byId[sid].schools || [], b = byId[tid].schools || [], both = a.filter(function (x) { return b.indexOf(x) >= 0; });
         if (both.length === 1) parts.push(both[0]);
       }
@@ -693,6 +715,7 @@
     var a = yearInt(e.from), b = yearInt(e.to); if (a == null && b == null) return '';
     var inf = (e.from_basis === 'inferred' || e.to_basis === 'inferred') ? ', 추정' : '';
     if (a != null && b != null) return (a === b ? '' + a : a + '–' + (String(b).slice(0, 2) === String(a).slice(0, 2) ? String(b).slice(2) : b)) + inf;
+    if (a == null && (e.type === 'diploma_under' || e.type === 'phd_under')) return b + inf;
     return (a != null ? a + '–' : '–' + b) + inf;
   }
   var CONF_ORD = { A: 0, B: 1, C: 2 };
@@ -745,6 +768,7 @@
     (edgesOf[pid] || []).forEach(function (e) {
       var out = e.source_id === pid, other = out ? e.target : e.source_id, t = e.type, tn = byId[e.target];
       if (t === 'assistant_of' || t === 'diploma_under' || t === 'phd_under') { cand.push({ rank: 1, e: e, out: out }); return; }
+      if (t === 'studied_with') { cand.push({ rank: 1, lect: 1, e: e, out: out }); return; }
       if (out && t === 'associated_with' && tn && tn.kind === 'concept') { cand.push({ rank: 2, e: e, out: out }); return; }
       if (out && (t === 'participated_in' || t === 'curated') && defEventSet[e.target]) { cand.push({ rank: 2, e: e, out: out }); return; }
       if (out && TENURE_TYPES[t] && orgById[e.target] && orgById[e.target].schools && orgById[e.target].schools.length) {
@@ -890,7 +914,7 @@
         tl += '<div class="item obsrow">' + glyphSvg(st.shape, 12, st.color) + ' <b>' + esc(sc) + '</b> · ' + esc(typeKo(g.type)) + (o ? ' · ' + selLink(o.id, o.name) : '') + obsGroupHtml(g.list, hasStatedFor(tsp.rest, g), '') + '</div>';
       });
     });
-    h += secd('tenure', '재직', tl || empty('학교 소속 재직 기록 없음'), ' ' + factTag(false));
+    h += secd('tenure', '재직', (AAOS.isPreAxis(n.id) ? '<div class="note">연도가 적힌 재직이 모두 1950년(흐름도 연도 축의 시작) 앞에서 끝나 흐름도에는 그리지 않고, 상단 “흐름도 밖 인물” 패널에 둡니다.</div>' : '') + (tl || empty('학교 소속 재직 기록 없음')), ' ' + factTag(false));
 
     var all = AAOS.model.edgesOf(n.id).slice().sort(function (a, b) { return (yStart(a.from) || 9999) - (yStart(b.from) || 9999); });
     var rels = all.filter(function (e) { return !(e.type === 'associated_with' && e.source_id === n.id && byId[e.target] && byId[e.target].kind === 'concept') && !(TENURE_TYPES[e.type] && e.source_id === n.id && orgById[e.target] && orgById[e.target].schools.length); });

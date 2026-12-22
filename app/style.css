@@ -517,7 +517,7 @@ body.on-page #app{grid-template-columns:1fr;grid-template-rows:auto 1fr;grid-tem
   .eg-scroll .eg-card{flex:0 0 calc((100% - 18px) / 4);scroll-snap-align:start}
   .eg-card{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;min-height:68px;padding:6px 3px 5px;box-sizing:border-box;border:1.5px solid var(--ink);border-radius:6px;background:var(--paper);color:var(--ink);text-align:center;cursor:pointer;overflow-wrap:anywhere}
   .eg-card.int{border-style:dashed;border-color:#6a6252}
-  .eg-card .eg-n{font:700 13px/1.15 Oswald,'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.02em}
+  .eg-card .eg-n{font:700 13px/1.15 Oswald,'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.02em;overflow-wrap:normal;word-break:normal;hyphens:none}
   .eg-card.int .eg-n{text-decoration:underline dotted;text-underline-offset:3px}
   .eg-card .eg-y{font:13px/1.1 var(--font-lat);color:#5b554a}
   .eg-card .eg-g{display:block;line-height:0}
@@ -532,7 +532,7 @@ body.on-page #app{grid-template-columns:1fr;grid-template-rows:auto 1fr;grid-tem
   .eg-mid.m1{grid-template-columns:minmax(0,1fr)}
   .eg-mid.m2l .eg-center,.eg-mid.m2r .eg-center,.eg-mid.m1 .eg-center{justify-self:center;width:150px;box-sizing:border-box}
   .eg-center{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:96px;padding:10px 6px;border:2.5px solid var(--ink);border-radius:8px;background:#fff8;color:var(--ink);cursor:pointer}
-  .eg-center b{font:700 18px/1.15 Oswald,'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.02em;text-align:center}
+  .eg-center b{font:700 18px/1.15 Oswald,'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.02em;text-align:center;overflow-wrap:normal;word-break:normal;hyphens:none}
   .eg-center .eg-y{font:13px var(--font-ko);color:#5b554a}
   .eg-sscroll{display:flex;flex-direction:column;gap:6px;max-height:172px;overflow-y:auto;padding:1px}
   .eg-sscroll .eg-card{flex:0 0 auto;min-height:60px}
