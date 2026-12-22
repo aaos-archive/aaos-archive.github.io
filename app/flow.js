@@ -352,9 +352,14 @@
   }
   function yrsM(it, maxW) {
     var sp = spansOf(it), dash = sp.dash;
-    var parts = sp.spans.map(function (m) {
+    var spans = sp.spans.slice();
+    var ns = spans.filter(function (m) { return m.noStart && m.e !== Infinity; })[0];
+    var pts = ns ? spans.filter(function (m) { return !m.noStart && m.e === m.s && m.s <= ns.e; }) : [];
+    if (pts.length) { var pm = pts.slice().sort(function (x, y) { return x.s - y.s; })[0], p0 = pm.s; spans = spans.filter(function (m) { return pts.indexOf(m) < 0; }); spans[spans.indexOf(ns)] = { s: p0, e: ns.e, sA: pm.sA, eA: ns.eA, eKnown: ns.eKnown, noStart: false, le: true }; }
+    var parts = spans.map(function (m) {
       var ys = (m.sA ? '약 ' : '') + m.s, ye = m.e === Infinity ? '' : (m.eA ? '약 ' : '') + m.e, txt;
-      if (m.noStart) txt = '–' + ye;
+      if (m.le) txt = '≤' + ys + '–' + ye;
+      else if (m.noStart) txt = '?–' + ye;
       else if (m.e === Infinity) txt = ys + '–';
       else if (m.e === m.s && m.s != null) txt = ys;
       else txt = ys + '–' + ye;
@@ -467,7 +472,7 @@
       '<button type="button" class="fm-nbtn all" data-fzgo="0">전체 보기</button>' + (dec < 2020 ? '<button type="button" class="fm-nbtn" data-fzgo="' + (dec + 10) + '">' + (dec + 10) + '년대 →</button>' : '<span class="fm-nbtn off"></span>') + '</div>';
     var nPeople = 0; secs.forEach(function (s) { scs.forEach(function (sc) { nPeople += (s.rows[sc] || []).length; }); });
     flowM.innerHTML = '<div class="fm-scroll fm-zoom">' + nav + hdr + '<svg class="flowm-svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + dec + '년대 확대: 이 10년에 재직한 ' + nPeople + '명. 학교별 열, 재직 시작 연도 순" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">' + o + '</svg>' +
-      '</div>' + railHtml(0, 0);
+      '<p class="fm-zleg">숫자 = 재직 연도 · 약 = 추정 · ? = 시작 미상 · ≤ = 그해에는 이미 재직 · 점선 밑줄 = 해석 층</p></div>' + railHtml(0, 0);
     var sc0 = flowM.querySelector('.fm-scroll'), rl = flowM.querySelector('.fm-rail'), nv = flowM.querySelector('.fm-nav'), hd = flowM.querySelector('.flowm-head');
     var rtop = (nv ? nv.offsetHeight : 44) + (hd ? hd.offsetHeight : 36); rl.style.top = rtop + 'px';
     flowM.dataset.rows = String(nPeople); flowM.dataset.zoomh = String(H + rtop); flowM.dataset.mode = 'zoom';
@@ -486,7 +491,7 @@
   function renderOverview(changed) {
     var f = A.state.filters, hl = A.highlight(), sel = A.state.sel, items = buildItems(), d = A.meta && A.meta.density, wasZoom = flowM._fz;
     var cwid = Math.floor(flowM.clientWidth || window.innerWidth), chei = Math.floor(flowM.clientHeight || Math.max(420, window.innerHeight - 220));
-    var AXW = 40, HEADH = 36, FOOTH = 46, YS = 1950, YE = 2027;
+    var AXW = 40, HEADH = 44, FOOTH = 58, YS = 1950, YE = 2027;
     var scs = C.schools.filter(function (s) { return A.passSchool(s); }), n = Math.max(1, scs.length);
     var plotX0 = AXW, plotX1 = cwid - RAILW, colW = Math.floor((plotX1 - plotX0 - 3 * (n - 1)) / n), colX = {};
     scs.forEach(function (s, i) { colX[s] = plotX0 + i * (colW + 3); });
@@ -517,15 +522,16 @@
 
     scs.forEach(function (sc, i) { if (i) o += '<line x1="' + (colX[sc] - 1.5) + '" x2="' + (colX[sc] - 1.5) + '" y1="0" y2="' + plotH + '" stroke="' + P.ink + '" stroke-opacity=".25"/>'; });
 
-    var evs = M.nodes.filter(function (e) { return e.kind === 'event' && e.year; }).sort(function (a, b) { return a.year - b.year; }), prevY = -99;
+    var evs = M.nodes.filter(function (e) { return e.kind === 'event' && e.year; }).sort(function (a, b) { return a.year - b.year; }), prevY = -99, evLines = [];
     var definingEv = {}; M.tendencies.forEach(function (c) { (c.defining_events || []).forEach(function (id) { definingEv[id] = 1; }); });
     evs.forEach(function (e) {
       var y = yOf(+e.year + .5), act = hl.kind && hl.has(e.id), ty = Math.max(y + 4, prevY + 12); prevY = ty;
-      o += '<g opacity="' + (hl.kind && !act ? .35 : 1) + '"><title>' + esc(e.year + ' · ' + (e.name || e.id)) + '</title><line x1="' + plotX0 + '" x2="' + plotX1 + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="' + (definingEv[e.id] ? P.brick : P.ink) + '" stroke-width="' + (act ? 2.4 : 1.3) + '" stroke-dasharray="' + (definingEv[e.id] ? '' : '5 2') + '"/>' +
+      evLines.push({ id: e.id, y: y, year: e.year, name: e.name || e.id });
+      o += '<g class="fm-evl" data-ev="' + esc(e.id) + '" opacity="' + (hl.kind && !act ? .35 : 1) + '"><title>' + esc(e.year + ' · ' + (e.name || e.id)) + '</title><rect class="fm-evhit" x="0" y="' + (y - 12).toFixed(1) + '" width="' + plotX1 + '" height="24" fill="transparent"/><line x1="' + plotX0 + '" x2="' + plotX1 + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="' + (definingEv[e.id] ? P.brick : P.ink) + '" stroke-width="' + (act ? 2.4 : 1.3) + '" stroke-dasharray="' + (definingEv[e.id] ? '' : '5 2') + '"/>' +
         '<text x="' + (AXW - 4) + '" y="' + ty.toFixed(1) + '" text-anchor="end" font-size="11" font-weight="700" fill="' + (definingEv[e.id] ? P.brick : P.ink) + '" stroke="' + P.paper + '" stroke-width="2.4" paint-order="stroke">' + e.year + '</text></g>';
     });
 
-    var overN = {}, sumTxt = [];
+    var overN = {}, shownN = {}, sumTxt = [];
     scs.forEach(function (sc) {
       var c = cols[sc], maxLanes = Math.max(1, Math.floor(colW / 2));
       c.list.sort(function (a, b) { return a._lo - b._lo || (a.text < b.text ? -1 : 1); });
@@ -548,24 +554,34 @@
           bars.push({ pid: it.pid, x0: x, x1: x + bw, y0: y0, y1: y1 });
         });
       });
-      sumTxt.push(sc + ' ' + c.list.length + '명' + (c.list.length ? '(' + Math.floor(lo) + '–' + Math.ceil(hi) + ')' : ''));
+      var drawn = c.list.length - c.over; shownN[sc] = drawn;
+      sumTxt.push(sc + ' 막대 ' + drawn + '명' + (c.over ? ' 외 ' + c.over + '명' : '') + (c.list.length ? '(' + Math.floor(lo) + '–' + Math.ceil(hi) + ')' : ''));
     });
-    flowM._bars = bars; flowM._geo = { AXW: AXW, plotX1: plotX1, plotH: plotH, HEADH: HEADH };
-    var hdr = '<div class="fm-ovhead" style="padding-left:' + AXW + 'px">' + scs.map(function (sc) { var st = C.schoolStyle(sc); return '<span style="width:' + colW + 'px;margin-right:3px;border-color:' + st.color + '">' + C.glyphSvg(st.shape, 12, st.color) + ' ' + esc(sc) + (overN[sc] ? ' <b>외 ' + overN[sc] + '명</b>' : '') + '</span>'; }).join('') + '</div>';
-    var foot = '<p class="fm-foot">가는 막대 = 한 사람의 재직 기간(누르면 인물 정보) · 가로 띠를 누르면 10년 확대 · 빗금 = 설립 전, 줄무늬 = 연보 미확보' + (unknownN ? ' · 연도 미상 ' + unknownN + '명은 2020년대 확대 맨 아래' : '') + '</p>';
-    flowM.innerHTML = '<div class="fm-ov">' + hdr + '<svg class="fm-ovsvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="흐름도 전체 보기, 위가 1950 아래가 2026. ' + esc(sumTxt.join(', ')) + '. 10년 띠를 누르면 확대" width="' + cwid + '" height="' + plotH + '" viewBox="0 0 ' + cwid + ' ' + plotH + '">' + o + '</svg>' + foot + '</div>' + railHtml(HEADH, plotH);
+    flowM._evl = evLines; flowM._bars = bars; flowM._geo = { AXW: AXW, plotX1: plotX1, plotH: plotH, HEADH: HEADH };
+    var hdr = '<div class="fm-ovhead" style="padding-left:' + AXW + 'px">' + scs.map(function (sc) { var st = C.schoolStyle(sc); return '<span style="width:' + colW + 'px;margin-right:3px;border-color:' + st.color + '">' + C.glyphSvg(st.shape, 12, st.color) + ' ' + esc(sc) + ' <em>' + shownN[sc] + '</em>' + (overN[sc] ? '<b>외 ' + overN[sc] + '명</b>' : '') + '</span>'; }).join('') + '</div>';
+    var foot = '<p class="fm-foot">막대 = 재직 기간(누르면 인물 정보) · 숫자 = 막대가 있는 사람 수 · 띠 = 10년 확대 · 가로선 = 사건(누르면 이름) · 빗금 = 설립 전 · ? = 시작 미상, ≤ = 그해에는 이미 재직' + (unknownN ? ' · 연도 미상 ' + unknownN + '명은 2020년대 확대 맨 아래' : '') + '</p>';
+    flowM.innerHTML = '<div class="fm-ov">' + hdr + '<svg class="fm-ovsvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="흐름도 전체 보기, 위가 1950 아래가 2026. ' + esc(sumTxt.join(', ')) + '. 10년 띠를 누르면 확대. ?는 시작 미상, ≤는 그해에는 이미 재직" width="' + cwid + '" height="' + plotH + '" viewBox="0 0 ' + cwid + ' ' + plotH + '">' + o + '</svg>' + foot + '</div>' + railHtml(HEADH, plotH);
     flowM.dataset.mode = 'overview'; flowM.dataset.bars = String(bars.length); flowM.dataset.plot = plotH + '/' + chei;
     var ovEl = flowM.querySelector('.fm-ov');
     if (wasZoom !== 0 && wasZoom != null) animIn(ovEl, 'fm-in-fade');
     flowM._fz = 0;
   }
+  function hideToast() { var t = flowM && flowM.querySelector('.fm-toast'); if (t) t.remove(); clearTimeout(flowM._tt); }
+  function showToast(l) {
+    hideToast(); var d = document.createElement('div'); d.className = 'fm-toast'; d.setAttribute('role', 'status'); d.textContent = l.year + ' · ' + l.name; flowM.appendChild(d);
+    flowM._tt = setTimeout(hideToast, 3000);
+  }
   function overviewTap(ev) {
-    var sv = flowM.querySelector('.fm-ovsvg'); if (!sv || !flowM._bars) return;
+    var sv = flowM.querySelector('.fm-ovsvg'); if (!sv || !flowM._bars) return; hideToast();
     var r = sv.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
     if (ev.detail === 0 || (!x && !y)) { var bd = ev.target.closest && ev.target.closest('.fm-band'); if (bd) A.setFlowZoom(+bd.dataset.dec); return; }
-    var best = null, bd2 = 1e9;
+    var g0 = flowM._geo; if (x >= 0 && x < g0.AXW) { for (var di = 0; di < DECS.length; di++) { var y0 = (DECS[di] - 1950) / 77 * g0.plotH; if (y >= y0 && y <= y0 + 18) { hideToast(); flowM._bandY = y + g0.HEADH; A.setFlowZoom(DECS[di]); return; } } }   // 왼쪽 연도 이름 칸(그 10년 머리 18px)은 사건선보다 띠가 먼저
+    var best = null, bd2 = 1e9, ln = null, ld = 1e9;
     flowM._bars.forEach(function (b) { var dx = x < b.x0 ? b.x0 - x : x > b.x1 ? x - b.x1 : 0, dy = y < b.y0 ? b.y0 - y : y > b.y1 ? y - b.y1 : 0, dd = Math.hypot(dx, dy); if (dd <= 12 && dd < bd2) { bd2 = dd; best = b; } });
-    if (best) { A.select('person', best.pid); return; }
+    (flowM._evl || []).forEach(function (l) { var dd = Math.abs(y - l.y); if (dd <= 12 && x <= flowM._geo.plotX1 && dd < ld) { ld = dd; ln = l; } });
+
+    if (best && (!ln || bd2 <= 6)) { hideToast(); A.select('person', best.pid); return; }
+    if (ln) { showToast(ln); return; }
     var g = flowM._geo; if (y < 0 || y > g.plotH || x > g.plotX1) return;
     var yr = 1950 + y / g.plotH * 77; flowM._bandY = y + g.HEADH; A.setFlowZoom(decOf(yr));
   }
@@ -1014,6 +1030,7 @@
         '<svg width="0" height="0" style="position:absolute"><defs><pattern id="legHat" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#EE8D6C" stroke-width="1.9"/></pattern><pattern id="legDot" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.8" fill="#BAC468"/></pattern><pattern id="legBarD" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#8E3720"/><line x1="0" y1="0" x2="0" y2="6" stroke="#F1EAD8" stroke-width="2"/></pattern></defs></svg>';
       flowM = document.createElement('div'); flowM.className = 'flowm'; flowM.hidden = true; el.insertBefore(flowM, el.firstChild);
       flowM.addEventListener('click', function (e) {
+        if (flowM.querySelector('.fm-toast') && !(e.target.closest && e.target.closest('.fm-ovsvg'))) hideToast();
         var gb = e.target.closest('[data-fzgo]'); if (gb) { e.stopPropagation(); A.setFlowZoom(+gb.dataset.fzgo); return; }
         if (e.target.closest('.fm-ovsvg')) { overviewTap(e); }
       });
