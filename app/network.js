@@ -392,11 +392,12 @@
       return '<div class="eg-side eg-' + key + '" data-row="' + key + '"><h4>' + esc(title) + ' <i>' + items.length + '</i>' + (over > 0 ? '<button type="button" class="eg-more" data-egmore="' + key + '">외 ' + over + '</button>' : '') + '</h4>' +
         '<div class="eg-sscroll">' + items.map(function (it) { return egoCard(it, hl, 'sd'); }).join('') + '</div></div>';
     };
-    var fig = '<div class="eg-fig">' + egoRow('up', '조교로 일한 곳 · 지도교수', rows.up, hl) + (up ? '<div class="eg-conn' + (rows.up.every(function (it) { return it.edges.every(function (e) { return C.isInterp(e); }); }) ? ' int' : '') + '"></div>' : '') +
-      '<div class="eg-mid">' + (rows.left.length ? side('left', '같은 사무소', rows.left) : '<div class="eg-side"></div>') +
+    var mm = !rows.left.length && !rows.right.length ? ' m1' : (!rows.right.length ? ' m2l' : (!rows.left.length ? ' m2r' : ''));
+    var fig = '<div class="eg-fig">' + egoRow('up', '조교로 일한 곳 · 지도교수', rows.up, hl) + (up ? '<div class="eg-conn' + mm + (rows.up.every(function (it) { return it.edges.every(function (e) { return C.isInterp(e); }); }) ? ' int' : '') + '"></div>' : '') +
+      '<div class="eg-mid' + mm + '">' + (rows.left.length ? side('left', '같은 사무소', rows.left) : '') +
       '<button type="button" class="egom-center eg-center" data-info="' + esc(pid) + '" aria-label="' + esc(cn.name + ' 인물 정보 열기') + '"><span class="eg-g">' + C.glyphSvg(cst.shape, 20, cst.color) + '</span><b>' + cp.map(esc).join('<br>') + '</b><span class="eg-y">인물 정보</span></button>' +
-      (rows.right.length ? side('right', '공동 저술·작업', rows.right) : '<div class="eg-side"></div>') + '</div>' +
-      (dn ? '<div class="eg-conn' + (rows.down.every(function (it) { return it.edges.every(function (e) { return C.isInterp(e); }); }) ? ' int' : '') + '"></div>' : '') + egoRow('down', '조교·제자', rows.down, hl) +
+      (rows.right.length ? side('right', '공동 저술·작업', rows.right) : '') + '</div>' +
+      (dn ? '<div class="eg-conn' + mm + (rows.down.every(function (it) { return it.edges.every(function (e) { return C.isInterp(e); }); }) ? ' int' : '') + '"></div>' : '') + egoRow('down', '조교·제자', rows.down, hl) +
       egoRow('other', '그 밖의 관계', rows.other, hl) +
       (oord.length ? '<section class="eg-orgs" data-row="org"><h4>학교·기관 <i>' + oord.length + '</i><button type="button" class="eg-more" data-egmore="org" hidden></button></h4><div class="eg-oscroll">' + oord.map(function (id) { var o = M.byId[id], allInt = orgs[id].edges.every(function (e) { return C.isInterp(e); }); return '<button type="button" class="eg-org' + (allInt ? ' int' : '') + '" data-org="' + esc(id) + '">' + esc(o.name) + '</button>'; }).join('') + '</div></section>' : '') + '</div>';
 

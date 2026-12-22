@@ -525,8 +525,12 @@ body.on-page #app{grid-template-columns:1fr;grid-template-rows:auto 1fr;grid-tem
   .eg-up .eg-card::after{bottom:-9px}.eg-down .eg-card::before{top:-9px}
   .eg-up .eg-card.int::after,.eg-down .eg-card.int::before{border-left:2px dashed #6a6252}
   .eg-conn{height:14px;width:0;margin:0 auto;border-left:2px solid var(--ink)}
+  .eg-conn.m2l{margin-left:calc(75% + 1px)}.eg-conn.m2r{margin-left:calc(25% - 3px)}
   .eg-conn.int{border-left:2px dashed #6a6252}
   .eg-mid{display:grid;grid-template-columns:minmax(0,1fr) 150px minmax(0,1fr);gap:6px;align-items:start;margin:0}
+  .eg-mid.m2l,.eg-mid.m2r{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .eg-mid.m1{grid-template-columns:minmax(0,1fr)}
+  .eg-mid.m2l .eg-center,.eg-mid.m2r .eg-center,.eg-mid.m1 .eg-center{justify-self:center;width:150px;box-sizing:border-box}
   .eg-center{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:96px;padding:10px 6px;border:2.5px solid var(--ink);border-radius:8px;background:#fff8;color:var(--ink);cursor:pointer}
   .eg-center b{font:700 18px/1.15 Oswald,'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.02em;text-align:center}
   .eg-center .eg-y{font:13px var(--font-ko);color:#5b554a}
