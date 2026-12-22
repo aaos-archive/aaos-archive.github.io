@@ -15,6 +15,8 @@
   AAOS.coordCredit = function (u) { try { return AAOS.COORD_CREDITS[new URL(u).hostname.replace(/^www\./, '')] || null; } catch (e) { return null; } };
   var SCHOOLS = ['ETH', 'EPFL', 'USI'];
 
+
+
   function noteBlock(pub, internal) {
     var h = pub ? '<div class="note">' + esc(pub) + '</div>' : '';
 
@@ -41,6 +43,7 @@
   function yEnd(s) { var p = yparse(s); if (!p) return null; return p.prec === 'y' ? p.y + 1 : (p.prec === 'm' ? p.y + p.m / 12 : ynum(p) + 1 / 372); }
   function yearInt(s) { var p = yparse(s); return p ? p.y : null; }
   AAOS.util = { esc: esc, safeUrl: safeUrl, host: host, norm: norm, yStart: yStart, yEnd: yEnd, yearInt: yearInt };
+
 
   var nodes = D.nodes, edges = D.edges, meta = D.meta;
   var byId = {}; nodes.forEach(function (n) { byId[n.id] = n; });
@@ -84,6 +87,7 @@
   function nameSize(id) { var t = sizeTier(id); return { tier: t, px: SIZE_PX[t - 1], degree: degree(id) }; }
   var tierCount = [0, 0, 0, 0];
   people.forEach(function (p) { tierCount[sizeTier(p.id) - 1]++; });
+
 
   var DESC_CUTS = [1, 3, 6];
   var descRaw = null;
@@ -151,6 +155,7 @@
   function semKo(s) { var m = /^(HS|FS)(\d{4})$/.exec(s || ''); return m ? m[2] + '년 ' + (m[1] === 'HS' ? '가을' : '봄') + '학기' : (s || ''); }
   function isInterp(e) { return !!INTERP_TYPES[e.type]; }
 
+
   var TENURE_TYPES = { taught_at: 1, directed: 1, founded: 1, worked_at: 1 };
   var tenureCache = {};
   function tenures(pid) {
@@ -168,6 +173,8 @@
     });
     return (tenureCache[pid] = out);
   }
+
+
 
   var conceptCache = {};
   function conceptInfo(cid) {
@@ -223,6 +230,7 @@
   }
   var tendencies = nodes.filter(function (n) { return n.kind === 'concept' && n.concept_kind === 'tendency'; });
 
+
   var routes = {};
   function nm(id) { return byId[id] ? byId[id].name : id; }
   function edgeSentence(e) { return nm(e.source_id) + ' → ' + typeKo(e.type) + ' → ' + nm(e.target) + ' (' + e.conf + ')'; }
@@ -270,6 +278,7 @@
   buildRossiRoute();
   buildEventRoute('tend75', 'Tendenzen 1975', 'tendenza', ['tendenzen-1975'], []);
   buildEventRoute('analog', 'Analoge Architektur 1987 · 1989', 'analoge-architektur', ['analoge-architektur-1987', 'architecture-analogue-archizoom-1989'], ['analoge-architektur-katalog-1987']);
+
 
   var VIEWS = ['flow', 'net', 'map'];
   var SEL_KEY = { person: 'p', concept: 'c', event: 'e', org: 'o', work: 'w' };
@@ -478,6 +487,7 @@
     return sc.some(function (c) { return AAOS.passSchool(c); });
   };
 
+
   AAOS.highlight = function () {
     var ids = {}, es = [], kind = null;
     var r = routes[state.route];
@@ -494,6 +504,7 @@
     }
     return { kind: kind, ids: ids, edges: es, has: function (x) { return !!ids[x]; } };
   };
+
 
   var SCHOOL_STYLE = {
     ETH:  { color: '#1B3560', light: '#A9C8EE', shape: 'circle',   label: 'ETH Zürich' },
@@ -554,6 +565,7 @@
     interpTypes: Object.keys(INTERP_TYPES)
   };
 
+
   AAOS.data = D; AAOS.meta = meta;
   AAOS.model = {
     nodes: nodes, edges: edges, people: people, byId: byId, orgById: orgById, works: worksList, workById: workById,
@@ -563,6 +575,7 @@
   };
   AAOS.routes = routes;
   AAOS.format = { yearsOf: function (e) { if (!e.from && !e.to) return '연도 미기재'; var inf = (e.from_basis === 'inferred' || e.to_basis === 'inferred') ? '(추정)' : ''; if (e.from && e.to && e.to === e.from) return e.from + inf; return (e.from || '?') + ' – ' + (e.to || '?') + inf; } };
+
 
   var panelEl;
   function chip(c) { return '<span class="chip ' + esc(c) + '" title="확신도 ' + esc(c) + '">' + esc(c || '–') + '</span>'; }
@@ -612,6 +625,8 @@
   function secd(key, title, inner, tags) { return '<details class="psec" data-sec="' + key + '"' + (secIsOpen(key) ? ' open' : '') + '><summary><h3>' + title + (tags || '') + '</h3></summary><div class="psec-b">' + inner + '</div></details>'; }
   function empty(t) { return '<div class="item q">' + t + '</div>'; }
   function schoolPills(list) { return (list || []).map(function (c) { var st = schoolStyle(c); return '<span class="pill">' + glyphSvg(st.shape, 12, st.color) + ' ' + esc(c) + '</span>'; }).join(''); }
+
+
 
   function edgeKey(e) { return [e.source_id, e.type, e.target, e.from == null ? '' : e.from].join('|'); }
   AAOS.edgeKey = edgeKey;
@@ -816,6 +831,7 @@
     return evid + '<div class="sumbox"><div class="sumttl">핵심 관계 <span class="note">· 전체 ' + AAOS.model.edgesOf(n.id).length + '건은 아래 “자세히 보기”</span></div>' + rows.join('') + '</div>';
   }
 
+
   function mapBtn(wid) { return '<button type="button" class="wmap" data-showmap="' + esc(wid) + '">' + glyphSvg('invtriangle', 11, '#8E3720', '#8E3720') + '지도에서 보기</button>'; }
   function personWorks(n) {
     var ws = worksOfPerson(n.id).slice();
@@ -832,6 +848,7 @@
     if (ws.length > 6) h += '<div class="hiddenmore" hidden>' + ws.slice(6).map(row).join('') + '</div><button class="more" data-allworks="' + (ws.length - 6) + '">모두 보기 (+' + (ws.length - 6) + ')</button>';
     return h + '</details>';
   }
+
 
   var DESC_REL_KO = { assistant_of: '조교', diploma_under: '졸업설계 지도' };
   function descBlock(n) {
@@ -1107,6 +1124,7 @@
     el.classList.add('hl'); setTimeout(function () { el.classList.remove('hl'); }, 2400);
   };
 
+
   var filtersEl, legendEl, resultsEl, searchEl;
 
   function qmark(w) { return '<button type="button" class="qm" data-fhelp="' + w + '" aria-expanded="false" aria-controls="fhelp" aria-label="필터·현직 보기 설명 펼치기"><span aria-hidden="true">?</span></button>'; }
@@ -1211,6 +1229,7 @@
     legendEl.innerHTML = html;
   }
 
+
   var searchIndex = null;
   function buildSearch() {
     searchIndex = [];
@@ -1234,6 +1253,7 @@
     resultsEl.innerHTML = r.length ? r.map(function (x, i) { return '<button role="option" data-pick="' + x.kind + ':' + esc(x.id) + '"' + (i === 0 ? ' class="on"' : '') + '><span class="k">' + x.tag + '</span><span>' + esc(x.label) + (x.sub ? ' · ' + esc(x.sub) : '') + '</span></button>'; }).join('') : '<div class="none">일치하는 항목 없음</div>';
     resultsEl.classList.add('open');
   }
+
 
   var views = {};
   AAOS.registerView = function (name, def) { views[name] = { def: def, mounted: false, el: null }; };

@@ -372,6 +372,57 @@
     return '<section class="eg-row eg-' + key + (allInt ? ' int' : '') + '" data-row="' + key + '"><h4>' + esc(title) + ' <i>' + items.length + '</i>' + (over > 0 ? '<button type="button" class="eg-more" data-egmore="' + key + '">외 ' + over + '</button>' : '') + '</h4>' +
       '<div class="eg-scroll">' + items.map(function (it) { return egoCard(it, hl, cls); }).join('') + '</div></section>';
   }
+
+  var OFF_T = { worked_at: 1, founded: 1, partner_of: 1 }, OFFICE = {}, OFF_OF = {};
+  M.edges.forEach(function (e) {
+    var p = M.byId[e.source_id], o = M.byId[e.target]; if (!OFF_T[e.type] || !p || p.kind !== 'person' || !o || o.kind !== 'org' || o.org_kind !== 'office') return;
+    (OFFICE[o.id] = OFFICE[o.id] || []).push(e); if ((OFF_OF[p.id] = OFF_OF[p.id] || []).indexOf(o.id) < 0) OFF_OF[p.id].push(o.id);
+  });
+  function officeYears(es) {
+    var out = [], founded = {};
+    es.forEach(function (e) { if (e.type === 'founded' && e.from) founded[String(e.from).slice(0, 4)] = 1; });
+    es.forEach(function (e) {
+      var a = e.from ? String(e.from).slice(0, 4) : '', b = e.to ? String(e.to).slice(0, 4) : ''; if (!a && !b) return;
+      if (e.type !== 'founded' && a && !b && founded[a]) return;
+      var t = e.type === 'founded' && !b ? a + '년 설립' : a && b ? (a === b ? a : a + '–' + b) : a ? a + '년부터' : b + '년까지';
+      if (e.from_basis === 'inferred' || e.to_basis === 'inferred') t += '(추정)';
+      if (out.indexOf(t) < 0) out.push(t);
+    });
+    return out.sort().join(', ') || '연도 미기재';
+  }
+  function officeMates(pid) {
+    var direct = {}, by = {}, own = []; direct[pid] = 1;
+    (ADJ[pid] || []).forEach(function (e) { direct[e.source_id] = 1; direct[e.target] = 1; });
+    (OFF_OF[pid] || []).forEach(function (oid) {
+      var es = OFFICE[oid].filter(A.passEdge), mine = es.filter(function (e) { return e.source_id === pid; }), hit = false; if (!mine.length) return;
+      es.forEach(function (e) {
+        var id = e.source_id; if (direct[id] || !A.passPerson(M.byId[id])) return; hit = true;
+        var it = by[id] = by[id] || { id: id, offices: [] }, last = it.offices[it.offices.length - 1];
+        if (!last || last.org !== oid) it.offices.push(last = { org: oid, edges: [] }); last.edges.push(e);
+      });
+      if (hit) own.push({ org: oid, edges: mine });
+    });
+    var items = Object.keys(by).map(function (id) { return by[id]; }).sort(function (a, b) { return degOf(b.id) - degOf(a.id) || (M.byId[a.id].name < M.byId[b.id].name ? -1 : 1); });
+    return { items: items, own: own };
+  }
+  function officeName(oid) { return String(M.byId[oid].name).replace(/\s*\([^)]*\)\s*$/, ''); }
+  function officeRow(pid, hl) {
+    var d = officeMates(pid), n = d.items.length, over = n - 4; if (!n) return '';
+    return '<section class="eg-row eg-office" data-row="office" aria-label="같은 사무소를 거침"><h4>같은 사무소를 거침 <i>' + n + '</i>' + (over > 0 ? '<button type="button" class="eg-more" data-egmore="office">외 ' + over + '</button>' : '') + '</h4>' +
+      '<p class="eg-offnote">같은 사무소에 두 사람의 기록이 각각 있다는 뜻입니다. 함께 일했거나 같은 시기에 있었다는 뜻이 아닙니다.</p>' +
+      '<p class="eg-offown"><b>' + esc(M.byId[pid].name) + '</b> ' + d.own.map(function (o) { return '<span>' + esc(officeName(o.org)) + ' ' + esc(officeYears(o.edges)) + '</span>'; }).join(' / ') + '</p>' +
+      '<div class="eg-scroll">' + d.items.map(function (it) {
+        var p = M.byId[it.id], st = C.personStyle(p), rt = hl.kind === 'route' && hl.has(p.id), full = it.offices.map(function (o) { return M.byId[o.org].name + ' ' + officeYears(o.edges); }).join(' / ');
+        return '<button type="button" class="egom-node eg-card off' + (rt ? ' rt' : '') + (hl.kind === 'route' && !rt ? ' dimr' : '') + '" data-ego="' + esc(p.id) + '" title="' + esc(full) + '" aria-label="' + esc(p.name + ' · 같은 사무소를 거침: ' + full) + '"><span class="eg-g">' + C.glyphSvg(st.shape, 12, st.color) + '</span><b class="eg-n">' + splitName(p.name).map(esc).join(' <br>') + '</b>' +
+          it.offices.map(function (o) { return '<span class="eg-off">' + esc(officeName(o.org)) + '</span><span class="eg-y">' + esc(officeYears(o.edges)) + '</span>'; }).join('') + '</button>';
+      }).join('') + '</div></section>';
+  }
+  function officeNext(sc) { var end = sc.scrollLeft + sc.clientWidth >= sc.scrollWidth - 4; sc.scrollLeft = end ? 0 : sc.scrollLeft + sc.clientWidth; }
+  var offEl = null, offHtml = '';
+  function renderOfficeBar(pid, hl) {
+    var h = pid ? officeRow(pid, hl) : ''; if (h !== offHtml) { offHtml = h; offEl.innerHTML = h; offEl.hidden = !h; }
+    var px = h ? offEl.offsetHeight : 0; svg.style.height = px ? 'calc(100% - ' + px + 'px)' : ''; return px;
+  }
   function renderEgoView(pid, hl) {
     var cn = M.byId[pid], nb = nbrsOf(pid), rows = { up: [], down: [], left: [], right: [], other: [] };
     nb.forEach(function (n) {
@@ -398,7 +449,7 @@
       '<button type="button" class="egom-center eg-center" data-info="' + esc(pid) + '" aria-label="' + esc(cn.name + ' 인물 정보 열기') + '"><span class="eg-g">' + C.glyphSvg(cst.shape, 20, cst.color) + '</span><b>' + cp.map(esc).join('<br>') + '</b><span class="eg-y">인물 정보</span></button>' +
       (rows.right.length ? side('right', '공동 저술·작업', rows.right) : '') + '</div>' +
       (dn ? '<div class="eg-conn' + mm + (rows.down.every(function (it) { return it.edges.every(function (e) { return C.isInterp(e); }); }) ? ' int' : '') + '"></div>' : '') + egoRow('down', '조교·제자', rows.down, hl) +
-      egoRow('other', '그 밖의 관계', rows.other, hl) +
+      egoRow('other', '그 밖의 관계', rows.other, hl) + officeRow(pid, hl) +
       (oord.length ? '<section class="eg-orgs" data-row="org"><h4>학교·기관 <i>' + oord.length + '</i><button type="button" class="eg-more" data-egmore="org" hidden></button></h4><div class="eg-oscroll">' + oord.map(function (id) { var o = M.byId[id], allInt = orgs[id].edges.every(function (e) { return C.isInterp(e); }); return '<button type="button" class="eg-org' + (allInt ? ' int' : '') + '" data-org="' + esc(id) + '">' + esc(o.name) + '</button>'; }).join('') + '</div></section>' : '') + '</div>';
 
     var groups = {}, gord = [];
@@ -449,7 +500,7 @@
       var b;
       if ((b = e.target.closest('[data-info]'))) { A.select('person', b.dataset.info); return; }
       if ((b = e.target.closest('[data-org]'))) { A.select('org', b.dataset.org); return; }
-      if ((b = e.target.closest('[data-egmore]'))) { var key = b.dataset.egmore, sc = egomEl.querySelector(key === 'org' ? '.eg-oscroll' : '[data-row=' + key + '] .eg-scroll,[data-row=' + key + '] .eg-sscroll'); if (sc) { if (key === 'left' || key === 'right') sc.scrollTop = sc.scrollHeight; else sc.scrollLeft = sc.scrollWidth; } return; }
+      if ((b = e.target.closest('[data-egmore]'))) { var key = b.dataset.egmore, sc = egomEl.querySelector(key === 'org' ? '.eg-oscroll' : '[data-row=' + key + '] .eg-scroll,[data-row=' + key + '] .eg-sscroll'); if (sc) { if (key === 'office') officeNext(sc); else if (key === 'left' || key === 'right') sc.scrollTop = sc.scrollHeight; else sc.scrollLeft = sc.scrollWidth; } return; }
       if ((b = e.target.closest('[data-ego]'))) { var fr = b.classList.contains('eg-card') ? b.getBoundingClientRect() : null; egomEl._dbgNc = b.dataset.ego; A.setEgo(b.dataset.ego, false); egomEl.scrollTop = 0; if (fr) egoFlip(fr); return; }
       if (e.target.closest('[data-home]')) { A.setEgo('', false); return; }
       if (e.target.closest('[data-full]')) { A.setEgo(A.state.nc, true); return; }
@@ -467,7 +518,7 @@
   function render(changed) {
     if (egomEl && (phoneNet() || root.classList.contains('egom-on'))) { renderEgom(); if (egoActive()) return; }
     var st = A.state, f = st.filters, md = mode(st), L = md === 'ego' ? egoLayout(st.sel.id) : globalLayout();
-    var W = root.clientWidth || 900, H = root.clientHeight || 600;
+    var W = root.clientWidth || 900, H = (root.clientHeight || 600) - renderOfficeBar(md === 'ego' && !phoneNet() ? st.sel.id : '', A.highlight());
     if (md === 'all') L = stretchTo(L, W, H);
     var key = md + '|' + (md === 'ego' ? st.sel.id : '') + '|' + W + 'x' + H;
     var hl = A.highlight(), sel = st.sel, selId = sel && sel.kind === 'person' ? sel.id : null;
@@ -705,6 +756,7 @@
       '<div><svg width="46" height="16"><rect x="2" y="2" width="42" height="12" rx="6" fill="#1B3560" fill-opacity=".14" stroke="#1B3560" stroke-opacity=".14" stroke-width="4"/></svg><span>옅은 색 영역 = 한 학교에만 속한 인물들을 감싼 소속 바탕(학교 이름·인원 표시). 관계·경향이 아니며, 다른 학교·복수 소속 인물이 영역 안에 놓일 수 있음(위치는 배치 결과). 위쪽 "학교 영역"으로 끄기</span></div>' +
       '<div><svg width="46" height="16"><path d="M2 8 L44 8" stroke="#171512" stroke-width="2.1"/></svg><span>선 = 인물↔인물 관계(조교·지도·수학·파트너·공저·편집·친족 등). 화살표 = 방향이 있는 관계(화살표가 가리키는 쪽이 상대). 점선 = 해석</span></div>' +
       '<div>' + C.glyphSvg('pentagon', 14, 'none', '#554E40', 1.6) + '<span>점선 윤곽 도형 = 아카이브에 항목이 없는 외부 인물</span></div>' +
+      '<div><span>같은 사무소를 거침 = 인물을 골랐을 때 그림 아래에 따로 나오는 목록. 같은 사무소에 각자의 기록이 있다는 뜻이며 관계선·관계 수에 넣지 않음</span></div>' +
       '<div><span>배치는 힘 계산(결정론적). 같은 학교끼리 모이고 관계선이 이름을 당긴다. <b>거리·위치는 의미 없음</b>. 휠 = 확대, 끌기 = 이동. 이름 라벨은 큰 이름 위주, 확대하면 겹치지 않는 범위에서 더 보임. 이름을 고르면(검색 포함) 그 인물과 이웃으로 이동·확대</span></div>';
   }
 
@@ -771,6 +823,11 @@
       });
       svg.addEventListener('mouseover', function (e) { var nd = e.target.closest('.net-node'); hover(nd ? nd.dataset.pid : null); });
       svg.addEventListener('mouseleave', function () { hover(null); });
+      offEl = document.createElement('div'); offEl.className = 'net-office'; offEl.hidden = true; root.appendChild(offEl);
+      offEl.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-ego]'); if (b) { A.select('person', b.dataset.ego); return; }
+        if (e.target.closest('[data-egmore]')) officeNext(offEl.querySelector('.eg-scroll'));
+      });
       egoMount();
       if (document.fonts) document.fonts.ready.then(function () { if (A.state.view === 'net') { gl = null; egoCache = {}; lastKey = ''; render([]); netzOn = false; } });
     },
