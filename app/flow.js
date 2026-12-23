@@ -483,7 +483,7 @@
     else if (flowM._fz === dec) sc0.scrollTop = scrollKeep;
     if (flowM._fz !== dec) animIn(sc0, flowM._fz ? 'fm-in-fade' : 'fm-in-zoom', flowM._bandY);
     else if (flowM._anim && Date.now() - flowM._anim.t < 600) { sc0.style.setProperty('--fm-dy', flowM._anim.dy); sc0.style.animationDelay = (flowM._anim.t - Date.now()) + 'ms'; sc0.classList.add(flowM._anim.cls); }
-    flowM._fz = dec;
+    flowM._fz = dec; flowM._zoomed = true;
   }
   function animIn(el, cls, bandY) {
     if (!el) return; var h = flowM.clientHeight || 600; el.style.setProperty('--fm-dy', (bandY != null ? Math.round((bandY - h / 2) * .6) : 0) + 'px');
@@ -492,7 +492,8 @@
   function renderOverview(changed) {
     var f = A.state.filters, hl = A.highlight(), sel = A.state.sel, items = buildItems(), d = A.meta && A.meta.density, wasZoom = flowM._fz;
     var cwid = Math.floor(flowM.clientWidth || window.innerWidth), chei = Math.floor(flowM.clientHeight || Math.max(420, window.innerHeight - 220));
-    var AXW = 40, HEADH = 44, FOOTH = 58, YS = 1950, YE = 2027;
+    var hint = !flowM._zoomed, HEADH0 = 44, HINTH = hint ? 34 : 0;
+    var AXW = 40, HEADH = HEADH0 + HINTH, FOOTH = 58, YS = 1950, YE = 2027;
     var scs = C.schools.filter(function (s) { return A.passSchool(s); }), n = Math.max(1, scs.length);
     var plotX0 = AXW, plotX1 = cwid - RAILW, colW = Math.floor((plotX1 - plotX0 - 3 * (n - 1)) / n), colX = {};
     scs.forEach(function (s, i) { colX[s] = plotX0 + i * (colW + 3); });
@@ -512,7 +513,7 @@
     DECS.forEach(function (dc, i) {
       var y0 = yOf(dc), y1 = dc === 2020 ? plotH : yOf(dc + 10);
       o += '<g class="fm-band" data-dec="' + dc + '" tabindex="0" role="button" aria-label="' + dc + '년대 확대 보기"><title>' + dc + '년대 확대</title><rect x="0" y="' + y0.toFixed(1) + '" width="' + plotX1 + '" height="' + (y1 - y0).toFixed(1) + '" fill="' + P.ink + '" fill-opacity="' + (i % 2 ? .05 : 0) + '"/>' +
-        '<line x1="0" x2="' + plotX1 + '" y1="' + y0.toFixed(1) + '" y2="' + y0.toFixed(1) + '" stroke="' + P.ink + '" stroke-opacity=".45" stroke-width="1.2"/><text x="' + (AXW - 4) + '" y="' + (y0 + 15).toFixed(1) + '" text-anchor="end" font-size="13" font-weight="700" fill="' + P.ink + '">' + dc + '</text></g>';
+        '<line x1="0" x2="' + plotX1 + '" y1="' + y0.toFixed(1) + '" y2="' + y0.toFixed(1) + '" stroke="' + P.ink + '" stroke-opacity=".45" stroke-width="1.2"/><rect class="fm-dbtn" x="1.5" y="' + (y0 + 2).toFixed(1) + '" width="' + (AXW - 4) + '" height="19" rx="9.5" fill="' + P.ink + '"/><text x="' + (AXW / 2 - .5) + '" y="' + (y0 + 16).toFixed(1) + '" text-anchor="middle" font-size="13" font-weight="700" fill="' + P.paper + '">' + dc + '</text></g>';
     });
 
     scs.forEach(function (sc) {
@@ -525,8 +526,17 @@
 
     var evs = M.nodes.filter(function (e) { return e.kind === 'event' && e.year; }).sort(function (a, b) { return a.year - b.year; }), prevY = -99, evLines = [];
     var definingEv = {}; M.tendencies.forEach(function (c) { (c.defining_events || []).forEach(function (id) { definingEv[id] = 1; }); });
+    var evTy = {}, prevId = null;
     evs.forEach(function (e) {
-      var y = yOf(+e.year + .5), act = hl.kind && hl.has(e.id), ty = Math.max(y + 4, prevY + 12); prevY = ty;
+      var y = yOf(+e.year + .5), ty = Math.max(y + 4, prevY + 11);
+      for (var di = 0; di < DECS.length; di++) {
+        var b0 = yOf(DECS[di]); if (!(ty > b0 + 1 && ty - 9 < b0 + 22)) continue;
+        if (y < b0 + 4) { ty = b0; if (prevId && prevY + 11 > ty) evTy[prevId] = ty - 11; } else ty = b0 + 32;
+      }
+      evTy[e.id] = ty; prevY = ty; prevId = e.id;
+    });
+    evs.forEach(function (e) {
+      var y = yOf(+e.year + .5), act = hl.kind && hl.has(e.id), ty = evTy[e.id];
       evLines.push({ id: e.id, y: y, year: e.year, name: e.name || e.id });
       o += '<g class="fm-evl" data-ev="' + esc(e.id) + '" opacity="' + (hl.kind && !act ? .35 : 1) + '"><title>' + esc(e.year + ' · ' + (e.name || e.id)) + '</title><rect class="fm-evhit" x="0" y="' + (y - 12).toFixed(1) + '" width="' + plotX1 + '" height="24" fill="transparent"/><line x1="' + plotX0 + '" x2="' + plotX1 + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="' + (definingEv[e.id] ? P.brick : P.ink) + '" stroke-width="' + (act ? 2.4 : 1.3) + '" stroke-dasharray="' + (definingEv[e.id] ? '' : '5 2') + '"/>' +
         '<text x="' + (AXW - 4) + '" y="' + ty.toFixed(1) + '" text-anchor="end" font-size="11" font-weight="700" fill="' + (definingEv[e.id] ? P.brick : P.ink) + '" stroke="' + P.paper + '" stroke-width="2.4" paint-order="stroke">' + e.year + '</text></g>';
@@ -561,7 +571,7 @@
     flowM._evl = evLines; flowM._bars = bars; flowM._geo = { AXW: AXW, plotX1: plotX1, plotH: plotH, HEADH: HEADH };
     var hdr = '<div class="fm-ovhead" style="padding-left:' + AXW + 'px">' + scs.map(function (sc) { var st = C.schoolStyle(sc); return '<span style="width:' + colW + 'px;margin-right:3px;border-color:' + st.color + '">' + C.glyphSvg(st.shape, 12, st.color) + ' ' + esc(sc) + ' <em>' + shownN[sc] + '</em>' + (overN[sc] ? '<b>외 ' + overN[sc] + '명</b>' : '') + '</span>'; }).join('') + '</div>';
     var foot = '<p class="fm-foot">막대 = 재직 기간(누르면 인물 정보) · 숫자 = 막대가 있는 사람 수 · 띠 = 10년 확대 · 가로선 = 사건(누르면 이름) · 빗금 = 설립 전 · ? = 시작 미상, ≤ = 그해에는 이미 재직' + (unknownN ? ' · 연도 미상 ' + unknownN + '명은 2020년대 확대 맨 아래' : '') + '</p>';
-    flowM.innerHTML = '<div class="fm-ov">' + hdr + '<svg class="fm-ovsvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="흐름도 전체 보기, 위가 1950 아래가 2026. ' + esc(sumTxt.join(', ')) + '. 10년 띠를 누르면 확대. ?는 시작 미상, ≤는 그해에는 이미 재직" width="' + cwid + '" height="' + plotH + '" viewBox="0 0 ' + cwid + ' ' + plotH + '">' + o + '</svg>' + foot + '</div>' + railHtml(HEADH, plotH);
+    flowM.innerHTML = '<div class="fm-ov">' + (hint ? '<p class="fm-hint">왼쪽 연도를 누르면 그 시기의 이름이 보입니다</p>' : '') + hdr + '<svg class="fm-ovsvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="흐름도 전체 보기, 위가 1950 아래가 2026. ' + esc(sumTxt.join(', ')) + '. 10년 띠를 누르면 확대. ?는 시작 미상, ≤는 그해에는 이미 재직" width="' + cwid + '" height="' + plotH + '" viewBox="0 0 ' + cwid + ' ' + plotH + '">' + o + '</svg>' + foot + '</div>' + railHtml(HEADH, plotH);
     flowM.dataset.mode = 'overview'; flowM.dataset.bars = String(bars.length); flowM.dataset.plot = plotH + '/' + chei;
     var ovEl = flowM.querySelector('.fm-ov');
     if (wasZoom !== 0 && wasZoom != null) animIn(ovEl, 'fm-in-fade');
@@ -576,7 +586,7 @@
     var sv = flowM.querySelector('.fm-ovsvg'); if (!sv || !flowM._bars) return; hideToast();
     var r = sv.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
     if (ev.detail === 0 || (!x && !y)) { var bd = ev.target.closest && ev.target.closest('.fm-band'); if (bd) A.setFlowZoom(+bd.dataset.dec); return; }
-    var g0 = flowM._geo; if (x >= 0 && x < g0.AXW) { for (var di = 0; di < DECS.length; di++) { var y0 = (DECS[di] - 1950) / 77 * g0.plotH; if (y >= y0 && y <= y0 + 18) { hideToast(); flowM._bandY = y + g0.HEADH; A.setFlowZoom(DECS[di]); return; } } }   // 왼쪽 연도 이름 칸(그 10년 머리 18px)은 사건선보다 띠가 먼저
+    var g0 = flowM._geo; if (x >= 0 && x < g0.AXW) { for (var di = 0; di < DECS.length; di++) { var y0 = (DECS[di] - 1950) / 77 * g0.plotH; if (y >= y0 && y <= y0 + 22) { hideToast(); flowM._bandY = y + g0.HEADH; A.setFlowZoom(DECS[di]); return; } } }   // 왼쪽 연도 이름 칸(그 10년 단추 22px)은 사건선보다 띠가 먼저
     var best = null, bd2 = 1e9, ln = null, ld = 1e9;
     flowM._bars.forEach(function (b) { var dx = x < b.x0 ? b.x0 - x : x > b.x1 ? x - b.x1 : 0, dy = y < b.y0 ? b.y0 - y : y > b.y1 ? y - b.y1 : 0, dd = Math.hypot(dx, dy); if (dd <= 12 && dd < bd2) { bd2 = dd; best = b; } });
     (flowM._evl || []).forEach(function (l) { var dd = Math.abs(y - l.y); if (dd <= 12 && x <= flowM._geo.plotX1 && dd < ld) { ld = dd; ln = l; } });

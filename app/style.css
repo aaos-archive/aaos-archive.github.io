@@ -477,6 +477,7 @@ body.on-page #app{grid-template-columns:1fr;grid-template-rows:auto 1fr;grid-tem
   .fm-ovhead{display:flex;height:44px;box-sizing:border-box;align-items:center;background:var(--paper);border-bottom:1.5px solid var(--ink)}
   .fm-ovhead span{display:flex;flex-wrap:wrap;align-content:center;align-items:center;gap:0 4px;font-size:13px;font-weight:700;border-bottom:3px solid;padding:2px 3px;box-sizing:border-box;overflow:hidden;white-space:nowrap}
   .fm-ovhead b{font-size:12px;color:var(--brick)}
+  .fm-hint{margin:0;height:34px;box-sizing:border-box;display:flex;align-items:center;padding:0 10px;font:700 14px/1.2 var(--font-ko);color:var(--ink);white-space:nowrap}
   .fm-ovsvg{display:block;touch-action:manipulation}
   .fm-bar{cursor:pointer}
   .fm-band.hl rect{fill-opacity:.2}

@@ -23,6 +23,7 @@
   var regN = ((A.data && A.data.nodes) || []).filter(function (n) { return n.registration_basis; }).length;
   var routeN = ((A.data && A.data.routes) || []).length, profN = ((A.data && A.data.nodes) || []).filter(function (n) { return n.profile; }).length;
   A.CHANGELOG = [
+    { date: '2026-12-23', text: '폰 흐름도 첫 화면: 왼쪽 연도를 단추 모양으로 바꾸고, 연도를 누르면 이름이 보인다는 안내 한 줄을 넣었습니다. 한 번 확대하면 안내는 사라집니다.' },
     { date: '2026-12-23', text: '인물 ' + ((A.data && A.data.nodes) || []).filter(function (n) { return n.kind === 'person'; }).length + '명과 학습 경로 ' + routeN + '편에 고정 주소 페이지를 만들었습니다(예: /people/aldo-rossi/, /routes/1/). 인물 패널과 경로 화면에 “고정 주소 페이지” 링크가 있고, 첫 화면에 인물 목록 링크가 있습니다. 스크립트 없이도 읽히며 원문 인용은 접어 둡니다. 함께 문장도 고쳤습니다: 사무소 직원 관계는 “의 사무소에서 근무함”으로, “(으)로”는 받침에 맞게 씁니다.' },
     { date: '2026-12-23', text: '지도를 열었다가 학습 경로·소개·방법론으로 옮기면 지도가 화면에 남던 오류와, 폰 지도에서 더보기의 “방법론”이 눌리지 않던 오류를 고쳤습니다.' },
     { date: '2026-12-23', text: '새 관계 유형 ‘배움’: 출처에 “제자”이거나 “~에게 배웠다”고만 적힌 관계를 가는 실선으로 보여 줍니다. 디플롬이나 조교였다는 뜻은 아닙니다. 흐름도에서는 1950년 이전에만 재직한 인물을 그림에서 빼고 “흐름도 밖 인물” 목록에 넣었습니다. 이름 줄임(de Meuron 등), 폰 관계망 카드의 긴 성 줄바꿈, 졸업 연도만 있는 지도 관계의 연도 표기도 고쳤습니다.' },
