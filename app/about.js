@@ -23,6 +23,7 @@
   var regN = ((A.data && A.data.nodes) || []).filter(function (n) { return n.registration_basis; }).length;
   var routeN = ((A.data && A.data.routes) || []).length, profN = ((A.data && A.data.nodes) || []).filter(function (n) { return n.profile; }).length;
   A.CHANGELOG = [
+    { date: '2026-12-23', text: '지도를 열었다가 학습 경로·소개·방법론으로 옮기면 지도가 화면에 남던 오류와, 폰 지도에서 더보기의 “방법론”이 눌리지 않던 오류를 고쳤습니다.' },
     { date: '2026-12-23', text: '새 관계 유형 ‘배움’: 출처에 “제자”이거나 “~에게 배웠다”고만 적힌 관계를 가는 실선으로 보여 줍니다. 디플롬이나 조교였다는 뜻은 아닙니다. 흐름도에서는 1950년 이전에만 재직한 인물을 그림에서 빼고 “흐름도 밖 인물” 목록에 넣었습니다. 이름 줄임(de Meuron 등), 폰 관계망 카드의 긴 성 줄바꿈, 졸업 연도만 있는 지도 관계의 연도 표기도 고쳤습니다.' },
     { date: '2026-12-23', text: '첫 화면 정리: 학습 경로 ' + routeN + '편을 첫 화면 맨 위에 놓았습니다. 예전의 ‘추천 경로’는 ‘연결 강조’로 이름을 바꿨습니다. 모든 관계에 기간이 있다고 적었던 잘못된 문구를 고쳤고, 영어로 남아 있던 분류 이름을 한국어로 옮겼습니다.' },
     { date: '2026-12-14', text: '학습 경로와 인물 소개(P6-C/D): 위쪽 [학습 경로]에서 ' + routeN + '개 경로(학습 경로 1, Tendenza에서 Analoge Architektur까지)를 열 수 있고, 인물 ' + profN + '명의 패널 맨 위에 문장마다 사실·해석 표지, 확신도, 출처가 붙은 소개 상자를 더했습니다.' },
