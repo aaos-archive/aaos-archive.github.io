@@ -136,7 +136,7 @@
     }).join('') + '</ol>';
   }
   function routeHtml(r) {
-    return '<div class="pg pg-route"><p class="note"><button type="button" class="linkbtn" data-rtlist>← 학습 경로 목록</button></p>' +
+    return '<div class="pg pg-route"><p class="note"><button type="button" class="linkbtn" data-rtlist>← 학습 경로 목록</button>' + (A.permalinks && A.permalinks() ? ' · <a class="permalink" href="/routes/' + encodeURIComponent(String(r.id).replace(/^route-0*/, '')) + '/">고정 주소 페이지</a>' : '') + '</p>' +
       '<h2 tabindex="-1">' + esc(r.label) + ' — ' + esc(r.title) + ' <span class="note">(' + esc(r.period) + ')</span></h2>' +
       '<p class="note"> aaos 운영자 · 확인 ' + esc(r.checked || '') + ' · 표지 <span class="tag fact">사실</span> 실선 / <span class="tag int">해석</span> 점선, 확신도 ' + chip('A') + chip('B') + chip('C') + ', [번호]는 맨 아래 출처 표.</p>' +
       sec('rt-summary', '개요 <span class="note">이야기로 읽기</span>', overviewHtml(r)) +

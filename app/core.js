@@ -653,6 +653,7 @@
     return 'mnlMNL'.indexOf(c) >= 0;
   }
   function jo(o, pair) { return JOSA[pair][batchim(o.r) ? 0 : 1]; }
+  function euro(s) { var w = String(s || '').replace(/\([\s\S]*$/, ''), k = (w.charCodeAt(w.length - 1) - 0xAC00) % 28; return k > 0 && k !== 8 ? '으로' : '로'; }
 
   var REL_TPL = {
     assistant_of: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + '의 조교로 일함' + c.ctx; },
@@ -660,8 +661,8 @@
     phd_under: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + '의 지도로 박사 과정을 밟음' + c.ctx; },
     studied_with: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + '에게 배움' + c.ctx; },
     studied_at: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + '에서 수학함' + c.ctx; },
-    taught_at: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + (c.role ? '에서 ' + esc(c.role) + '(으)로 가르침' : '에서 가르침') + c.ctx; },
-    worked_at: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + '에서 근무함' + c.ctx; },
+    taught_at: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + (c.role ? '에서 ' + esc(c.role) + euro(c.role) + ' 가르침' : '에서 가르침') + c.ctx; },
+    worked_at: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + (c.person ? '의 사무소에서 근무함' : '에서 근무함') + c.ctx; },
     founded: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + jo(T, '을/를') + ' 설립함' + c.ctx; },
     directed: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + '의 장(長)을 지냄' + c.ctx; },
     edited: function (S, T, c) { return S.h + jo(S, '이/가') + ' ' + T.h + jo(T, '을/를') + ' 편집함' + c.ctx; },
@@ -699,7 +700,7 @@
     function mk(id) { var raw = byId[id] ? byId[id].name : (textById[id] ? textById[id].title : id); return { r: raw, h: id === selfId ? '<b>' + esc(raw) + '</b>' : selLink(id, raw) }; }
     var S = mk(sid), T = (extra && extra.T) || mk(tid);
     var parts = (extra && extra.parts) || [];
-    var c = { ctx: '', concept: !!(tn && tn.kind === 'concept'), by: e.attributed_by, attr: e.attribution, labelKo: e.label_ko, ckind: (tn && tn.concept_kind === 'group') ? '그룹' : '경향', role: e.type === 'taught_at' ? roleLabel(e) : '' };
+    var c = { ctx: '', concept: !!(tn && tn.kind === 'concept'), by: e.attributed_by, attr: e.attribution, labelKo: e.label_ko, ckind: (tn && tn.concept_kind === 'group') ? '그룹' : '경향', role: e.type === 'taught_at' ? roleLabel(e) : '', person: isPersonish(tid) };
     if (!extra || !extra.parts) {
       if ((e.type === 'assistant_of' || e.type === 'diploma_under' || e.type === 'phd_under' || e.type === 'studied_with') && byId[sid] && byId[tid]) {
         var a = byId[sid].schools || [], b = byId[tid].schools || [], both = a.filter(function (x) { return b.indexOf(x) >= 0; });
@@ -890,6 +891,7 @@
     if (AAOS.profileBox) h += AAOS.profileBox(n);
     h += '<div class="meta">' + esc(n.born || '생년 미상') + ' – ' + esc(n.died || (n.born ? '' : '사망 미상')) + (n.field && n.field.length ? ' · ' + esc(n.field.map(function (f) { return vocab('field', f); }).join(', ')) : '') + '</div>';
     h += '<div>' + schoolPills(n.schools) + '</div>';
+    if (AAOS.permalinks()) h += '<div class="permalink"><a href="/people/' + encodeURIComponent(n.id) + '/">고정 주소 페이지</a></div>';
     if (n.registration_basis) { var hasPP = AAOS.model.edgesOf(n.id).some(function (e) { var o = byId[e.source_id === n.id ? e.target : e.source_id]; return o && o.kind === 'person'; }); h += '<div class="meta regline">1970–89 연보 등록' + (hasPP ? '' : ', 다른 인물과의 연결은 아직 없음') + '</div>'; }
     h += curBlock(n);
     h += personSummary(n);
@@ -1295,6 +1297,16 @@
     try { v.def.update(state, changed); } catch (e) { console.error(e); }
   }
   AAOS.on('change', function (st, changed) { updateActive(changed); });
+
+
+  AAOS.permalinks = function () { return !!(meta.public && /^https?:$/.test(location.protocol || '')); };
+  AAOS.pageApi = {
+    relSentence: relSentence, relItem: relItem, yShort: yShort, vocab: vocab, yearOr: yearOr, typeKo: typeKo, roleLabel: roleLabel,
+    splitObs: splitObs, hasStatedFor: hasStatedFor, obsGroupHtml: obsGroupHtml, isObs: isObs, edgeKey: edgeKey,
+    bestSource: bestSource, sources: sources, srcLink: srcLink, chip: chip, factTag: factTag, noteBlock: noteBlock,
+    schoolStyle: schoolStyle, glyphSvg: glyphSvg, personStyle: personStyle, tenures: tenures, TENURE_TYPES: TENURE_TYPES,
+    defEventSet: defEventSet, isInterp: isInterp, curBadge: curBadge, wdLink: wdLink, websiteHtml: websiteHtml, personPanel: personPanel
+  };
 
   AAOS.start = function () {
     panelEl = document.getElementById('panel'); filtersEl = document.getElementById('filters'); legendEl = document.getElementById('legend');
