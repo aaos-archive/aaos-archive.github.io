@@ -349,8 +349,10 @@
       if (merged.length > 2) { var a0 = merged[0], z = merged[merged.length - 1]; merged = [{ s: a0.s, e: z.e, sA: a0.sA, eA: z.eA, eKnown: z.eKnown, noStart: a0.noStart }]; }
       dash = sg0.every(function (sg) { return C.isInterp && C.isInterp({ type: sg.type }); });
     }
+    merged.forEach(function (m) { if (m.e !== Infinity) return; m.open = !it.cur; var dy = m.open ? U.yearInt((M.byId[it.pid] || {}).died) : null; m.cap = dy && dy >= m.s ? dy : null; });
     return { spans: merged, dash: dash };
   }
+  function hiOf(m) { return m.e === Infinity ? (m.cap ? Math.min(2026.9, m.cap + 1) : 2026.9) : m.e + (m.e === m.s ? .6 : 1); }
   function yrsM(it, maxW) {
     var sp = spansOf(it), dash = sp.dash;
     var spans = sp.spans.slice();
@@ -361,7 +363,7 @@
       var ys = (m.sA ? '약 ' : '') + m.s, ye = m.e === Infinity ? '' : (m.eA ? '약 ' : '') + m.e, txt;
       if (m.le) txt = '≤' + ys + '–' + ye;
       else if (m.noStart) txt = '?–' + ye;
-      else if (m.e === Infinity) txt = ys + '–';
+      else if (m.e === Infinity) txt = ys + '–' + (m.open ? '?' : '');
       else if (m.e === m.s && m.s != null) txt = ys;
       else txt = ys + '–' + ye;
       return { txt: txt, dash: dash };
@@ -394,7 +396,7 @@
       if (!colX.hasOwnProperty(it.school)) return;
       var sp = spansOf(it).spans;
       if (!sp.length) { unknown[it.school].push(it); return; }
-      var lo = sp[0].s, hi = Math.max.apply(null, sp.map(function (m) { return m.e; }));
+      var lo = sp[0].s, hi = Math.max.apply(null, sp.map(function (m) { return m.cap || m.e; }));
       if (hi < dec || lo >= dec + 10) return;
       it.start = lo; var sc = secOf(Math.max(dec, Math.floor(lo)));
       (sc.rows[it.school] = sc.rows[it.school] || []).push(it);
@@ -473,7 +475,7 @@
       '<button type="button" class="fm-nbtn all" data-fzgo="0">전체 보기</button>' + (dec < 2020 ? '<button type="button" class="fm-nbtn" data-fzgo="' + (dec + 10) + '">' + (dec + 10) + '년대 →</button>' : '<span class="fm-nbtn off"></span>') + '</div>';
     var nPeople = 0; secs.forEach(function (s) { scs.forEach(function (sc) { nPeople += (s.rows[sc] || []).length; }); });
     flowM.innerHTML = '<div class="fm-scroll fm-zoom">' + nav + hdr + '<svg class="flowm-svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + dec + '년대 확대: 이 10년에 재직한 ' + nPeople + '명. 학교별 열, 재직 시작 연도 순" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">' + o + '</svg>' +
-      '<p class="fm-zleg">숫자 = 재직 연도 · 약 = 추정 · ? = 시작 미상 · ≤ = 그해에는 이미 재직 · 점선 밑줄 = 해석 층</p></div>' + railHtml(0, 0);
+      '<p class="fm-zleg">숫자 = 재직 연도 · 약 = 추정 · 앞의 ? = 시작 미상 · 뒤의 ? = 끝난 해 기록 없음 · ≤ = 그해에는 이미 재직 · 점선 밑줄 = 해석 층</p></div>' + railHtml(0, 0);
     var sc0 = flowM.querySelector('.fm-scroll'), rl = flowM.querySelector('.fm-rail'), nv = flowM.querySelector('.fm-nav'), hd = flowM.querySelector('.flowm-head');
     var rtop = (nv ? nv.offsetHeight : 44) + (hd ? hd.offsetHeight : 36); rl.style.top = rtop + 'px';
     flowM.dataset.rows = String(nPeople); flowM.dataset.zoomh = String(H + rtop); flowM.dataset.mode = 'zoom';
@@ -484,6 +486,64 @@
     if (flowM._fz !== dec) animIn(sc0, flowM._fz ? 'fm-in-fade' : 'fm-in-zoom', flowM._bandY);
     else if (flowM._anim && Date.now() - flowM._anim.t < 600) { sc0.style.setProperty('--fm-dy', flowM._anim.dy); sc0.style.animationDelay = (flowM._anim.t - Date.now()) + 'ms'; sc0.classList.add(flowM._anim.cls); }
     flowM._fz = dec; flowM._zoomed = true;
+  }
+
+  function renderSchool() {
+    var sc = A.state.sc, dec = A.state.sd, st = C.schoolStyle(sc), f = A.state.filters, hl = A.highlight(), sel = A.state.sel, key = sc + dec, old = flowM.querySelector('.fs-scroll'), keep = old && flowM._sk === key ? old.scrollTop : 0;
+    var W = Math.floor(flowM.clientWidth || window.innerWidth), NX = 10, AX0 = 142, AX1 = W - 10, ROW = 30, MH = 26;
+    var X = function (y) { return AX0 + (Math.max(1950, Math.min(2027, y)) - 1950) / 77 * (AX1 - AX0); }, n1 = function (v) { return v.toFixed(1); };
+    var sure = [], maybe = [], unk = [];
+    buildItems().forEach(function (it) {
+      if (it.school !== sc) return;
+      var sp = spansOf(it).spans; if (!sp.length) { if (!dec) unk.push(it); return; }
+      it._sp = sp; it._lo = sp[0].noStart ? sp[0].s - 1 : sp[0].s;
+      if (!dec) { sure.push(it); return; }
+
+      if (sp.some(function (m) { return m.open ? m.s >= dec && m.s < dec + 10 : m.s < dec + 10 && m.e >= dec; })) sure.push(it);
+      else if (sp.some(function (m) { return m.open && m.s < dec && (!m.cap || m.cap >= dec); })) maybe.push(it);
+    });
+    var by = function (a, b) { return a._lo - b._lo || (a.text < b.text ? -1 : 1); }; sure.sort(by); maybe.sort(by); unk.sort(function (a, b) { return a.text < b.text ? -1 : 1; });
+    var nameOf = function (it) {
+      var n = (M.byId[it.pid] || {}).name || it.text, up = n.toUpperCase(), mx = AX0 - NX - 6; if (textW(up, 14, false) <= mx) return [up, 14];
+      var ns = A.nameSplit(n), sh = ((ns.given ? ns.given.split(/[ -]/).filter(Boolean).map(function (g) { return g.charAt(0) + '.'; }).join('') + ' ' : '') + ns.sur).toUpperCase();
+      return textW(sh, 14, false) <= mx ? [sh, 14] : textW(sh, 12, false) <= mx ? [sh, 12] : [trunc(sh, mx, 12), 12];
+    };
+    var bars = function (it, y) {
+      return it._sp.map(function (m) {
+        var x0 = X(m.noStart ? m.s - 1 : m.s), x1 = Math.max(x0 + 3, X(hiOf(m))), b = '', q = function (x, w, op) { return '<rect x="' + n1(x) + '" y="' + (y + 9) + '" width="' + n1(w) + '" height="12" fill="' + st.color + '"' + (op ? ' fill-opacity="' + op + '"' : '') + '/>'; };
+        if (m.open) { var xk = Math.min(x1, Math.max(x0 + 3, X(m.s + 1)));
+          b = q(x0, xk - x0, m.sA ? .35 : 0) + (x1 - 9 > xk + 3 ? '<line class="fs-open" x1="' + n1(xk + 1) + '" x2="' + n1(x1 - 9) + '" y1="' + (y + 15) + '" y2="' + (y + 15) + '" stroke="' + st.color + '" stroke-width="2" stroke-dasharray="2 4"/>' : '');
+          return b + '<text x="' + n1(Math.max(x1, xk + 9)) + '" y="' + (y + 20) + '" text-anchor="end" font-size="13" font-weight="700" fill="' + P.ink + '">?</text>'; }
+        var fa = Math.min(7, (x1 - x0) / 2), a = m.sA || m.noStart ? fa : 0, z = m.eA ? fa : 0;
+        b = q(x0 + a, x1 - x0 - a - z, a + z >= x1 - x0 - .1 ? .35 : 0) + (a ? q(x0, a, .35) : '') + (z ? q(x1 - z, z, .35) : '');
+        return b + (m.noStart ? '<text x="' + n1(x0 - 3) + '" y="' + (y + 20) + '" text-anchor="end" font-size="13" font-weight="700" fill="' + P.ink + '">?</text>' : '');
+      }).join('');
+    };
+    var row = function (it, y, b) {
+      var on = sel && sel.kind === 'person' && sel.id === it.pid, nm = (M.byId[it.pid] || {}).name || '', t = nameOf(it), yr = yrsM(it, 9999).map(function (l) { return l.map(function (x) { return x.txt; }).join(', '); }).join(', ');
+      var dim = f.current && !A.isCurrent(it.pid) ? ' dimc' : hl.kind && !hl.has(it.pid) ? (A.routes[A.state.route] ? ' dimr' : ' dims') : '';
+      return '<g class="flow-lab' + dim + '" data-pid="' + esc(it.pid) + '" tabindex="0" role="button" aria-label="' + esc(nm + (yr ? ', ' + sc + ' ' + yr : '')) + '"><title>' + esc(nm + (yr ? ' · ' + yr : '')) + '</title><rect x="0" y="' + y + '" width="' + W + '" height="' + ROW + '" fill="' + P.ink + '" fill-opacity="' + (on ? .14 : 0) + '"/><line x1="0" x2="' + W + '" y1="' + (y + ROW) + '" y2="' + (y + ROW) + '" stroke="' + P.ink + '" stroke-opacity=".12"/><text x="' + NX + '" y="' + (y + 20) + '" font-size="' + t[1] + '" font-weight="700" fill="' + P.ink + '">' + esc(t[0]) + '</text>' + b + '</g>';
+    };
+    var y = 0, body = '', group = function (arr, head, bare) { if (!arr.length) return; if (head) { body += '<rect x="0" y="' + y + '" width="' + W + '" height="' + MH + '" fill="' + P.ink + '"/><text class="fs-gh" x="' + NX + '" y="' + (y + 18) + '" font-size="13" font-weight="700" fill="' + P.paper + '">' + esc(head) + '</text>'; y += MH; } arr.forEach(function (it) { body += row(it, y, bare ? '' : bars(it, y)); y += ROW; }); };
+    group(sure, ''); group(maybe, '끝난 해 기록이 없어 이때 있었는지 모름 ' + maybe.length + '명'); group(unk, '재직 연도 미상 ' + unk.length + '명', true);
+    var H = Math.max(y, 60), o = '', evs = M.nodes.filter(function (e) { return e.kind === 'event' && e.year; }).sort(function (a, b) { return a.year - b.year; }), defEv = {};
+    M.tendencies.forEach(function (c) { (c.defining_events || []).forEach(function (id) { defEv[id] = 1; }); });
+    if (!y) body = '<text x="' + NX + '" y="34" font-size="14" fill="' + P.ink + '">해당하는 사람이 없습니다</text>';
+    if (dec) o += '<rect x="' + n1(X(dec)) + '" y="0" width="' + n1(X(dec + 10) - X(dec)) + '" height="' + H + '" fill="' + P.ink + '" fill-opacity=".09"/>';
+    DECS.forEach(function (d) { o += '<line x1="' + n1(X(d)) + '" x2="' + n1(X(d)) + '" y1="0" y2="' + H + '" stroke="' + P.ink + '" stroke-opacity=".2"/>'; });
+    var evCol = function (e) { return defEv[e.id] ? P.brick : P.ink; };
+    evs.forEach(function (e) { var x = n1(X(+e.year + .5)); o += '<line x1="' + x + '" x2="' + x + '" y1="0" y2="' + H + '" stroke="' + evCol(e) + '" stroke-opacity=".5" stroke-width="1"' + (defEv[e.id] ? '' : ' stroke-dasharray="4 3"') + '/>'; });
+    flowM._fsev = evs.map(function (e) { return { x: X(+e.year + .5), year: e.year, name: e.name || e.id }; });
+    var tabs = '<div class="fm-nav"><button type="button" class="fm-nbtn all" data-fs="">← 전체</button>' + C.schools.filter(function (q) { return A.passSchool(q); }).map(function (q) { var t = C.schoolStyle(q); return '<button type="button" class="fm-nbtn fs-t" data-fs="' + q + '" aria-pressed="' + (q === sc) + '">' + C.glyphSvg(t.shape, 12, t.color) + ' ' + q + '</button>'; }).join('') + '</div>';
+    var ax = '<div class="fs-ax"><b>' + (dec ? dec + '년대 ' : '') + sure.length + '명</b>' + DECS.map(function (d) { return '<button type="button" data-fsd="' + d + '" aria-pressed="' + (d === dec) + '" aria-label="' + d + '년대에 있던 사람만" style="left:' + n1(X(d)) + 'px;width:' + n1(X(d + 10) - X(d)) + 'px">' + String(d).slice(2) + '</button>'; }).join('') + '</div>';
+    var ev = '<svg class="fs-ev" width="' + W + '" height="26" viewBox="0 0 ' + W + ' 26" role="img" aria-label="사건: ' + esc(evs.map(function (e) { return e.year + ' ' + (e.name || e.id); }).join(', ')) + '"><rect width="' + W + '" height="26" fill="' + P.paper + '"/><text x="' + NX + '" y="18" font-size="12" fill="' + P.muted + '">사건 (◆ 누르면 이름)</text>' + evs.map(function (e) { var x = X(+e.year + .5); return '<path d="M' + n1(x) + ' 7l5 6 -5 6 -5 -6z" fill="' + evCol(e) + '" stroke="' + P.paper + '" stroke-width="1"/>'; }).join('') + '</svg>';
+    flowM.innerHTML = '<div class="fm-scroll fs-scroll"><div class="fs-top">' + tabs + ax + ev + '</div><svg class="flowm-svg" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="' + esc(sc + (dec ? ' ' + dec + '년대' : '') + ' 재직 인물 ' + sure.length + '명, 재직 시작 순') + '" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">' + o + body + '</svg><p class="fm-zleg">막대 = 재직 기간 · 옅은 끝 = 추정 연도 · 점선과 뒤의 ? = 끝난 해 기록 없음(사망한 분은 사망한 해까지) · 앞의 ? = 시작 미상 · 위 연도를 누르면 그때 있던 사람만, 다시 누르면 모두</p></div>';
+    var el = flowM.querySelector('.fs-scroll'); el.scrollTop = keep; if (flowM._sk !== key) animIn(el, 'fm-in-fade');
+    flowM._sk = key; flowM._fz = -1; flowM._zoomed = true; flowM.dataset.mode = 'school';
+  }
+  function schoolEvTap(ev) {
+    var r = flowM.querySelector('.fs-ev').getBoundingClientRect(), x = ev.clientX - r.left, L0 = (flowM._fsev || []).slice().sort(function (a, b) { return Math.abs(a.x - x) - Math.abs(b.x - x); }), k = L0[0]; hideToast(); if (!k || Math.abs(k.x - x) > 22) return;
+    var g = L0.filter(function (l) { return Math.abs(l.x - k.x) <= 8; }).sort(function (a, b) { return a.year - b.year; }); showToast({ year: g[0].year, name: g[0].name + g.slice(1).map(function (l) { return '\n' + l.year + ' · ' + l.name; }).join('') });
   }
   function animIn(el, cls, bandY) {
     if (!el) return; var h = flowM.clientHeight || 600; el.style.setProperty('--fm-dy', (bandY != null ? Math.round((bandY - h / 2) * .6) : 0) + 'px');
@@ -502,12 +562,12 @@
     var unknownN = 0, nByS = {};
     items.forEach(function (it) {
       if (!cols[it.school]) return; var sp = spansOf(it); if (!sp.spans.length) { unknownN++; return; }
-      var hi = Math.max.apply(null, sp.spans.map(function (m) { return m.e === Infinity ? 2026.9 : m.e + (m.e === m.s ? .6 : 1); }));
+      var hi = Math.max.apply(null, sp.spans.map(hiOf));
       it._lo = sp.spans[0].noStart ? sp.spans[0].s - 1 : sp.spans[0].s; it._hi = hi; it._sp = sp; cols[it.school].list.push(it);
     });
     var bars = [], o = '';
     o += '<defs><pattern id="mNoAnn" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="' + P.paper + '"/><line x1="0" y1="0" x2="0" y2="5" stroke="' + P.ink + '" stroke-width="1.2"/></pattern>' +
-      '<pattern id="mPre" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="' + P.muted + '" stroke-width="1.3" stroke-opacity=".55"/></pattern></defs>';
+      '<pattern id="mPre" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="' + P.muted + '" stroke-width="1.3" stroke-opacity=".55"/></pattern>' + scs.map(function (q) { return '<pattern id="mOpen' + q + '" width="8" height="5" patternUnits="userSpaceOnUse"><rect width="8" height="2" fill="' + C.schoolStyle(q).color + '"/></pattern>'; }).join('') + '</defs>';
     o += '<rect width="' + cwid + '" height="' + plotH + '" fill="' + P.paper + '"/>';
 
     DECS.forEach(function (dc, i) {
@@ -560,8 +620,8 @@
         var x = colX[sc] + 1 + it._lane * pitch, nm = M.byId[it.pid] ? M.byId[it.pid].name : it.pid, col = C.schoolStyle(sc).color;
         var dim = (f.current && !A.isCurrent(it.pid)) || (hl.kind && !hl.has(it.pid)), isSel = sel && sel.kind === 'person' && sel.id === it.pid;
         it._sp.spans.forEach(function (m) {
-          var s = m.noStart ? m.s - 1 : m.s, e = m.e === Infinity ? 2026.9 : m.e + (m.e === m.s ? .6 : 1), y0 = yOf(s), y1 = Math.max(y0 + 2, yOf(e));
-          o += '<rect class="fm-bar' + (isSel ? ' sel' : '') + '" data-pid="' + esc(it.pid) + '" x="' + x.toFixed(1) + '" y="' + y0.toFixed(1) + '" width="' + bw + '" height="' + (y1 - y0).toFixed(1) + '" fill="' + col + '" fill-opacity="' + (dim ? .2 : isSel ? 1 : .9) + '"' + (m.noStart || m.e === Infinity && false ? '' : '') + '><title>' + esc(nm + ' · ' + sc) + '</title></rect>';
+          var s = m.noStart ? m.s - 1 : m.s, e = hiOf(m), y0 = yOf(s), y1 = Math.max(y0 + 2, yOf(e));
+          o += '<rect class="fm-bar' + (isSel ? ' sel' : '') + '" data-pid="' + esc(it.pid) + '" x="' + x.toFixed(1) + '" y="' + y0.toFixed(1) + '" width="' + bw + '" height="' + (y1 - y0).toFixed(1) + '" fill="' + (m.open ? 'url(#mOpen' + sc + ')' : col) + '" fill-opacity="' + (dim ? .2 : isSel ? 1 : .9) + '"' + (m.open ? ' data-open="1"' : '') + '><title>' + esc(nm + ' · ' + sc + (m.open ? ' · 끝난 해 기록 없음' : '')) + '</title></rect>';
           bars.push({ pid: it.pid, x0: x, x1: x + bw, y0: y0, y1: y1 });
         });
       });
@@ -569,9 +629,9 @@
       sumTxt.push(sc + ' 막대 ' + drawn + '명' + (c.over ? ' 외 ' + c.over + '명' : '') + (c.list.length ? '(' + Math.floor(lo) + '–' + Math.ceil(hi) + ')' : ''));
     });
     flowM._evl = evLines; flowM._bars = bars; flowM._geo = { AXW: AXW, plotX1: plotX1, plotH: plotH, HEADH: HEADH };
-    var hdr = '<div class="fm-ovhead" style="padding-left:' + AXW + 'px">' + scs.map(function (sc) { var st = C.schoolStyle(sc); return '<span style="width:' + colW + 'px;margin-right:3px;border-color:' + st.color + '">' + C.glyphSvg(st.shape, 12, st.color) + ' ' + esc(sc) + ' <em>' + shownN[sc] + '</em>' + (overN[sc] ? '<b>외 ' + overN[sc] + '명</b>' : '') + '</span>'; }).join('') + '</div>';
-    var foot = '<p class="fm-foot">막대 = 재직 기간(누르면 인물 정보) · 숫자 = 막대가 있는 사람 수 · 띠 = 10년 확대 · 가로선 = 사건(누르면 이름) · 빗금 = 설립 전 · ? = 시작 미상, ≤ = 그해에는 이미 재직' + (unknownN ? ' · 연도 미상 ' + unknownN + '명은 2020년대 확대 맨 아래' : '') + '</p>';
-    flowM.innerHTML = '<div class="fm-ov">' + (hint ? '<p class="fm-hint">왼쪽 연도를 누르면 그 시기의 이름이 보입니다</p>' : '') + hdr + '<svg class="fm-ovsvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="흐름도 전체 보기, 위가 1950 아래가 2026. ' + esc(sumTxt.join(', ')) + '. 10년 띠를 누르면 확대. ?는 시작 미상, ≤는 그해에는 이미 재직" width="' + cwid + '" height="' + plotH + '" viewBox="0 0 ' + cwid + ' ' + plotH + '">' + o + '</svg>' + foot + '</div>' + railHtml(HEADH, plotH);
+    var hdr = '<div class="fm-ovhead" style="padding-left:' + AXW + 'px">' + scs.map(function (sc) { var st = C.schoolStyle(sc); return '<span class="fm-sch" data-fs="' + sc + '" role="button" tabindex="0" aria-label="' + esc(sc) + ' ' + shownN[sc] + '명, 이 학교만 확대" style="width:' + colW + 'px;margin-right:3px;border-color:' + st.color + '">' + C.glyphSvg(st.shape, 12, st.color) + ' ' + esc(sc) + ' <em>' + shownN[sc] + '</em>' + (overN[sc] ? '<b>외 ' + overN[sc] + '명</b>' : '') + '<i aria-hidden="true">›</i></span>'; }).join('') + '</div>';
+    var foot = '<p class="fm-foot">막대 = 재직 기간(누르면 인물 정보) · 점선 막대 = 끝난 해 기록 없음 · 숫자 = 막대가 있는 사람 수 · 가로선 = 사건(누르면 이름) · 빗금 = 설립 전' + (unknownN ? ' · 연도 미상 ' + unknownN + '명은 2020년대 확대 맨 아래' : '') + '</p>';
+    flowM.innerHTML = '<div class="fm-ov">' + (hint ? '<p class="fm-hint">학교나 연도를 누르면 이름이 보입니다</p>' : '') + hdr + '<svg class="fm-ovsvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="흐름도 전체 보기, 위가 1950 아래가 2026. ' + esc(sumTxt.join(', ')) + '. 10년 띠를 누르면 확대. ?는 시작 미상, ≤는 그해에는 이미 재직" width="' + cwid + '" height="' + plotH + '" viewBox="0 0 ' + cwid + ' ' + plotH + '">' + o + '</svg>' + foot + '</div>' + railHtml(HEADH, plotH);
     flowM.dataset.mode = 'overview'; flowM.dataset.bars = String(bars.length); flowM.dataset.plot = plotH + '/' + chei;
     var ovEl = flowM.querySelector('.fm-ov');
     if (wasZoom !== 0 && wasZoom != null) animIn(ovEl, 'fm-in-fade');
@@ -617,7 +677,7 @@
     flowM.addEventListener('pointercancel', function (ev) { end(ev, true); });
   }
   function render(changed) {
-    if (flowM) { var nrw = isNarrowFlow(); flowM.hidden = !nrw; if (nrw) { if (wrap) wrap.style.display = 'none'; if (A.state.fz) renderZoom(changed); else renderOverview(changed); return; } if (wrap && wrap.style.display) wrap.style.display = ''; }
+    if (flowM) { var nrw = isNarrowFlow(); flowM.hidden = !nrw; if (nrw) { if (wrap) wrap.style.display = 'none'; if (A.state.fz) renderZoom(changed); else if (A.state.sc && A.passSchool(A.state.sc)) renderSchool(); else renderOverview(changed); if (flowM.dataset.mode !== 'school') flowM._sk = ''; return; } if (wrap && wrap.style.display) wrap.style.display = ''; }
     var W = Math.max(600, Math.floor(wrap.clientWidth - 2));
     var items = buildItems();
     var f = A.state.filters;
@@ -1043,9 +1103,13 @@
       flowM = document.createElement('div'); flowM.className = 'flowm'; flowM.hidden = true; el.insertBefore(flowM, el.firstChild);
       flowM.addEventListener('click', function (e) {
         if (flowM.querySelector('.fm-toast') && !(e.target.closest && e.target.closest('.fm-ovsvg'))) hideToast();
+        var f1 = e.target.closest('[data-fs]'); if (f1) { e.stopPropagation(); A.setFlowSchool(f1.dataset.fs, A.state.sd); return; }
+        var f2 = e.target.closest('[data-fsd]'); if (f2) { e.stopPropagation(); A.setFlowSchool(A.state.sc, A.state.sd === +f2.dataset.fsd ? 0 : +f2.dataset.fsd); return; }
+        if (e.target.closest('.fs-ev')) { schoolEvTap(e); return; }
         var gb = e.target.closest('[data-fzgo]'); if (gb) { e.stopPropagation(); A.setFlowZoom(+gb.dataset.fzgo); return; }
         if (e.target.closest('.fm-ovsvg')) { overviewTap(e); }
       });
+      flowM.addEventListener('keydown', function (e) { var k = (e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('.fm-sch'); if (k) { e.preventDefault(); e.stopPropagation(); A.setFlowSchool(k.dataset.fs, 0); } });
       railBind();
       wrap = el.querySelector('#flowWrap'); headSvg = el.querySelector('#flowHead'); svg = el.querySelector('#flowSvg'); unplacedEl = el.querySelector('#flowUnplaced'); curEl = el.querySelector('#flowCur');
       el.addEventListener('click', function (e) {

@@ -283,7 +283,7 @@
   var VIEWS = ['flow', 'net', 'map'];
   var SEL_KEY = { person: 'p', concept: 'c', event: 'e', org: 'o', work: 'w' };
   var DEF_FILTERS = function () { return { schools: SCHOOLS.slice(), interp: true, conf: { A: true, B: true, C: true }, leads: false, current: false, sz: 'eq' }; };
-  var state = { view: 'flow', page: '', rt: '', ev: false, fromRt: '', sel: null, route: '', filters: DEF_FILTERS(), curList: false, nc: '', nf: false, mo: false, fz: 0 };
+  var state = { view: 'flow', page: '', rt: '', ev: false, fromRt: '', sel: null, route: '', filters: DEF_FILTERS(), curList: false, nc: '', nf: false, mo: false, fz: 0, sc: '', sd: 0 };
   var listeners = { change: [] };
   AAOS.state = state;
   AAOS.on = function (ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); };
@@ -309,6 +309,7 @@
     if (state.route) q.push('r=' + state.route);
     if (state.view === 'net' && state.nc) q.push('nc=' + encodeURIComponent(state.nc));
     if (state.view === 'net' && state.nf) q.push('nf=1');
+    if (state.view === 'flow' && !state.fz && state.sc) { q.push('sc=' + state.sc); if (state.sd) q.push('sd=' + state.sd); }
     if (state.view === 'flow' && state.fz) q.push('fz=' + state.fz);
     if (state.view === 'map' && state.mo) q.push('mo=1');
     var f = state.filters;
@@ -348,15 +349,17 @@
     var fzq = parseInt(q.get('fz'), 10), fyq = parseInt(q.get('fy'), 10);
     s.fz = 0; s.fy = 0;
     if (s.view === 'flow' && !s.page) { if (fzq >= 1950 && fzq <= 2020 && fzq % 10 === 0) s.fz = fzq; else if (fyq >= 1950 && fyq <= 2026) { s.fz = Math.floor(fyq / 10) * 10; s.fy = fyq; } }
+    s.sc = ''; s.sd = 0; var scq = q.get('sc'), sdq = parseInt(q.get('sd'), 10);
+    if (s.view === 'flow' && !s.page && !s.fz && SCHOOLS.indexOf(scq) >= 0) { s.sc = scq; if (sdq >= 1950 && sdq <= 2020 && sdq % 10 === 0) s.sd = sdq; }
     return s;
   }
-  function applyParsed(s) { state.ev = !!s.ev; state.fromRt = s.fromRt || ''; state.view = s.view; state.page = s.page; state.rt = s.rt || ''; state.sel = s.sel; state.route = s.route; state.filters = s.filters; state.curList = !!s.curList; state.nc = s.nc || ''; state.nf = !!s.nf; state.mo = !!s.mo; state.fz = s.fz || 0; }
-  function pushHash(replace) {
+  function applyParsed(s) { state.ev = !!s.ev; state.fromRt = s.fromRt || ''; state.view = s.view; state.page = s.page; state.rt = s.rt || ''; state.sel = s.sel; state.route = s.route; state.filters = s.filters; state.curList = !!s.curList; state.nc = s.nc || ''; state.nf = !!s.nf; state.mo = !!s.mo; state.fz = s.fz || 0; state.sc = s.sc || ''; state.sd = s.sd || 0; }
+  function pushHash(replace, zoom) {
     var q = serialize(), h = q ? '#' + q : '';
     if (location.hash === h) return;
-    try { (replace ? history.replaceState : history.pushState).call(history, null, '', h || (location.pathname + location.search)); } catch (e) { location.hash = h; }
+    try { (replace ? history.replaceState : history.pushState).call(history, replace ? history.state : (zoom ? { z: 1 } : null), '', h || (location.pathname + location.search)); } catch (e) { location.hash = h; }
   }
-  function onHashMove() { if (location.hash.replace(/^#/, '') !== serialize()) { var ps = parseHash(); applyParsed(ps); if (ps.fy) { AAOS.fyYear = ps.fy; fzPush = false; pushHash(true); } else if (!state.fz) fzPush = false; if (!state.sel) sheetPush = false; activateView(); emit(['page', 'view', 'sel', 'route', 'filters', 'resize']); } }
+  function onHashMove() { if (location.hash.replace(/^#/, '') !== serialize()) { var ps = parseHash(); applyParsed(ps); if (ps.fy) { AAOS.fyYear = ps.fy; pushHash(true); } if (!state.sel) sheetPush = false; activateView(); emit(['page', 'view', 'sel', 'route', 'filters', 'resize']); } }
   window.addEventListener('hashchange', onHashMove);
   window.addEventListener('popstate', onHashMove);
 
@@ -430,13 +433,21 @@
     state.page = ''; state.view = 'net'; state.nc = id; state.nf = full; pushHash(false); activateView(); emit(['ego', 'view']);
   };
 
-  var fzPush = false;
+  function zoomedHere() { try { return !!(history.state && history.state.z); } catch (e) { return false; } }
   AAOS.setFlowZoom = function (dec) {
     dec = (dec >= 1950 && dec <= 2020) ? Math.floor(dec / 10) * 10 : 0;
     if (dec === state.fz) return;
-    if (!dec) { if (fzPush) { fzPush = false; history.back(); return; } state.fz = 0; pushHash(true); emit(['fz']); return; }
-    var was = !!state.fz; state.page = ''; state.view = 'flow'; state.fz = dec;
-    if (!was) fzPush = true; pushHash(was); activateView(); emit(['fz', 'view']);
+    if (!dec) { if (zoomedHere()) { history.back(); return; } state.fz = 0; pushHash(true); emit(['fz']); return; }
+    var was = !!(state.fz || state.sc); state.page = ''; state.view = 'flow'; state.fz = dec; state.sc = ''; state.sd = 0;
+    pushHash(was, true); activateView(); emit(['fz', 'view']);
+  };
+
+  AAOS.setFlowSchool = function (sc, dec) {
+    sc = SCHOOLS.indexOf(sc) >= 0 ? sc : ''; dec = sc && dec >= 1950 && dec <= 2020 ? Math.floor(dec / 10) * 10 : 0;
+    if (sc === state.sc && dec === state.sd && !state.fz) return;
+    if (!sc) { if (zoomedHere()) { history.back(); return; } state.sc = ''; state.sd = 0; pushHash(true); emit(['fz']); return; }
+    var was = !!(state.fz || state.sc); state.page = ''; state.view = 'flow'; state.fz = 0; state.sc = sc; state.sd = dec;
+    pushHash(was, true); activateView(); emit(['fz', 'view']);
   };
 
   var moPush = false;
@@ -1406,7 +1417,7 @@
     document.addEventListener('click', function (e) { if (!e.target.closest('#searchbox')) resultsEl.classList.remove('open'); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && document.activeElement !== searchEl && state.sel) AAOS.select(null); });
     var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { updateActive(['resize']); }, 120); });
-    if (state.fz && fyLand) { var z0 = state.fz; state.fz = 0; pushHash(true); state.fz = z0; fzPush = true; pushHash(false); }
+    if (state.fz && fyLand) { var z0 = state.fz; state.fz = 0; pushHash(true); state.fz = z0; pushHash(false, true); }
     else pushHash(true);
     emit(['init']);
     try { var ui = new URLSearchParams(location.search).get('ui');
