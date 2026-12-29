@@ -3,7 +3,6 @@
   'use strict';
   var A = window.AAOS, esc = A.util.esc;
 
-
   var SITE = A.SITE = {
     operator: 'aaos 운영자',
     correction: 'aaos.archive@gmail.com',
@@ -23,6 +22,7 @@
   var regN = ((A.data && A.data.nodes) || []).filter(function (n) { return n.registration_basis; }).length;
   var routeN = ((A.data && A.data.routes) || []).length, profN = ((A.data && A.data.nodes) || []).filter(function (n) { return n.profile; }).length;
   A.CHANGELOG = [
+    { date: '2026-12-29', text: 'ETH·EPFL에서 끝난 해를 몰라 점선으로 두었던 재직 기록을 다시 조사했습니다. 11명의 끝난 해를 넣고, 그중 Meili·Markus Peter·Steinmann은 임용 연도도 바로잡았습니다. Campi와 Studer의 끝난 해는 위키백과만 근거라 확신도를 C로 두었습니다. 고침: 기관을 세운 해를 재직 시작으로 그리던 오류(Gubler의 EPFL, Botta의 USI, Roth의 ETH)를 고쳤습니다.' },
     { date: '2026-12-23', text: '폰 흐름도: 학교 이름을 누르면 그 학교만 펼쳐, 한 줄에 한 사람씩 이름과 재직 막대를 함께 보여 줍니다. 고침: 끝난 해 기록이 없는 사람의 막대가 폰에서 2026년까지 이어져 지금도 재직 중인 것처럼 보였습니다. 이제 그 학교 현직으로 확인된 사람만 이어 그리고, 나머지는 점선과 “?”로 표시하며 사망한 해를 넘기지 않습니다.' },
     { date: '2026-12-23', text: '폰 흐름도 첫 화면: 왼쪽 연도를 단추 모양으로 바꾸고, 연도를 누르면 이름이 보인다는 안내 한 줄을 넣었습니다. 한 번 확대하면 안내는 사라집니다.' },
     { date: '2026-12-23', text: '인물 ' + ((A.data && A.data.nodes) || []).filter(function (n) { return n.kind === 'person'; }).length + '명과 학습 경로 ' + routeN + '편에 고정 주소 페이지를 만들었습니다(예: /people/aldo-rossi/, /routes/1/). 인물 패널과 경로 화면에 “고정 주소 페이지” 링크가 있고, 첫 화면에 인물 목록 링크가 있습니다. 스크립트 없이도 읽히며 원문 인용은 접어 둡니다. 함께 문장도 고쳤습니다: 사무소 직원 관계는 “의 사무소에서 근무함”으로, “(으)로”는 받침에 맞게 씁니다.' },
@@ -56,7 +56,7 @@
     var iso = (A.meta && A.meta.isolated_shared) || [], pre = ((A.meta && A.meta.pre_axis) || []).filter(function (id) { return iso.indexOf(id) < 0; }), o = { cur: iso.filter(function (id) { return A.isCurrent(id); }).length, other: 0, pre: pre.length }; o.other = iso.length - o.cur + pre.length;
     return '<ul class="plain">' +
       '<li>1970–89 ETH 연보(A)에 교수로 나오는 설계·역사이론 인물은 기존 인물과의 연결이 없어도 등록한다(P6-B, 2026-12-14 사용자 결정).</li>' +
-      '<li><b>범위:</b> ETH 건축학과와 EPFL 건축학과의 공식 교수 명단에서, 건축 설계·역사이론 계열의 정교수·부교수·조교수(정년 트랙 포함)를 넣었습니다. 객원교수는 “객원”으로 표시해 포함하고, 강사·연구원·명예교수는 넣지 않았습니다. 현재 ' + c.total + '명(그중 객원 ' + c.visiting + '명)입니다.</li>' +
+      '<li><b>범위:</b> ETH 건축학과와 EPFL 건축학과의 공식 교수 명단에서, 건축 설계·역사이론 계열의 정교수·부교수·조교수(정년 트랙 포함)를 넣었습니다. 객원교수는 “객원”으로 표시해 포함하고(Lütjens·Padmanabhan은 명단이 아니라 ETH 이사회의 2026년 12월 발표가 근거), 강사·연구원·명예교수는 넣지 않았습니다. 현재 ' + c.total + '명(그중 객원 ' + c.visiting + '명)입니다.</li>' +
       '<li><b>확인일과 재확인:</b> 현직 표시는 확인일(' + esc(chk) + ') 기준이며, 매년 한 번 다시 확인합니다. 공식 명단이 직급을 적지 않은 경우(ETH)에는 직급을 추정하지 않고 명단의 직함을 그대로 보여 줍니다. 생존 인물은 공식 페이지의 직업 정보만 쓰고 사진은 쓰지 않습니다.</li>' +
       '<li><b>USI:</b> USI 멘드리시오 건축 아카데미(Accademia di architettura)의 공식 인물 디렉터리(search.usi.ch, 2026-12-14 확인)에 실린 교수 직위 32명을 같은 기준으로 판정했습니다. 설계·역사이론 계열 현직 23명(기존 인물 10명 포함)을 넣었고, 조경·구조·제작 기술·경제사·철학 계열 6명과 기존 인물과 이어지지 않은 명예교수 1명은 넣지 않았습니다. 디렉터리에는 이름과 직위만 적혀 있어 재직 시작 연도는 없습니다. 새로 넣은 인물의 계열 판정은 주로 위키백과 등 다른 출처(확신도 C)에 기댑니다.</li>' +
       '<li><b>흐름도 밖 인물(현직 ' + o.cur + '명 · 그 밖 ' + o.other + '명):</b> 다른 인물과의 직접 관계도 없고 기관·사건을 다른 인물과 공유하지도 않는 인물 ' + (o.cur + o.other - o.pre) + '명은 흐름도의 혼잡을 막고 근거 없는 선을 긋지 않기 위해 이어 그리지 않고, 상단의 “흐름도 밖 인물” 패널에 모았습니다. 여기에 연도가 적힌 재직이 모두 1950년(흐름도 연도 축의 시작) 앞에서 끝난 인물 ' + o.pre + '명도 함께 둡니다(이름 옆 글 “1950년 이전 재직”). 이들은 막대를 축 가장자리에 붙여 그리지 않고, 목록에 재직 연도를 그대로 적습니다. 인물 패널·관계망·검색에는 그대로 있습니다. 탭은 둘입니다. <b>현직 ' + o.cur + '명</b>은 공식 명단에는 있으나 이 아카이브의 기존 인물·기관과 이어진 기록이 없어 흐름도에 놓지 않은 사람이고, <b>그 밖 ' + o.other + '명</b>은 현직 표지는 없는 사람으로, 기록이 기관에만 걸려 있고 다른 인물과 공유하는 기록이 없는 사람과 1950년 이전 재직 인물입니다(재직 연도가 있으면 흐름도에도 막대로 놓이며, 패널에 “흐름도에도 표시”로 적습니다). 이름 옆 글(“관계 기록 없음”, “다른 인물과 공유하는 기록 없음” 등)은 데이터에서 판단한 이유입니다. 두 번의 클릭(탭, 이름)으로 ' + (o.cur + o.other) + '명 모두의 인물 패널에 닿습니다. 근거 없는 연결을 만들지 않는다는 방법론(§1·§4)에 따른 것이며, 기록이 늘어 연결이 생기면 다음 빌드에서 흐름도로 올라옵니다. 이름을 누르면 같은 인물 패널이 열립니다. “현직만 보기”를 켜면 흐름도에서 현직이 아닌 이름이 흐려집니다.</li>' +
@@ -81,8 +81,6 @@
     return { m: m, conf: c, interp: it, edges: E.length };
   }
   function sw(shape, color) { return A.codes.glyphSvg(shape, 14, color || 'none', color || '#171512'); }
-
-
 
   function limitsHtml() {
     var L = A.meta && A.meta.limits; if (!L) return '';
@@ -129,7 +127,6 @@
       '<footer class="site-notice" aria-label="사이트 고지">' + noticeHtml() + '</footer>' +
       '</div>';
   };
-
 
   A.aboutHtml = function () {
     var k = counts(), m = k.m;
@@ -246,7 +243,6 @@
       '</div>';
     return h;
   };
-
 
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a[data-jump]'); if (!a) return;

@@ -38,7 +38,6 @@
   var schoolOrg = {};
   M.nodes.forEach(function (n) { if (n.kind === 'org' && n.org_kind === 'school' && n.schools && n.schools.length === 1 && !n.parent) schoolOrg[n.schools[0]] = n.id; });
 
-
   function buildItems() {
     var items = [];
     M.people.forEach(function (p) {
@@ -48,8 +47,9 @@
       Object.keys(tn).forEach(function (sc) {
         if (!A.passSchool(sc)) return;
 
-        var offs = tn[sc].filter(function (s) { return !A.isObs(s.edge) && s.a != null && s.b != null; });
+        var offs = tn[sc].filter(function (s) { return s.type !== 'founded' && !A.isObs(s.edge) && s.a != null && s.b != null; });
         var segs = tn[sc].filter(function (s) {
+          if (s.type === 'founded') return false;
           if (!((s.a != null || s.b != null) && A.passConf(s.conf))) return false;
           if (A.isObs(s.edge) && s.a != null) {
             var ob = s.b != null ? s.b : s.a;
@@ -75,7 +75,6 @@
     });
     return items;
   }
-
 
   function layout(W, items, concepts, showTags) {
     var xs = function (y) { return mL + (y - Y0) / (Y1 - Y0) * (W - mL - mR); };
@@ -194,7 +193,6 @@
     return { W: W, xs: xs, bands: bands, tags: tags, total: total, byPid: byPid, axisH: axisH, evY: evY, barY: barY, concepts: concepts };
   }
 
-
   var relMap = {};
   function bez(cv, t) {
     var u = 1 - t, a = cv.a, p1 = cv.p1, p2 = cv.p2, b = cv.b;
@@ -243,8 +241,6 @@
     else { var sel = A.state.sel, o = sel && sel.id === e.source_id ? e.target : e.source_id, n = M.byId[o]; A.select(n && n.kind !== 'stub' ? n.kind : 'person', o); }
   }
 
-
-
   function curve(a, b, da, db) {
     var dx = b.x - a.x, dy = b.y - a.y, k = Math.min(70, Math.max(16, Math.sqrt(dx * dx + dy * dy) * .33)), va = DV[da], vb = DV[db];
     var p1 = { x: a.x + va[0] * k, y: a.y + va[1] * k }, p2 = { x: b.x + vb[0] * k, y: b.y + vb[1] * k };
@@ -283,7 +279,6 @@
     return o + '</defs>';
   }
 
-
   function blobSvg(id, cid, rects) {
     var st = C.conceptStyle(cid), x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     rects.forEach(function (r) { x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y); x1 = Math.max(x1, r.x + r.w); y1 = Math.max(y1, r.y + r.h); });
@@ -300,15 +295,12 @@
       '<rect x="' + bx.toFixed(1) + '" y="' + by.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" fill="url(#ring-' + cid + ')" mask="url(#gk' + id + ')" pointer-events="none"/>';
   }
 
-
   function curTag(it) {
     if (!it.cur) return '';
     var b = A.curBadge(it.pid), tx = it.x0 + it.tw + 4, ty = it.rc + 2, h = 13;
     return '<g class="flow-curtag"><title>' + esc(b ? b.label : '현직') + '</title><rect x="' + tx.toFixed(1) + '" y="' + (ty - 11).toFixed(1) + '" width="' + (CUR_MK - 6) + '" height="' + h + '" rx="6.5" fill="' + P.paper + '" stroke="' + P.ink + '" stroke-width="1" stroke-dasharray="' + (b && b.vis ? '2.5 2' : '0') + '"/>' +
       '<text class="ko" x="' + (tx + (CUR_MK - 6) / 2).toFixed(1) + '" y="' + (ty - 1.2).toFixed(1) + '" text-anchor="middle" font-size="10" font-weight="700" fill="' + P.ink + '">' + (b && b.vis ? '객원' : '현직') + '</text></g>';
   }
-
-
 
   var flowM = null, fyParam = null;
   function isNarrowFlow() { return !!(window.matchMedia && window.matchMedia('(max-width:800px)').matches); }
@@ -914,7 +906,7 @@
     var un = M.people.filter(function (p) {
       if (A.isListOnly(p.id)) return false;
       var tn = M.tenures(p.id), has = false;
-      Object.keys(tn).forEach(function (sc) { tn[sc].forEach(function (s) { if (s.a != null || s.b != null) has = true; }); });
+      Object.keys(tn).forEach(function (sc) { tn[sc].forEach(function (s) { if (s.type !== 'founded' && (s.a != null || s.b != null)) has = true; }); });
       return !has;
     });
     var lo = outPeople().length, loSp = outSplit();
@@ -933,7 +925,6 @@
       if (tb) wrap.scrollTop = Math.max(0, tb.top - HH - 4);
     }
   }
-
 
   function densityStrip(xs) {
     var d = A.meta && A.meta.density; if (!d) return '';
@@ -1005,7 +996,6 @@
       '<div><svg width="46" height="16"><rect width="46" height="16" rx="4" fill="#171512"/><rect x="2" y="2" width="20" height="12" rx="6" fill="url(#legHat)" stroke="#EE8D6C" stroke-width="1.4" stroke-dasharray="6 2.5"/><rect x="24" y="2" width="20" height="12" rx="6" fill="url(#legDot)" stroke="#BAC468" stroke-width="1.6" stroke-dasharray="0.1 3.6" stroke-linecap="round"/></svg><span><b>경향 구분(색 없이도)</b>: 빗금 + 긴 파선 윤곽 = Tendenza, 점무늬 + 짧은 점선 윤곽 = Analoge Architektur. 이름 윤곽·이름표 아이콘·막대·기간 밖 표지·관계망 고리에 같은 모양. 해석 층: 그 기간 안에 이름이 놓인 구성원만 감쌈. 이름은 기간 안에 걸치는 재직이면 기간 시작 지점에 놓임</span></div>';
   }
 
-
   function curUnits(p, sc) {
     var out = [];
     M.edgesOf(p.id).forEach(function (e) {
@@ -1024,7 +1014,7 @@
   function onFlowNow(p) {
     if (A.isListOnly(p.id) || A.isPreAxis(p.id)) return false;
     var tn = M.tenures(p.id), has = false;
-    Object.keys(tn).forEach(function (sc) { tn[sc].forEach(function (x) { if (x.a != null || x.b != null) has = true; }); });
+    Object.keys(tn).forEach(function (sc) { tn[sc].forEach(function (x) { if (x.type !== 'founded' && (x.a != null || x.b != null)) has = true; }); });
     return has;
   }
   function curRow(p, sc, tab) {
@@ -1063,7 +1053,7 @@
       return '<button type="button" role="tab" class="cl-tab" data-cltab="' + t[0] + '" aria-selected="' + (clTab === t[0]) + '">' + t[1] + ' <b>' + t[2] + '</b></button>';
     }).join('');
     curEl.querySelector('#clNote').innerHTML = clTab === 'cur'
-      ? '공식 교수 명단 기준 현직 중, 다른 인물과 이어진 기록이 없어 흐름도에 놓지 않은 ' + sp.cur.length + '명입니다. 확인일 ' + esc((cc.checked || []).join(', ') || '미기재') + ' · 매년 다시 확인합니다. ETH·EPFL은 학교 공식 교수 명단, USI는 공식 인물 디렉터리 기준입니다. 이름 옆 글은 흐름도 밖에 있는 이유입니다. <button type="button" class="linkbtn" data-helplink="about:a12">설명 보기 →</button>'
+      ? '공식 교수 명단 기준 현직 중, 다른 인물과 이어진 기록이 없어 흐름도에 놓지 않은 ' + sp.cur.length + '명입니다. 확인일 ' + esc((cc.checked || []).join(', ') || '미기재') + ' · 매년 다시 확인합니다. ETH·EPFL은 학교 공식 교수 명단(일부 객원은 ETH 이사회 발표), USI는 공식 인물 디렉터리 기준입니다. 이름 옆 글은 흐름도 밖에 있는 이유입니다. <button type="button" class="linkbtn" data-helplink="about:a12">설명 보기 →</button>'
       : '현직 표지는 없는 사람 중, 다른 인물과 이어진 기록을 공유하지 않는 사람과 연도가 적힌 재직이 모두 흐름도 연도 축의 시작(1950년) 앞에서 끝난 사람 ' + sp.other.length + '명입니다. 1950년 이전 재직 인물은 막대를 그리지 않고 이 목록에 재직 연도와 함께 둡니다(인물 패널·관계망·검색에는 그대로 있음). 그 밖에는 재직 연도가 있으면 흐름도에도 막대로 놓이고(“흐름도에도 표시”), 이 목록은 그 사람에게 닿는 길을 하나 더 둔 것입니다. 이름 옆 글은 흐름도 밖에 있는 이유입니다. <button type="button" class="linkbtn" data-helplink="about:a12">설명 보기 →</button>';
     C.schools.concat(Object.keys(groups).filter(function (k) { return C.schools.indexOf(k) < 0; })).forEach(function (sc) {
       var list = groups[sc]; if (!list) return;

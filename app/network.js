@@ -17,7 +17,6 @@
   var DBG = /(^|[#&])netdbg=1/.test(location.hash);
   netzOn = isFinite(NETZ) && NETZ > 0; if (QS.get('netego') === '0') egoOn = false;
 
-
   if (!A.relLabelShort) (function () {
     function sur(id) { var n = M.byId[id], nm = n ? String(n.name || id) : String(id); return A.nameSplit ? A.nameSplit(nm).sur : nm.trim().split(/\s+/).pop(); }
 
@@ -46,7 +45,6 @@
     };
   })();
 
-
   function el(n, a, par) { var e = document.createElementNS(NS, n); for (var k in a) if (a[k] != null) e.setAttribute(k, a[k]); if (par) par.appendChild(e); return e; }
   function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; }
   function isPersonNode(n) { return n && (n.kind === 'person' || n.kind === 'stub'); }
@@ -54,11 +52,9 @@
   function lw(n) { return label(n).length * C.nameSize(n.id).px * 0.52 + 4; }
   function rOf(n) { return C.nameSize(n.id).px * 0.34 + 1.5; }
 
-
   var NET_EDGES = M.edges.filter(function (e) { return isPersonNode(M.byId[e.source_id]) && isPersonNode(M.byId[e.target]) && e.source_id !== e.target; });
   var ADJ = {};
   NET_EDGES.forEach(function (e) { (ADJ[e.source_id] = ADJ[e.source_id] || []).push(e); (ADJ[e.target] = ADJ[e.target] || []).push(e); });
-
 
   var RING0 = 4.5, RING_STEP = 3.6, RING_MAX = RING0 + RING_STEP * 2;
   var CONCEPT_SLOT = null;
@@ -81,7 +77,6 @@
     });
     return bad;
   }
-
 
   var ANCH = { ETH: [0.20, 0.50], EPFL: [0.80, 0.20], USI: [0.78, 0.86] };
   function anchorOf(n) {
@@ -205,7 +200,6 @@
     return (egoCache[pid] = layout(ids, es, { center: pid, rep: 14000, len: 200, anchor: 0.004 }));
   }
 
-
   function labFs(ns, z) { return ns.px / Math.max(1, Math.pow(z, 0.8)) * (root && root.clientWidth <= 800 ? 1.55 : 1); }
   var TOP3 = null;
   function top3() {
@@ -251,7 +245,6 @@
     });
     return out;
   }
-
 
   function hull2(pts) {
     pts = pts.slice().sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
@@ -300,7 +293,6 @@
     return texts;
   }
 
-
   function focusOn(L, vis, W, H, ids, kmax, kmin) {
     var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, c = 0;
     ids.forEach(function (id) { var p = L.pos[id]; if (!p || !vis[id]) return; c++; x0 = Math.min(x0, p.x - p.r); y0 = Math.min(y0, p.y - p.r); x1 = Math.max(x1, p.x + p.r + p.w); y1 = Math.max(y1, p.y + p.r); });
@@ -310,7 +302,6 @@
     k = Math.max(view.kfit * kmin, Math.min(view.kfit * kmax, k));
     view.k = k; view.x = W / 2 - (x0 + x1) / 2 * k; view.y = H / 2 + 14 - (y0 + y1) / 2 * k; return true;
   }
-
 
   function mode(st) {
     var s = st.sel;
@@ -555,9 +546,7 @@
     svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
     applyView();
 
-
     var gReg = el('g', { 'class': 'net-regions', 'aria-hidden': 'true' }, world), gHull = el('g', { 'class': 'net-hulls' }, world), gEdge = el('g', { 'class': 'net-edges' }, world), gNode = el('g', { 'class': 'net-nodes' }, world), gLab = el('g', { 'class': 'net-labs' }, world);
-
 
     var pair = {}, edges = L.edges.filter(function (e) { return vis[e.source_id] && vis[e.target] && A.passEdge(e); });
     var edgeEls = [], relC = [], arrowBoxes = [];
@@ -584,7 +573,6 @@
       if (selId && (e.source_id === selId || e.target === selId)) relC.push({ e: e, sx: sx, sy: sy, cx: cx, cy: cy, ex: ex, ey: ey });
     });
 
-
     var nHull = 0, rings = [], slotsMap = conceptSlots(), memSet = {};
     if (f.interp) {
       conceptsMembers().forEach(function (g) { var m = {}; g.ids.forEach(function (id) { m[id] = 1; }); memSet[g.c.id] = m; });
@@ -603,7 +591,6 @@
         return '<button type="button" class="net-key ' + (st2.pattern === 'diag' ? 'kd' : 'kp') + (sel && sel.kind === 'concept' && sel.id === g.c.id ? ' on' : '') + '" data-c="' + g.c.id + '" title="' + String(why).replace(/"/g, '&quot;') + '" style="--kc:' + st2.color + '">' + swatch(g.c.id) + g.c.name + '</button>';
       }).join('');
     } else keysEl.innerHTML = '';
-
 
     var nN = 0, regTexts = [], obst = arrowBoxes.map(function (b) { return b.slice(); });
     if (regOn && md === 'all') regTexts = drawRegions(L, vis, z, gReg, [(4 - view.x) / view.k, (4 - view.y) / view.k, (W - 4 - view.x) / view.k, (H - 4 - view.y) / view.k], W < 800); else { root.setAttribute('data-school-regions', '0'); root.setAttribute('data-school-intruders', '0'); }
@@ -630,7 +617,6 @@
       }
       g._lab = lab; nN++;
     });
-
 
     var ovl = (function () {
       var items = [];
@@ -741,7 +727,6 @@
   }
   function applyView() { world.setAttribute('transform', 'translate(' + view.x.toFixed(1) + ',' + view.y.toFixed(1) + ') scale(' + view.k.toFixed(4) + ')'); }
 
-
   function hover(id) {
     if (hovered === id) return; hovered = id;
     var nb = null;
@@ -756,7 +741,6 @@
     var wx = (fx - view.x) / view.k, wy = (fy - view.y) / view.k;
     view.k = k2; view.x = fx - wx * k2; view.y = fy - wy * k2; render([]);
   }
-
 
   function swatch(cid, w, h) {
     var st = C.conceptStyle(cid), id = 'sw' + Math.random().toString(36).slice(2, 7); w = w || 22; h = h || 14;
@@ -773,7 +757,6 @@
       '<div><span>같은 사무소를 거침 = 인물을 골랐을 때 그림 아래에 따로 나오는 목록. 같은 사무소에 각자의 기록이 있다는 뜻이며 관계선·관계 수에 넣지 않음</span></div>' +
       '<div><span>배치는 힘 계산(결정론적). 같은 학교끼리 모이고 관계선이 이름을 당긴다. <b>거리·위치는 의미 없음</b>. 휠 = 확대, 끌기 = 이동. 이름 라벨은 큰 이름 위주, 확대하면 겹치지 않는 범위에서 더 보임. 이름을 고르면(검색 포함) 그 인물과 이웃으로 이동·확대</span></div>';
   }
-
 
   A.registerView('net', {
     mount: function (el0) {
