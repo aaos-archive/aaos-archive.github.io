@@ -22,7 +22,7 @@
   var regN = ((A.data && A.data.nodes) || []).filter(function (n) { return n.registration_basis; }).length;
   var routeN = ((A.data && A.data.routes) || []).length, profN = ((A.data && A.data.nodes) || []).filter(function (n) { return n.profile; }).length;
   A.CHANGELOG = [
-    { date: '2026-12-30', text: 'ETH의 역대 교수 명단(ETHistory, ETH 웹 보관소 사본)과 대조해 ETH 교수 11명의 기록을 고쳤습니다. A. H. Steiner, Roth, Werner M. Moser, Waltenspühl, Custer, Camenzind, Jaray는 시작 연도를 새로 넣었고, 그중 Steiner와 Moser는 끝난 해도 넣었습니다. Campi, Studer, Henz, Ruchat-Roncati는 ETH 자료로 확인되어 확신도를 A로 올렸습니다. Roth의 끝난 해는 ETH 명단이 1970년, gta가 1971년으로 달라 명단을 따르고 둘 다 적었습니다.' },
+    { date: '2026-12-30', text: 'ETH의 역대 교수 명단(ETHistory, ETH 웹 보관소 사본)과 대조해 ETH 교수 11명의 기록을 고쳤습니다. A. H. Steiner, Roth, Werner M. Moser, Waltenspühl, Custer, Camenzind, Jaray는 시작 연도를 새로 넣었고, 그중 Steiner와 Moser는 끝난 해도 넣었습니다. Campi, Studer, Henz, Ruchat-Roncati는 ETH 자료로 확인되어 확신도를 A로 올렸습니다. Roth의 끝난 해는 ETH 명단이 1970년, gta가 1971년으로 달라 명단을 따르고 둘 다 적었습니다. 이어서 Hofer의 끝난 해를 1980년에서 1979년으로 고치고, Inès Lamunière의 ETH 조교수 경력(1992–93)을 더했습니다.' },
     { date: '2026-12-29', text: 'ETH·EPFL에서 끝난 해를 몰라 점선으로 두었던 재직 기록을 다시 조사했습니다. 11명의 끝난 해를 넣고, 그중 Meili·Markus Peter·Steinmann은 임용 연도도 바로잡았습니다. Campi와 Studer의 끝난 해는 위키백과만 근거라 확신도를 C로 두었습니다. 고침: 기관을 세운 해를 재직 시작으로 그리던 오류(Gubler의 EPFL, Botta의 USI, Roth의 ETH)를 고쳤습니다.' },
     { date: '2026-12-23', text: '폰 흐름도: 학교 이름을 누르면 그 학교만 펼쳐, 한 줄에 한 사람씩 이름과 재직 막대를 함께 보여 줍니다. 고침: 끝난 해 기록이 없는 사람의 막대가 폰에서 2026년까지 이어져 지금도 재직 중인 것처럼 보였습니다. 이제 그 학교 현직으로 확인된 사람만 이어 그리고, 나머지는 점선과 “?”로 표시하며 사망한 해를 넘기지 않습니다.' },
     { date: '2026-12-23', text: '폰 흐름도 첫 화면: 왼쪽 연도를 단추 모양으로 바꾸고, 연도를 누르면 이름이 보인다는 안내 한 줄을 넣었습니다. 한 번 확대하면 안내는 사라집니다.' },
