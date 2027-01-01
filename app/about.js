@@ -22,6 +22,7 @@
   var regN = ((A.data && A.data.nodes) || []).filter(function (n) { return n.registration_basis && !/^P13/.test(n.registration_basis); }).length, reg13 = ((A.data && A.data.nodes) || []).filter(function (n) { return /^P13/.test(n.registration_basis || ''); }).length;
   var routeN = ((A.data && A.data.routes) || []).length, profN = ((A.data && A.data.nodes) || []).filter(function (n) { return n.profile; }).length;
   A.CHANGELOG = [
+    { date: '2027-01-01', text: '폰 화면을 고쳤습니다. 관계망은 배운 사람(위)·고른 사람(가운데)·가르친 사람(아래)을 선으로 잇고 카드에 관계를 적습니다. 지나온 길을 보여 줍니다. 인물 창은 손가락을 따라 움직이고, 끝까지 내려도 이름 줄이 남아 다시 올릴 수 있습니다. 학습 경로와 방법론은 아래 “소개” 탭에 모았습니다.' },
     { date: '2027-01-01', text: '화면을 쓰기 쉽게 고쳤습니다. 인물 카드를 “누구에게 배웠나 / 누구를 가르쳤나 / 함께 일한 사람 / 재직”으로 묶고 원문 인용은 접었습니다. 폰에서는 카드가 반 높이로 열려 뒤의 그림과 아래 탭이 함께 보입니다. PC 위쪽 단추는 학교와 연도만 남기고 나머지는 “더 보기”에 넣었으며, 연도를 고르면 그 10년에 재직 기록이 있는 이름이 또렷해집니다. 관계망과 학습 경로에 한글 이름을 함께 적었고, 학습 경로 글 속의 이름을 누르면 인물 카드가 열립니다.' },
     { date: '2027-01-01', text: 'ETH의 역대 교수 명단(ETHistory)에서 1970년 이후의 설계·시공·역사·조경 교수 ' + reg13 + '명을 새로 넣었습니다. 퇴임 연도를 공식 자료에서 찾지 못한 사람은 비워 두었습니다.' },
     { date: '2026-12-30', text: 'ETH의 역대 교수 명단(ETHistory, ETH 웹 보관소 사본)과 대조해 ETH 교수 11명의 기록을 고쳤습니다. A. H. Steiner, Roth, Werner M. Moser, Waltenspühl, Custer, Camenzind, Jaray는 시작 연도를 새로 넣었고, 그중 Steiner와 Moser는 끝난 해도 넣었습니다. Campi, Studer, Henz, Ruchat-Roncati는 ETH 자료로 확인되어 확신도를 A로 올렸습니다. Roth의 끝난 해는 ETH 명단이 1970년, gta가 1971년으로 달라 명단을 따르고 둘 다 적었습니다. 이어서 Hofer의 끝난 해를 1980년에서 1979년으로 고치고, Inès Lamunière의 ETH 조교수 경력(1992–93)을 더했습니다.' },
@@ -137,7 +138,7 @@
     var cf = ['A', 'B', 'C'].map(function (c) { return c + ' ' + k.conf[c] + '건'; }).join(' · ');
     var h = '<div class="pg pg-about">' +
       '<h2 tabindex="-1">방법론</h2>' +
-      '<p class="lead">이 화면이 무엇을 어떤 기준으로 그리는지, 어디까지가 사실이고 어디부터가 해석인지, 무엇이 비어 있는지를 적습니다. 아래 문장은 모두 프로젝트 문서에서 가져왔고, 문단마다 근거 문서를 HTML 주석으로 달았습니다.</p>' +
+      '<p class="lead">이 화면이 무엇을 어떤 기준으로 그리는지, 어디까지가 사실이고 어디부터가 해석인지, 무엇이 비어 있는지를 적습니다. 아래 문장은 모두 프로젝트 문서에서 가져왔습니다.</p>' +
       '<nav class="toc" aria-label="이 페이지의 차례"><a href="#" data-jump="a1">원칙</a> · <a href="#" data-jump="a2">수록 기준</a> · <a href="#" data-jump="a3">확신도</a> · <a href="#" data-jump="a4">사실과 해석</a> · <a href="#" data-jump="a5">날짜 근거</a> · <a href="#" data-jump="a6">출처와 인용</a> · <a href="#" data-jump="a7">저작권</a> · <a href="#" data-jump="a8">공개·내부 메모</a> · <a href="#" data-jump="a9">표기</a> · <a href="#" data-jump="a10">한계</a> · <a href="#" data-jump="a11">자료 출처와 이용 조건</a> · <a href="#" data-jump="a12">현직 교수층</a> · <a href="#" data-jump="a13">사이트 고지</a> · <a href="#" data-jump="a14">변경 기록</a></nav>' +
 
       '<section id="a1"><h3>1. 원칙</h3>' +

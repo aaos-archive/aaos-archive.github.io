@@ -363,6 +363,7 @@
     if (kind == null || id == null) state.sel = null;
     else { if (!kindOfId(id)) return; state.sel = { kind: kind === 'stub' ? 'person' : kind, id: id }; }
     if (state.sel && !hadSel) sheetPush = true; if (!state.sel) sheetPush = false;
+    if (!hadSel || sheetSt === 'min') sheetSt = 'half';
     pushHash(false); emit(['sel']);
     if (state.sel) scrollToPanel();
   };
@@ -1153,16 +1154,21 @@
       '<p class="note">인물 ' + meta.people_count + '명 · 관계 ' + meta.relations_merged + '건 · 작품 ' + meta.works_count + '건 · 사건 ' + meta.event_count + '개 · 경향 ' + tendencies.length + '개</p>';
   }
 
-  var sheetFull = false;
-  function setSheetFull(on) {
-    sheetFull = !!on; document.body.classList.toggle('sheet-full', sheetFull && !!state.sel && isMobile());
-    var b = panelEl.querySelector('.ssize'); if (b) { b.textContent = sheetFull ? '작게 보기' : '크게 보기'; b.setAttribute('aria-pressed', String(sheetFull)); }
+  var sheetSt = 'half', SHEET_BTN = { full: '작게 보기', half: '크게 보기', min: '올리기' }, idleT = 0;
+  function sheetClasses() {
+    var on = !!state.sel && isMobile(), c = document.body.classList;
+    c.toggle('sheet-open', on); c.toggle('sheet-full', on && sheetSt === 'full'); c.toggle('sheet-min', on && sheetSt === 'min');
+  }
+  function setSheet(st) {
+    sheetSt = st; sheetClasses();
+    var b = panelEl.querySelector('.ssize'); if (b) b.textContent = SHEET_BTN[st];
+    sheetReveal();
   }
 
   function sheetReveal() {
     var v = document.getElementById('view-' + state.view), fm = v && v.querySelector('.flowm'); if (!v) return;
     if (fm) fm.style.transform = '';
-    if (!state.sel || state.page || !isMobile() || sheetFull) return;
+    if (!state.sel || state.page || !isMobile() || sheetSt !== 'half') return;
     var q = (window.CSS && CSS.escape) ? CSS.escape(state.sel.id) : state.sel.id, el = v.querySelector('[data-pid="' + q + '"]'); if (!el) return;
     var r = el.getBoundingClientRect(), top = document.getElementById('viewhost').getBoundingClientRect().top, lim = window.innerHeight * .46 - 24; if (!r.width || r.top + 30 < lim) return;
     var need = Math.round(r.top - (top + (lim - top) * .6));
@@ -1170,13 +1176,38 @@
     if (fm) fm.style.transform = 'translateY(' + (-need) + 'px)';
   }
   function bindSheet() {
-    var y0 = null, dy = 0;
-    panelEl.addEventListener('touchstart', function (e) { y0 = e.target.closest('.shead') && e.touches.length === 1 ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
-    panelEl.addEventListener('touchmove', function (e) { if (y0 != null) dy = e.touches[0].clientY - y0; }, { passive: true });
-    panelEl.addEventListener('touchend', function () { if (y0 == null) return; y0 = null; if (dy < -36) setSheetFull(true); else if (dy > 36) { if (sheetFull) setSheetFull(false); else closeSheet(); } });
+    var ORD = ['full', 'half', 'min'], g = null;
+    function off(st) { return st === 'full' ? 0 : st === 'half' ? window.innerHeight * .46 : panelEl.offsetHeight - 62; }
+    panelEl.addEventListener('touchstart', function (e) {
+      if (g && g.on) { panelEl.classList.remove('drag'); panelEl.style.transform = ''; }
+      g = null; if (!isMobile() || !state.sel || e.touches.length !== 1) return;
+      var t = e.touches[0]; g = { x: t.clientX, y: t.clientY, head: !!e.target.closest('.shead'), top: panelEl.scrollTop <= 0, on: false, pts: [] };
+    }, { passive: true });
+    panelEl.addEventListener('touchmove', function (e) {
+      if (!g || e.touches.length !== 1) return;
+      var t = e.touches[0], dy = t.clientY - g.y, dx = t.clientX - g.x;
+      if (!g.on) {
+        if (Math.abs(dy) < 7 && Math.abs(dx) < 7) return;
+        if (!(g.head || (g.top && dy > 0 && dy > Math.abs(dx)))) { g = null; return; }
+        g.on = true; g.y = t.clientY; dy = 0; g.base = off(sheetSt); g.max = off('min'); panelEl.classList.add('drag');
+      }
+      if (e.cancelable) e.preventDefault();
+      g.now = Math.max(0, Math.min(g.max, g.base + dy)); g.pts.push([e.timeStamp, t.clientY]); if (g.pts.length > 6) g.pts.shift();
+      panelEl.style.transform = 'translate3d(0,' + g.now + 'px,0)';
+    }, { passive: false });
+    function end(e) {
+      var q = g; g = null; if (!q || !q.on) return;
+      var a = q.pts[0], b = q.pts[q.pts.length - 1], dt = b[0] - a[0], v = dt > 0 && e.timeStamp - b[0] < 90 ? (b[1] - a[1]) / dt : 0, st, mv = q.now - q.base;
+      if (Math.abs(v) <= .45 && Math.abs(mv) > 48 && Math.abs(off(sheetSt) - q.now) < 200) v = mv;
+      if (Math.abs(v) > .45) { st = v < 0 ? 'full' : 'min'; for (var i = 0; i < 3; i++) { var o = off(ORD[v < 0 ? 2 - i : i]); if (v < 0 ? o < q.now - 4 : o > q.now + 4) { st = ORD[v < 0 ? 2 - i : i]; break; } } }
+      else st = ORD.slice().sort(function (m, n) { return Math.abs(off(m) - q.now) - Math.abs(off(n) - q.now); })[0];
+      panelEl.classList.remove('drag'); setSheet(st); panelEl.style.transform = '';
+    }
+    panelEl.addEventListener('touchend', end); panelEl.addEventListener('touchcancel', end);
   }
   function renderPanel() {
-    var s = state.sel, h;
+    var s = state.sel, h; clearTimeout(idleT);
+    if (!s && isMobile() && document.body.classList.contains('sheet-open')) { sheetSt = 'half'; sheetClasses(); sheetReveal(); idleT = setTimeout(function () { if (!state.sel) renderPanel(); }, 300); return; }
     if (!s) h = idlePanel();
     else if (s.kind === 'work') h = workPanel(workById[s.id]);
     else {
@@ -1184,10 +1215,11 @@
       h = n.kind === 'person' ? personPanel(n) : n.kind === 'stub' ? stubPanel(n) : n.kind === 'org' ? orgPanel(n) : n.kind === 'event' ? eventPanel(n) : n.kind === 'concept' ? conceptPanel(n) : head(n);
     }
     if (s && state.fromRt && AAOS.routeLabel) h = '<button type="button" class="rtback" data-rt="' + esc(state.fromRt) + '">← ' + esc(AAOS.routeLabel(state.fromRt)) + '로 돌아가기</button>' + h;
-    if (s) h = '<div class="shead"><span class="sgrip" aria-hidden="true"></span><button type="button" class="ssize" data-ssize aria-pressed="' + sheetFull + '">' + (sheetFull ? '작게 보기' : '크게 보기') + '</button><button type="button" class="backflow" data-backflow>닫기</button></div>' + h;
+    if (s) h = '<div class="shead"><span class="sgrip" aria-hidden="true"></span><b class="sname"></b><button type="button" class="ssize" data-ssize>' + SHEET_BTN[sheetSt] + '</button><button type="button" class="backflow" data-backflow>닫기</button></div>' + h;
     panelEl.innerHTML = h; panelEl.scrollTop = 0;
-    if (!s) sheetFull = false;
-    document.body.classList.toggle('sheet-open', !!s && isMobile()); document.body.classList.toggle('sheet-full', !!s && isMobile() && sheetFull);
+    var snm = panelEl.querySelector('.sname'), sh2 = panelEl.querySelector('h2'); if (snm && sh2) snm.textContent = sh2.textContent;
+    if (!s) sheetSt = 'half';
+    sheetClasses();
     if (isMobile()) setTimeout(sheetReveal, 30);
     var pd = panelEl.querySelector('details.pdetails'); if (pd && secOpenMap.det) pd.open = true;
   }
@@ -1241,9 +1273,8 @@
     var f = state.filters;
     document.querySelectorAll('#tabs button').forEach(function (b) { b.setAttribute('aria-selected', !state.page && b.dataset.view === state.view ? 'true' : 'false'); });
     document.querySelectorAll('#tabbar button[data-view]').forEach(function (b) { b.setAttribute('aria-selected', !state.page && b.dataset.view === state.view ? 'true' : 'false'); });
-    var tr = document.querySelector('#tabbar [data-tbpage]'); if (tr) tr.setAttribute('aria-selected', state.page === 'route' ? 'true' : 'false');
-    (function () { var tb = document.getElementById('tabbar'); if (!tb) return; var bs = tb.querySelectorAll('button'), ind = tb.querySelector('.tb-ind'), k = -1; for (var i = 0; i < bs.length; i++) if (bs[i].getAttribute('aria-selected') === 'true' || (bs[i].id === 'tbmore' && state.page === 'about')) k = i; if (ind) { ind.style.opacity = k < 0 ? '0' : '1'; if (k >= 0) ind.style.transform = 'translateX(' + (k * 100) + '%)'; } })();
-    var tm = document.getElementById('tbmore'); if (tm) tm.setAttribute('aria-selected', state.page === 'about' ? 'true' : 'false');
+    var tr = document.querySelector('#tabbar [data-tbpage]'); if (tr) tr.setAttribute('aria-selected', state.page ? 'true' : 'false');
+    (function () { var tb = document.getElementById('tabbar'); if (!tb) return; var bs = tb.querySelectorAll('button'), ind = tb.querySelector('.tb-ind'), k = -1; for (var i = 0; i < bs.length; i++) if (bs[i].getAttribute('aria-selected') === 'true') k = i; if (ind) { ind.style.opacity = k < 0 ? '0' : '1'; if (k >= 0) ind.style.transform = 'translateX(' + (k * 100) + '%)'; } })();
     document.querySelectorAll('#pagebtns button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.page === state.page ? 'true' : 'false'); });
     document.body.classList.toggle('on-page', !!state.page);
     (function () {
@@ -1278,7 +1309,8 @@
     if (pageEl.dataset.page === pkey) return;
     pageEl.dataset.page = pkey;
     var fn = state.page === 'about' ? AAOS.aboutHtml : state.page === 'route' ? function () { return AAOS.routeHtml(state.rt); } : AAOS.introHtml;
-    pageEl.innerHTML = fn ? fn() : '<p>안내 쪽을 불러오지 못했습니다.</p>';
+    var nav = '<nav class="pgnav" aria-label="소개 안의 쪽">' + [['intro', '소개'], ['route', '학습 경로'], ['about', '방법론']].map(function (x) { return '<button type="button" data-showpage="' + x[0] + '"' + (x[0] === state.page ? ' aria-current="page"' : '') + '>' + x[1] + '</button>'; }).join('') + '</nav>';
+    pageEl.innerHTML = nav + (fn ? fn() : '<p>안내 쪽을 불러오지 못했습니다.</p>');
   }
   var descLegendShown = false;
   function renderLegend() {
@@ -1374,28 +1406,25 @@
     var ps0 = parseHash(); applyParsed(ps0); if (ps0.fy) { AAOS.fyYear = ps0.fy; var fyLand = true; }
     activateView();
 
-    document.getElementById('pagebtns').addEventListener('click', function (e) { var b = e.target.closest('button[data-page]'); if (b) { document.body.classList.remove('more-open'); document.getElementById('moretog').setAttribute('aria-expanded', 'false'); AAOS.showPage(b.dataset.page === state.page ? '' : b.dataset.page); } });
+    document.getElementById('pagebtns').addEventListener('click', function (e) { var b = e.target.closest('button[data-page]'); if (b) { AAOS.showPage(b.dataset.page === state.page ? '' : b.dataset.page); } });
 
     document.getElementById('tabbar').addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
-      if (b.id === 'tbmore') { var on = !document.body.classList.contains('more-open'); document.body.classList.toggle('more-open', on); b.setAttribute('aria-expanded', String(on)); return; }
-      document.body.classList.remove('more-open', 'search-open'); document.getElementById('tbmore').setAttribute('aria-expanded', 'false');
+      document.body.classList.remove('search-open'); document.getElementById('srchtog').setAttribute('aria-expanded', 'false');
       if (b.dataset.view) AAOS.setView(b.dataset.view);
-      else if (b.dataset.tbpage) { if (state.page !== 'route' || state.rt) AAOS.openRoute(''); }
+      else if (b.dataset.tbpage) AAOS.showPage('intro');
     });
-    document.addEventListener('click', function (e) { if (document.body.classList.contains('more-open') && !e.target.closest('#pagebtns, #tbmore')) { document.body.classList.remove('more-open'); document.getElementById('tbmore').setAttribute('aria-expanded', 'false'); } });
 
-    [['srchtog', 'search-open', 'moretog', 'more-open'], ['moretog', 'more-open', 'srchtog', 'search-open'], ['filtog', 'filt-open']].forEach(function (c) {
+    [['srchtog', 'search-open'], ['filtog', 'filt-open']].forEach(function (c) {
       document.getElementById(c[0]).addEventListener('click', function () {
         var on = !document.body.classList.contains(c[1]); document.body.classList.toggle(c[1], on); this.setAttribute('aria-expanded', String(on));
-        if (on && c[2]) { document.body.classList.remove(c[3]); document.getElementById(c[2]).setAttribute('aria-expanded', 'false'); }
         if (c[0] === 'srchtog' && on) searchEl.focus();
       });
     });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { document.body.classList.remove('more-open', 'search-open'); ['moretog', 'srchtog'].forEach(function (i) { document.getElementById(i).setAttribute('aria-expanded', 'false'); }); } });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { document.body.classList.remove('search-open'); document.getElementById('srchtog').setAttribute('aria-expanded', 'false'); } });
     pageEl.addEventListener('click', function (e) {
       var en = e.target.closest('[data-enter]'); if (en) { var p = en.dataset.enter.split(':'); AAOS.enter(p[0], p[1] || ''); return; }
-      var pg = e.target.closest('[data-showpage]'); if (pg) { AAOS.showPage(pg.dataset.showpage); return; }
+      var pg = e.target.closest('[data-showpage]'); if (pg) { if (pg.dataset.showpage === 'route') AAOS.openRoute(''); else AAOS.showPage(pg.dataset.showpage); return; }
       var a = e.target.closest('[data-sel]'); if (a) { var q = a.dataset.sel.split(/:(.+)/), fr = state.page === 'route' ? state.rt : ''; AAOS.enter(state.view, ''); AAOS.select(q[0], q[1]); if (fr) { state.fromRt = fr; pushHash(true); renderPanel(); } }
     });
     document.getElementById('tabs').addEventListener('click', function (e) { var b = e.target.closest('button[data-view]'); if (b) AAOS.setView(b.dataset.view); });
@@ -1423,8 +1452,9 @@
       var sm0 = e.target.closest('summary');
       if (sm0 && sm0.parentNode.tagName === 'DETAILS') { var dd = sm0.parentNode, sk = dd.dataset.sec || (dd.classList.contains('pdetails') ? 'det' : ''); if (sk) secOpenMap[sk] = !dd.open; return; }
       var a = e.target.closest('[data-sel]'); if (a) { var p = a.dataset.sel.split(/:(.+)/); AAOS.select(p[0], p[1]); return; }
-      if (e.target.closest('[data-ssize]')) { setSheetFull(!sheetFull); return; }
+      if (e.target.closest('[data-ssize]')) { setSheet(sheetSt === 'half' ? 'full' : 'half'); return; }
       if (e.target.closest('[data-backflow]')) { if (isMobile()) closeSheet(); else backToView(); return; }
+      if (sheetSt === 'min' && isMobile() && e.target.closest('.shead')) { setSheet('half'); return; }
       if (e.target.closest('[data-close]')) { if (isMobile()) closeSheet(); else AAOS.select(null); return; }
       var sm = e.target.closest('[data-showmap]'); if (sm) { AAOS.select('work', sm.dataset.showmap); AAOS.setView('map'); if (AAOS.mapFocus) AAOS.mapFocus(sm.dataset.showmap); return; }
       var aw = e.target.closest('[data-allworks]'); if (aw) { var wb = aw.previousElementSibling; wb.hidden = !wb.hidden; aw.textContent = wb.hidden ? '모두 보기 (+' + aw.dataset.allworks + ')' : '접기'; return; }
@@ -1473,8 +1503,7 @@
     else pushHash(true);
     emit(['init']);
     try { var ui = new URLSearchParams(location.search).get('ui');
-      if (ui === 'filt') { document.body.classList.add('filt-open'); document.getElementById('filtog').setAttribute('aria-expanded', 'true'); }
-      if (ui === 'more') { document.body.classList.add('more-open'); document.getElementById('tbmore').setAttribute('aria-expanded', 'true'); } } catch (e) {}
+      if (ui === 'filt') { document.body.classList.add('filt-open'); document.getElementById('filtog').setAttribute('aria-expanded', 'true'); } } catch (e) {}
     if (state.sel && !state.page) { scrollToPanel(); setTimeout(scrollToPanel, 350); }
   };
 })();

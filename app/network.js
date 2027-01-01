@@ -351,7 +351,41 @@
     });
   }
 
-  var EGO_UP = { assistant_of: 1, diploma_under: 1, studied_with: 1, worked_at: 1 };
+  var EGO_UP = { assistant_of: 1, diploma_under: 1, phd_under: 1, studied_with: 1, worked_at: 1 };
+
+  var EGO_ROLE = { assistant_of: ['조교로 일한 교수', '조교'], diploma_under: ['졸업설계 지도교수', '졸업설계 제자'], phd_under: ['박사 지도교수', '박사 제자'], studied_with: ['스승', '제자'], worked_at: ['일한 사무소', '사무소에서 일함'], partner_of: ['파트너', '파트너'], coauthored_with: ['공동 저술·작업', '공동 저술·작업'], relative_of: ['가족', '가족'] };
+  function egoRole(es, pid) {
+    var out = [];
+    es.forEach(function (e) { var r = EGO_ROLE[e.type], t = r ? r[e.source_id === pid ? 0 : 1] : A.relLabelShort(e, pid).text; if (C.isInterp(e) && t.indexOf('해석') < 0) t += '(해석)'; if (out.indexOf(t) < 0) out.push(t); });
+    return out.join(', ');
+  }
+
+  var trail = [];
+  function koName(id) { var n = M.byId[id]; return n ? (n.name_ko || n.name) : id; }
+  function stepEdges(a, b) { return (ADJ[a] || []).filter(function (e) { return (e.source_id === b || e.target === b) && A.passEdge(e); }); }
+  function stepText(a, b) {
+    var es = stepEdges(a, b), nm = koName(a), J = function (p) { return A.josa ? A.josa(nm, p) : p.split('/')[0]; };
+    if (!es.length) return nm + J('과/와') + ' 같은 사무소를 거침';
+    var e = es[0], o = e.source_id === a, r = EGO_ROLE[e.type], t;
+    if (e.type === 'assistant_of' && o) t = nm + J('이/가') + ' 조교로 일한 교수';
+    else if (e.type === 'worked_at') t = o ? nm + J('이/가') + ' 일한 사무소' : nm + '의 사무소에서 일함';
+    else if (e.type === 'coauthored_with') t = nm + J('과/와') + ' ' + r[0];
+    else if (!r) t = A.relLabelShort(e, a).text;
+    else t = nm + '의 ' + r[o ? 0 : 1];
+    var y = egoSpan([e]); return t + (y ? ' ' + y : '') + (C.isInterp(e) && t.indexOf('해석') < 0 ? ' (해석)' : '');
+  }
+  function trailSync(id) {
+    if (!id) { trail = []; return; }
+    var k = trail.indexOf(id), last = trail[trail.length - 1];
+    if (k >= 0) { trail = trail.slice(0, k + 1); return; }
+    var mate = last && officeMates(last).items.some(function (x) { return x.id === id; });
+    trail = last && (stepEdges(last, id).length || mate) ? trail.concat(id) : [id];
+  }
+  function trailHtml() {
+    if (trail.length < 2) return '';
+    var a = trail[trail.length - 2], b = trail[trail.length - 1];
+    return '<nav class="eg-trail" aria-label="지나온 길"><div class="eg-tr">' + trail.slice(-4).map(function (id) { return id === b ? '<b>' + esc(koName(id)) + '</b>' : '<button type="button" data-ego="' + esc(id) + '">' + esc(koName(id)) + '</button>'; }).join('<i aria-hidden="true">›</i>') + '</div><p>' + esc(koName(b) + ': ' + stepText(a, b)) + '</p></nav>';
+  }
   function egoRowOf(e, pid) {
     if (EGO_UP[e.type]) return e.source_id === pid ? 'up' : 'down';
     if (e.type === 'partner_of') return 'left';
@@ -365,16 +399,17 @@
     var lo = Math.min.apply(null, a), hi = b.length ? Math.max.apply(null, b) : lo;
     return hi > lo ? lo + '–' + (Math.floor(hi / 100) === Math.floor(lo / 100) ? String(hi).slice(2) : String(hi)) : String(lo);
   }
-  function egoCard(it, hl, cls) {
+  function egoCard(it, hl, pid) {
     var n = M.byId[it.id], st = C.personStyle(n), rt = hl.kind === 'route' && hl.has(n.id), parts = splitName(n.name), allInt = it.edges.every(function (e) { return C.isInterp(e); });
-    return '<button type="button" class="egom-node eg-card ' + (cls || '') + (allInt ? ' int' : '') + (rt ? ' rt' : '') + (hl.kind === 'route' && !rt ? ' dimr' : '') + '" data-ego="' + esc(n.id) + '" aria-label="' + esc(n.name + ' · ' + it.edges.length + '건의 관계' + (allInt ? ' (해석)' : '')) + '">' +
-      '<span class="eg-g">' + C.glyphSvg(st.shape, 12, st.color) + '</span><b class="eg-n">' + nameHtml(parts) + '</b>' + (n.name_ko ? '<span class="eg-ko">' + esc(n.name_ko) + '</span>' : '') + '<span class="eg-y">' + esc(egoSpan(it.edges)) + '</span></button>';
+    return '<button type="button" class="egom-node eg-card' + (allInt ? ' int' : '') + (rt ? ' rt' : '') + (hl.kind === 'route' && !rt ? ' dimr' : '') + '" data-ego="' + esc(n.id) + '" aria-label="' + esc(n.name + ' · ' + egoRole(it.edges, pid) + ' ' + egoSpan(it.edges)) + '">' +
+      '<span class="eg-g">' + C.glyphSvg(st.shape, 12, st.color) + '</span><b class="eg-n">' + nameHtml(parts) + '</b>' + (n.name_ko ? '<span class="eg-ko">' + esc(n.name_ko) + '</span>' : '') + '<span class="eg-role">' + esc(egoRole(it.edges, pid)) + '</span><span class="eg-y">' + esc(egoSpan(it.edges)) + '</span></button>';
   }
-  function egoRow(key, title, items, hl, cls) {
+  function egoRow(key, title, items, hl, pid) {
     if (!items.length) return '';
-    var over = items.length - 4, allInt = items.every(function (it) { return it.edges.every(function (e) { return C.isInterp(e); }); });
-    return '<section class="eg-row eg-' + key + (allInt ? ' int' : '') + '" data-row="' + key + '"><h4>' + esc(title) + ' <i>' + items.length + '</i>' + (over > 0 ? '<button type="button" class="eg-more" data-egmore="' + key + '">외 ' + over + '</button>' : '') + '</h4>' +
-      '<div class="eg-scroll">' + items.map(function (it) { return egoCard(it, hl, cls); }).join('') + '</div></section>';
+    var asst = key === 'down' && title === '누구를 가르쳤나' && items.some(function (it) { return it.edges.some(function (e) { return e.type === 'assistant_of'; }); }) ? ' <small>조교 포함</small>' : '';
+    var over = items.length - 3, allInt = items.every(function (it) { return it.edges.every(function (e) { return C.isInterp(e); }); });
+    return '<section class="eg-row eg-' + key + (allInt ? ' int' : '') + '" data-row="' + key + '"><h4>' + esc(title) + asst + ' <i>' + items.length + '</i>' + (over > 0 ? '<button type="button" class="eg-more" data-egmore="' + key + '">외 ' + over + '</button>' : '') + '</h4>' +
+      '<div class="eg-scroll">' + items.map(function (it) { return egoCard(it, hl, pid); }).join('') + '</div></section>';
   }
 
   var OFF_T = { worked_at: 1, founded: 1, partner_of: 1 }, OFFICE = {}, OFF_OF = {};
@@ -442,18 +477,13 @@
       if (!orgs[o.id]) { orgs[o.id] = { id: o.id, edges: [] }; oord.push(o.id); } orgs[o.id].edges.push(e);
     });
     var cst = C.personStyle(cn), cp = splitName(cn.name), up = rows.up.length > 0, dn = rows.down.length > 0;
-    var side = function (key, title, items) {
-      var over = items.length - 2;
-      return '<div class="eg-side eg-' + key + '" data-row="' + key + '"><h4>' + esc(title) + ' <i>' + items.length + '</i>' + (over > 0 ? '<button type="button" class="eg-more" data-egmore="' + key + '">외 ' + over + '</button>' : '') + '</h4>' +
-        '<div class="eg-sscroll">' + items.map(function (it) { return egoCard(it, hl, 'sd'); }).join('') + '</div></div>';
-    };
-    var mm = !rows.left.length && !rows.right.length ? ' m1' : (!rows.right.length ? ' m2l' : (!rows.left.length ? ' m2r' : ''));
-    var fig = '<div class="eg-fig">' + egoRow('up', '스승·지도교수·일한 곳', rows.up, hl) + (up ? '<div class="eg-conn' + mm + (rows.up.every(function (it) { return it.edges.every(function (e) { return C.isInterp(e); }); }) ? ' int' : '') + '"></div>' : '') +
-      '<div class="eg-mid' + mm + '">' + (rows.left.length ? side('left', '함께 일한 파트너', rows.left) : '') +
-      '<button type="button" class="egom-center eg-center" data-info="' + esc(pid) + '" aria-label="' + esc(cn.name + ' 인물 정보 열기') + '"><span class="eg-g">' + C.glyphSvg(cst.shape, 20, cst.color) + '</span><b>' + nameHtml(cp) + '</b>' + (cn.name_ko ? '<span class="eg-ko">' + esc(cn.name_ko) + '</span>' : '') + '<span class="eg-y">인물 정보</span></button>' +
-      (rows.right.length ? side('right', '공동 저술·작업', rows.right) : '') + '</div>' +
-      (dn ? '<div class="eg-conn' + mm + (rows.down.every(function (it) { return it.edges.every(function (e) { return C.isInterp(e); }); }) ? ' int' : '') + '"></div>' : '') + egoRow('down', '조교·제자·직원', rows.down, hl) +
-      egoRow('other', '그 밖의 관계', rows.other, hl) + officeRow(pid, hl) +
+    var allI = function (r) { return r.every(function (it) { return it.edges.every(function (e) { return C.isInterp(e); }); }) ? ' int' : ''; };
+    var wk = function (r) { var w = r.filter(function (it) { return it.edges.every(function (e) { return e.type === 'worked_at'; }); }).length; return !w ? 0 : w === r.length ? 2 : 1; };
+    var fig = '<div class="eg-fig">' + egoRow('up', ['누구에게 배웠나', '스승과 일한 사무소', '일한 사무소'][wk(rows.up)], rows.up, hl, pid) + (up ? '<div class="eg-conn' + allI(rows.up) + '"></div>' : '') +
+      '<div class="eg-mid"><button type="button" class="egom-center eg-center" data-info="' + esc(pid) + '" aria-label="' + esc(cn.name + ' 인물 정보 열기') + '"><span class="eg-g">' + C.glyphSvg(cst.shape, 20, cst.color) + '</span><b>' + nameHtml(cp) + '</b>' + (cn.name_ko ? '<span class="eg-ko">' + esc(cn.name_ko) + '</span>' : '') + '<span class="eg-y">인물 정보</span></button></div>' +
+      (dn ? '<div class="eg-conn dn' + allI(rows.down) + '"></div>' : '') + egoRow('down', ['누구를 가르쳤나', '제자와 직원', '사무소에서 일한 사람'][wk(rows.down)], rows.down, hl, pid) +
+      egoRow('left', '함께 일한 파트너', rows.left, hl, pid) + egoRow('right', '공동 저술·작업', rows.right, hl, pid) +
+      egoRow('other', '그 밖의 관계', rows.other, hl, pid) + officeRow(pid, hl) +
       (oord.length ? '<section class="eg-orgs" data-row="org"><h4>학교·기관 <i>' + oord.length + '</i><button type="button" class="eg-more" data-egmore="org" hidden></button></h4><div class="eg-oscroll">' + oord.map(function (id) { var o = M.byId[id], allInt = orgs[id].edges.every(function (e) { return C.isInterp(e); }); return '<button type="button" class="eg-org' + (allInt ? ' int' : '') + '" data-org="' + esc(id) + '">' + esc(o.name) + '</button>'; }).join('') + '</div></section>' : '') + '</div>';
 
     var groups = {}, gord = [];
@@ -465,8 +495,8 @@
         return '<li><button type="button" class="egom-row' + (C.isInterp(r.e) ? ' int' : '') + '" data-ego="' + esc(r.id) + '"><span class="chip ' + esc(r.e.conf) + '">' + esc(r.e.conf || '–') + '</span> <b>' + esc(o.name) + '</b> <em>' + esc(lab) + yr + '</em></button></li>';
       }).join('') + '</ul>';
     }).join('');
-    egomEl.innerHTML = '<div class="egom-top"><button type="button" class="egom-home" data-home="1">← 다른 사람 고르기</button><button type="button" class="egom-info" data-info="' + esc(pid) + '">인물 정보</button></div>' + fig +
-      '<p class="egom-note">실선 = 사실, 점선 = 해석(점선 밑줄·점선 테두리) · 이름을 누르면 그 사람이 가운데로 옵니다. 칸 제목 옆 “외 N”은 옆으로 밀면 더 나옵니다.</p>' +
+    egomEl.innerHTML = '<div class="egom-top"><button type="button" class="egom-home" data-home="1">← 다른 사람 고르기</button><button type="button" class="egom-info" data-info="' + esc(pid) + '">인물 정보</button></div>' + trailHtml() + fig +
+      '<p class="egom-note">위는 배운 사람, 아래는 가르친 사람입니다. 점선 = 해석. 이름을 누르면 그 사람이 가운데로 옵니다. “외 N”이 있는 줄은 옆으로 밀면 더 나옵니다.</p>' +
       '<div class="egom-list" id="egomList">' + (list || '<p class="egom-none">이 인물은 인물 간 관계가 기록되어 있지 않습니다(기관·사건 관계는 인물 정보).</p>') + '</div>' +
       '<button type="button" class="egom-full" data-full="1">전체 관계망 보기</button>';
     egoOrgMore(); egoFitNames(egomEl);
@@ -492,7 +522,7 @@
     root.classList.toggle('egom-on', a); if (egomBack) egomBack.hidden = !(phoneNet() && st.nf);
     if (!a) return;
     var cid = st.nc || (st.sel && st.sel.kind === "person" ? st.sel.id : "");
-    if (cid) renderEgoView(cid, hl); else renderStart(hl);
+    trailSync(st.nc); if (cid) renderEgoView(cid, hl); else renderStart(hl);
     if (st.nc && egomEl._dbgFlip && egomEl._dbgNc === st.nc) egoFlip(egomEl._dbgFlip);
     if (st.nc && FD && !egomEl._fd) { egomEl._fd = 1; setTimeout(function () { var b = egomEl.querySelector('[data-ego="' + FD + '"].eg-card'); if (b) b.click(); }, 60); }
     if (st.nc && NL_FLAG && !egomEl._nl) { egomEl._nl = 1; var lst = egomEl.querySelector('#egomList'); if (lst) { var gol = function () { var l2 = egomEl.querySelector('#egomList'); if (l2) egomEl.scrollTop = l2.offsetTop - 8; }; setTimeout(gol, 50); setTimeout(gol, 500); setTimeout(gol, 1200); } }
@@ -505,7 +535,7 @@
       var b;
       if ((b = e.target.closest('[data-info]'))) { A.select('person', b.dataset.info); return; }
       if ((b = e.target.closest('[data-org]'))) { A.select('org', b.dataset.org); return; }
-      if ((b = e.target.closest('[data-egmore]'))) { var key = b.dataset.egmore, sc = egomEl.querySelector(key === 'org' ? '.eg-oscroll' : '[data-row=' + key + '] .eg-scroll,[data-row=' + key + '] .eg-sscroll'); if (sc) { if (key === 'office') officeNext(sc); else if (key === 'left' || key === 'right') sc.scrollTop = sc.scrollHeight; else sc.scrollLeft = sc.scrollWidth; } return; }
+      if ((b = e.target.closest('[data-egmore]'))) { var key = b.dataset.egmore, sc = egomEl.querySelector(key === 'org' ? '.eg-oscroll' : '[data-row=' + key + '] .eg-scroll'); if (sc) { if (key === 'org') sc.scrollLeft = sc.scrollWidth; else officeNext(sc); } return; }
       if ((b = e.target.closest('[data-ego]'))) { var fr = b.classList.contains('eg-card') ? b.getBoundingClientRect() : null; egomEl._dbgNc = b.dataset.ego; A.setEgo(b.dataset.ego, false); egomEl.scrollTop = 0; if (fr) egoFlip(fr); return; }
       if (e.target.closest('[data-home]')) { A.setEgo('', false); return; }
       if (e.target.closest('[data-full]')) { A.setEgo(A.state.nc, true); return; }

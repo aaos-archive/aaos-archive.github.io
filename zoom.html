@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>흐름도 확대 견본 · aaos</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="vendor/fonts/fonts.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#F1EAD8;color:#171512;font-family:Pretendard,'Noto Sans KR',system-ui,sans-serif;overscroll-behavior:none}
+body{display:flex;flex-direction:column;position:fixed;inset:0}
+header{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 12px;border-bottom:2px solid #171512}
+header b{font-size:16px}header a{margin-left:auto;color:#171512;font-weight:700;font-size:14px;padding:12px 0}
+#hint{margin:0;padding:7px 12px;font-size:13px;line-height:1.4;border-bottom:1px solid #b9ae92;word-break:keep-all}
+#stage{position:relative;flex:1;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block;cursor:grab}
+#zb{position:absolute;right:10px;top:42px;display:flex;flex-direction:column;gap:6px}
+button{font:700 14px Pretendard,'Noto Sans KR',system-ui,sans-serif;color:#171512;background:#F1EAD8;border:1.5px solid #171512;border-radius:22px;min-width:44px;min-height:44px;padding:0 6px;cursor:pointer}
+#zb .p{font-size:22px}
+#card{position:absolute;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));background:#F1EAD8;border:2px solid #171512;border-radius:12px;padding:10px 12px;box-shadow:0 4px 14px rgba(23,21,18,.28);transform:translateY(130%);visibility:hidden;transition:transform .25s ease,visibility 0s .25s}
+#card.on{transform:none;visibility:visible;transition:transform .25s ease}
+#card b{font-size:17px}#card p{margin:3px 0 8px;font-size:14px;line-height:1.45}
+#card div{display:flex;gap:8px}#card a,#card button{display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;padding:0 14px;border:1.5px solid #171512;border-radius:22px;font-size:14px;font-weight:700;text-decoration:none;color:#171512}
+#card a{background:#171512;color:#F1EAD8}#card .x{margin-left:auto}
+@media (prefers-reduced-motion:reduce){#card,#card.on{transition:none}}
+</style>
+</head>
+<body>
+<header><b>흐름도 확대 견본</b><a href="./">사이트로 가기</a></header>
+<p id="hint">두 손가락으로 벌리면 확대됩니다. 한 손가락으로 움직이고, 막대를 누르면 이어진 사람이 보입니다.</p>
+<div id="stage"><canvas id="cv" role="img" aria-label="학교별 재직 기간 흐름도. 확대할수록 이름, 연도, 사건, 사람 사이의 선이 나타납니다"></canvas>
+<div id="zb"><button class="p" id="zi" aria-label="확대">+</button><button class="p" id="zo" aria-label="축소">−</button><button id="za">전체</button></div>
+<div id="card" role="region" aria-live="polite" aria-label="고른 사람"></div></div>
+<script src="data.js"></script>
+<script src="app/core.js"></script>
+<script src="app/flow.js"></script>
+<script>
+(function () {
+  'use strict';
+  var A = window.AAOS, M = A.model, C = A.codes, INK = '#171512', PAPER = '#F1EAD8', BRICK = '#8E3720', FL = "Oswald,'Barlow Condensed','Arial Narrow',sans-serif", FK = "Pretendard,'Noto Sans KR',system-ui,sans-serif";
+  var cv = document.getElementById('cv'), g = cv.getContext('2d'), stage = document.getElementById('stage'), card = document.getElementById('card');
+  var RM = window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+  var AX = 42, HD = 32, Y0 = 1950, Y1 = 2027, W = 0, H = 0, KMAX = 30, EY = .53;
+  // 열과 줄: 지금 흐름도와 같은 막대 자료(A.flowBars), 줄 너비는 세 학교가 같다(이름이 한꺼번에 나타나게)
+  var cols = [], bars = [], byPid = {}, nl = 0, GAP = 1.5;
+  var all = A.flowBars();
+  C.schools.forEach(function (sc) {
+    var l = all.filter(function (b) { return b.school === sc; }); if (!l.length) return;
+    l.forEach(function (b) { b.lo = b.spans[0].s; b.hi = Math.max.apply(null, b.spans.map(function (m) { return m.e; })); b.n = M.byId[b.pid]; });
+    l.sort(function (a, b) { return a.lo - b.lo || (a.n.name < b.n.name ? -1 : 1); });
+    var lanes = [], col = { sc: sc, x: nl, n: l.length, color: C.schoolStyle(sc).color };
+    l.forEach(function (b) { var k = 0; while (k < lanes.length && lanes[k] + .2 > b.lo) k++; lanes[k] = b.hi; b.x = nl + k; b.col = col; bars.push(b); (byPid[b.pid] = byPid[b.pid] || []).push(b); });
+    col.w = lanes.length; nl += lanes.length + GAP; cols.push(col);
+  });
+  nl -= GAP;
+  var evs = M.nodes.filter(function (e) { return e.kind === 'event' && e.year; }), defEv = {};
+  M.tendencies.forEach(function (c) { (c.defining_events || []).forEach(function (i) { defEv[i] = 1; }); });
+  // 사람 사이의 선: 위(스승·교수) → 아래(조교·제자)
+  var ROLE = { assistant_of: ['조교로 일한 교수', '조교'], diploma_under: ['졸업설계 지도교수', '졸업설계 제자'], phd_under: ['박사 지도교수', '박사 제자'], studied_with: ['스승', '제자'], partner_of: ['파트너', '파트너'], coauthored_with: ['공동 저술·작업', '공동 저술·작업'] };
+  var links = M.edges.filter(function (e) { return ROLE[e.type] && byPid[e.source_id] && byPid[e.target] && e.source_id !== e.target; });
+  // 보기: kx = 가로 배율, 세로 배율은 kx^EY(세로가 지나치게 길어지지 않게)
+  var v = { k: 1, x: 0, y: 0 }, sel = null, rel = {}, dirty = false, anim = 0;
+  var px = function (k) { return (W - AX - 6) / nl * k; }, py = function (k) { return (H - HD - 10) / (Y1 - Y0) * Math.pow(k, EY); };
+  var X = function (l) { return AX + 2 + l * px(v.k) - v.x; }, Y = function (y) { return HD + 2 + (y - Y0) * py(v.k) - v.y; };
+  function clamp() {
+    v.k = Math.max(1, Math.min(KMAX, v.k));
+    v.x = Math.max(0, Math.min(nl * px(v.k) - (W - AX - 6), v.x)); v.y = Math.max(0, Math.min((Y1 - Y0) * py(v.k) - (H - HD - 10), v.y));
+  }
+  function zoomAt(fx, fy, k2) {   // 손가락 아래 지점이 그대로 머문다
+    var l = (fx - AX - 2 + v.x) / px(v.k), y = (fy - HD - 2 + v.y) / py(v.k);
+    v.k = Math.max(1, Math.min(KMAX, k2)); v.x = l * px(v.k) - (fx - AX - 2); v.y = y * py(v.k) - (fy - HD - 2); clamp(); ask();
+  }
+  function goTo(l, yr, k2) {   // 줄 l, 연도 yr을 화면 가운데로
+    k2 = Math.max(1, Math.min(KMAX, k2));
+    var s = { l: ((W + AX) / 2 - AX - 2 + v.x) / px(v.k), y: ((H + HD) / 2 - HD - 2 + v.y) / py(v.k) + Y0, k: v.k }, t0 = performance.now(), id = ++anim, D = RM ? 1 : 380;
+    (function step(t) {
+      if (id !== anim) return; var q = Math.min(1, Math.max(0, (t - t0) / D)), e = 1 - Math.pow(1 - q, 3);
+      if (RM) e = q = 1;
+      v.k = s.k * Math.pow(k2 / s.k, e); v.x = (s.l + (l - s.l) * e) * px(v.k) - (W - AX) / 2; v.y = (s.y + (yr - s.y) * e - Y0) * py(v.k) - (H - HD) / 2; clamp(); draw();
+      if (q < 1) requestAnimationFrame(step);
+    })(t0);
+  }
+  function ask() { if (!dirty) { dirty = true; requestAnimationFrame(function () { dirty = false; draw(); }); } }
+  function fit(t, w) { if (g.measureText(t).width <= w) return t; while (t.length > 1 && g.measureText(t + '…').width > w) t = t.slice(0, -1); return t + '…'; }
+  function yrs(m) { return (m.noStart ? '?' : m.from) + '–' + (m.open ? (m.noStart ? '' : '?') : m.to === Infinity ? '현재' : m.to); }
+  function yrAll(b) { return b.spans.map(yrs).join(', '); }
+  function stageOf() { var p = px(v.k); return p < 10.5 ? 0 : p < 19 ? 1 : p < 44 ? 2 : p < 84 ? 3 : 4; }
+  function box(x, y, w, h, r) { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); }
+  function curve(a, b, yr) {   // 두 막대를 그 관계가 시작된 해의 높이에서 잇는다
+    var w = px(v.k), x1 = X(a.x) + w / 2, x2 = X(b.x) + w / 2, ya = Y(Math.max(a.lo, Math.min(a.hi, yr))), yb = Y(Math.max(b.lo, Math.min(b.hi, yr)));
+    return [x1, ya, x2, yb];
+  }
+  function seen(id) { var w = px(v.k); return byPid[id].some(function (b) { var x = X(b.x); return x + w > AX && x < W && Y(b.hi) > HD && Y(b.lo) < H; }); }
+  function drawLink(e, strong) {
+    var a = byPid[e.source_id][0], b = byPid[e.target][0], yr = e.from ? +String(e.from).slice(0, 4) : Math.max(a.lo, b.lo), q = curve(a, b, yr), it = C.isInterp && C.isInterp(e);
+    if (Math.max(q[0], q[2]) < AX || Math.min(q[0], q[2]) > W || Math.max(q[1], q[3]) < HD || Math.min(q[1], q[3]) > H) return;
+    var bow = Math.min(40, Math.abs(q[2] - q[0]) * .25 + 8);
+    g.setLineDash(it ? [5, 4] : []);
+    g.beginPath(); g.moveTo(q[0], q[1]); g.bezierCurveTo(q[0], q[1] - bow, q[2], q[3] - bow, q[2], q[3]);
+    g.strokeStyle = PAPER; g.lineWidth = strong ? 5.5 : 4; g.stroke(); g.strokeStyle = strong ? BRICK : INK; g.lineWidth = strong ? 2.6 : 1.3; g.stroke(); g.setLineDash([]);
+    [[q[0], q[1]], [q[2], q[3]]].forEach(function (c) { g.beginPath(); g.arc(c[0], c[1], strong ? 4 : 2.6, 0, 7); g.fillStyle = strong ? BRICK : INK; g.fill(); g.strokeStyle = PAPER; g.lineWidth = 1.2; g.stroke(); });
+  }
+  function label(t, x, y, font, fg, bg) { g.font = font; var w = g.measureText(t).width; x = Math.max(AX + 4, Math.min(W - w - 8, x)); g.fillStyle = bg; box(x - 4, y - 10, w + 8, 20, 4); g.fill(); g.fillStyle = fg; g.textBaseline = 'middle'; g.fillText(t, x, y + 1); return [x - 4, y - 10, x + w + 4, y + 10]; }
+  function barText(b, m, x, w, ya, yb, st, fg) {
+    var top = Math.max(ya, HD) + 5, bot = Math.min(yb, H) - 4, av = bot - top; if (av < 24) return;
+    var nm = A.nameSplit(b.n.name), sur = nm.sur.toUpperCase(), full = b.n.name.toUpperCase(), ko = b.n.name_ko || '';
+    g.fillStyle = fg; g.textBaseline = 'middle';
+    if (st === 4) {   // 가로쓰기
+      var iw = w - 12, y = top + 9, ln = function (t, f, h) { if (!t || y + h / 2 > bot) return; g.font = f; g.fillText(fit(t, iw), x + 6, y); y += h; };
+      ln(nm.given ? nm.given.toUpperCase() : '', '600 13px ' + FL, 17); ln(sur, '700 17px ' + FL, 21); ln(ko, '600 13px ' + FK, 18); ln(yrs(m), '600 13px ' + FL, 18); return;
+    }
+    var lines = st === 1 ? [[sur, '600 ' + Math.min(13, w * .84).toFixed(1) + 'px ' + FL]] : st === 2 ? (w > 30 ? [[full, '600 14px ' + FL], [[ko, yrs(m)].filter(Boolean).join('  '), '600 12px ' + FK]] : [[full, '600 ' + Math.min(14, w * .7).toFixed(1) + 'px ' + FL]]) : [[full, '700 16px ' + FL], [ko, '600 13px ' + FK], [yrs(m), '600 13px ' + FL]].filter(function (q) { return q[0]; });
+    g.save(); g.translate(x + w / 2, top); g.rotate(Math.PI / 2);
+    var step = w / (lines.length + (lines.length > 1 ? .35 : 0));
+    lines.forEach(function (q, i) { g.font = q[1]; var t = q[0]; if (g.measureText(t).width > av) { if (i === 0 && t !== sur && g.measureText(sur).width <= av) t = sur; else if (i === 0 && g.measureText(sur).width > av * 1.25) return; else t = fit(t, av); } g.fillText(t, 0, ((lines.length - 1) / 2 - i) * step); });
+    g.restore();
+  }
+  function draw() {
+    var dpr = Math.min(3, window.devicePixelRatio || 1), w = px(v.k), st = stageOf(), bw = w - Math.max(.8, Math.min(5, w * .12)); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = PAPER; g.fillRect(0, 0, W, H);
+    var yA = Math.floor(Y0 + v.y / py(v.k)) - 1, yB = yA + Math.ceil(H / py(v.k)) + 3, pyr = py(v.k), yr;
+    for (yr = Y0; yr < Y1; yr += 10) if ((yr - Y0) / 10 % 2) { g.fillStyle = 'rgba(23,21,18,.05)'; g.fillRect(AX, Y(yr), W, pyr * Math.min(10, Y1 - yr)); }
+    for (yr = Math.max(Y0, yA); yr <= Math.min(Y1, yB); yr++) { var d = yr % 10 === 0, f5 = yr % 5 === 0; if (d || (f5 && pyr > 9) || pyr > 20) { g.fillStyle = 'rgba(23,21,18,' + (d ? .42 : f5 ? .2 : .09) + ')'; g.fillRect(AX, Y(yr), W, 1); } }
+    var hot = !!sel;
+    bars.forEach(function (b) {
+      var x = X(b.x); if (x > W || x + w < AX) return;
+      var on = !hot || b.pid === sel || rel[b.pid];
+      b.spans.forEach(function (m) {
+        var ya = Y(m.s), yb = Math.max(ya + 2, Y(m.e)); if (yb < HD || ya > H) return;
+        g.globalAlpha = on ? 1 : .2;
+        if (m.open) { g.fillStyle = PAPER; g.fillRect(x, ya, bw, yb - ya); g.globalAlpha *= .24; g.fillStyle = b.col.color; g.fillRect(x, ya, bw, yb - ya); g.globalAlpha = on ? 1 : .2; g.strokeStyle = b.col.color; if (st === 0) { g.setLineDash([2, 1.6]); g.lineWidth = Math.max(1.4, bw * .6); g.beginPath(); g.moveTo(x + bw / 2, ya); g.lineTo(x + bw / 2, yb); g.stroke(); } else { g.setLineDash([5, 3]); g.lineWidth = 1.4; g.strokeRect(x + .7, ya + .7, bw - 1.4, yb - ya - 1.4); } g.setLineDash([]); }
+        else { g.fillStyle = b.col.color; g.fillRect(x, ya, bw, yb - ya); }
+        if (b.pid === sel) { g.strokeStyle = BRICK; g.lineWidth = 3; g.strokeRect(x - .5, ya - .5, bw + 1, yb - ya + 1); }
+        if (st) barText(b, m, x, bw, ya, yb, st, m.open ? INK : '#FFF9EA');
+        g.globalAlpha = 1;
+      });
+    });
+    // 사건
+    evs.forEach(function (e) { var y = Y(+e.year + .5); if (y < HD || y > H) return; g.strokeStyle = defEv[e.id] ? BRICK : INK; g.globalAlpha = hot ? .35 : .85; g.lineWidth = 1.3; g.setLineDash(defEv[e.id] ? [] : [5, 3]); g.beginPath(); g.moveTo(AX, y); g.lineTo(W, y); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; });
+    if (st >= 3 && !hot) links.forEach(function (e) { if (seen(e.source_id) && seen(e.target)) drawLink(e, false); });   // 두 사람이 모두 화면에 있을 때만
+    if (hot) links.forEach(function (e) { if (e.source_id === sel || e.target === sel) drawLink(e, true); });
+    if (st >= 3 && !hot) { var ly = -99; evs.slice().sort(function (a, b) { return a.year - b.year; }).forEach(function (e) { var y = Y(+e.year + .5); if (y < HD + 12 || y > H) return; y = Math.max(y, ly + 23); ly = y; g.font = '700 13px ' + FK; label(fit(e.year + ' ' + (e.name_ko || e.name || ''), W - AX - 76), AX + 8, y, '700 13px ' + FK, PAPER, defEv[e.id] ? BRICK : INK); }); }
+    if (hot) { var put = []; Object.keys(rel).forEach(function (id) { var b = byPid[id][0], x = X(b.x) + w / 2, y = Y(Math.max(b.lo, Math.min(b.hi, rel[id].yr))) + 18; if (x < AX || x > W || y < HD || y > H) return; var t = A.nameSplit(b.n.name).sur + ' · ' + rel[id].t; g.font = '700 13px ' + FK; for (var i = 0; i < 12 && put.some(function (p) { return Math.abs(p - y) < 22; }); i++) y += 22; put.push(y); label(t, x - g.measureText(t).width / 2, y, '700 13px ' + FK, PAPER, INK); }); }
+    // 학교 이름(위에 붙어 있음)
+    g.fillStyle = PAPER; g.fillRect(0, 0, W, HD); g.textBaseline = 'middle';
+    cols.forEach(function (c) { var a = Math.max(AX, X(c.x)), b = Math.min(W, X(c.x + c.w)); if (b - a < 24) return; g.fillStyle = c.color; g.fillRect(a, HD - 4, b - a, 4); g.font = '700 15px ' + FL; var t = c.sc + ' ' + c.n; if (g.measureText(t).width > b - a) t = c.sc; g.fillText(t, a + 3, HD / 2 - 1); });
+    // 연도(왼쪽에 붙어 있음)
+    g.fillStyle = PAPER; g.fillRect(0, HD, AX - 2, H);
+    for (yr = Math.max(Y0, yA); yr <= Math.min(2026, yB); yr++) { var y = Y(yr), dd = yr % 10 === 0; if (y < HD - 2 || !(dd || (yr % 5 === 0 && pyr > 9) || pyr > 20)) continue; y += 10; if (dd) { g.fillStyle = INK; box(1, y - 9, AX - 5, 19, 9); g.fill(); } g.fillStyle = dd ? PAPER : INK; g.font = (dd ? '700' : '500') + ' 13px ' + FL; g.fillText(yr, 6, y + 1); }
+    // 지금 보는 곳(작은 그림)
+    if (v.k > 1.25 && !hot) { var mw = 64, mh = 84, mx = W - mw - 10, my = H - mh - 12, ax = mw / nl, ay = mh / (Y1 - Y0); g.fillStyle = PAPER; g.strokeStyle = INK; g.lineWidth = 1.5; g.fillRect(mx - 3, my - 3, mw + 6, mh + 6); g.strokeRect(mx - 3, my - 3, mw + 6, mh + 6); bars.forEach(function (b) { g.fillStyle = b.col.color; g.globalAlpha = .55; b.spans.forEach(function (m) { var s = Math.max(Y0, m.s); g.fillRect(mx + b.x * ax, my + (s - Y0) * ay, Math.max(.7, ax * .8), (m.e - s) * ay); }); }); g.globalAlpha = 1; g.strokeStyle = BRICK; g.lineWidth = 2; g.strokeRect(mx + v.x / px(v.k) * ax, my + v.y / pyr * ay, Math.max(4, (W - AX) / px(v.k) * ax), Math.max(4, (H - HD) / pyr * ay)); }
+    cv.dataset.stage = st; cv.dataset.k = v.k.toFixed(2);
+  }
+  function pick(id) {
+    sel = id; rel = {};
+    if (id) links.forEach(function (e) { var out = e.source_id === id; if (!out && e.target !== id) return; var o = out ? e.target : e.source_id, t = ROLE[e.type][out ? 0 : 1], y = e.from ? +String(e.from).slice(0, 4) : Math.max(byPid[id][0].lo, byPid[o][0].lo); if (rel[o]) { if (rel[o].t.indexOf(t) < 0) rel[o].t += ', ' + t; } else rel[o] = { t: t, yr: y }; });
+    card.classList.toggle('on', !!id);
+    if (id) {
+      card.textContent = ''; var b = byPid[id], n = M.byId[id], k = Object.keys(rel).length, h = document.createElement('b'), p = document.createElement('p'), d = document.createElement('div'), a = document.createElement('a'), z = document.createElement('button'), x = document.createElement('button');
+      h.textContent = n.name + (n.name_ko ? ' ' + n.name_ko : ''); p.textContent = b.map(function (q) { return q.school + ' ' + yrAll(q); }).join(' / ') + ' · 흐름도 안에서 이어진 사람 ' + k + '명' + (k ? '. 선은 두 사람의 관계를 뜻하고, 선이 닿은 높이가 만난 해는 아닙니다.' : '');
+      a.href = './#v=flow&p=' + encodeURIComponent(id); a.textContent = '인물 카드'; z.textContent = '가까이 보기'; z.onclick = function () { goTo(b[0].x + .5, (b[0].lo + Math.min(b[0].hi, 2026)) / 2, 62 / px(1)); }; x.textContent = '닫기'; x.className = 'x'; x.onclick = function () { pick(null); };
+      d.append(a, z, x); card.append(h, p, d);
+    }
+    ask();
+  }
+  function hit(x, y) { var best = null, bd = 9, w = px(v.k); bars.forEach(function (b) { var x0 = X(b.x), dx = x < x0 ? x0 - x : x > x0 + w ? x - x0 - w : 0; if (dx > bd) return; b.spans.forEach(function (m) { var a = Y(m.s), c = Y(m.e), dy = y < a ? a - y : y > c ? y - c : 0, q = Math.hypot(dx, dy); if (q < bd) { bd = q; best = b.pid; } }); }); return best; }
+  // 손가락
+  var P = {}, moved = false, pin = null, last = null, vel = [0, 0], lastTap = 0, tapT = 0;
+  function loc(e) { var r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+  cv.addEventListener('pointerdown', function (e) {
+    try { cv.setPointerCapture(e.pointerId); } catch (er) {} anim++; P[e.pointerId] = loc(e); var ids = Object.keys(P);
+    if (ids.length === 1) { moved = false; last = { p: P[ids[0]], s: P[ids[0]], t: e.timeStamp }; vel = [0, 0]; }
+    if (ids.length === 2) { moved = true; var a = P[ids[0]], b = P[ids[1]]; pin = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), k: v.k, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; }
+  });
+  cv.addEventListener('pointermove', function (e) {
+    if (!P[e.pointerId]) return; P[e.pointerId] = loc(e); var ids = Object.keys(P);
+    if (ids.length >= 2 && pin) { var a = P[ids[0]], b = P[ids[1]], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], d = Math.hypot(a[0] - b[0], a[1] - b[1]); v.x -= m[0] - pin.m[0]; v.y -= m[1] - pin.m[1]; pin.m = m; zoomAt(m[0], m[1], pin.k * Math.pow(d / Math.max(30, pin.d), 1.15)); return; }
+    if (!last) return; var q = P[e.pointerId]; if (!moved && Math.hypot(q[0] - last.s[0], q[1] - last.s[1]) < 8) return;
+    if (!moved) { moved = true; last.p = q; last.t = e.timeStamp; return; }
+    var dt = Math.max(1, e.timeStamp - last.t), dx = q[0] - last.p[0], dy = q[1] - last.p[1]; v.x -= dx; v.y -= dy; vel = [vel[0] * .6 + dx / dt * .4, vel[1] * .6 + dy / dt * .4]; last.p = q; last.t = e.timeStamp; clamp(); ask();
+  });
+  function up(e) {
+    if (!P[e.pointerId]) return; var q = P[e.pointerId]; delete P[e.pointerId]; var ids = Object.keys(P);
+    if (ids.length === 1) { pin = null; last = { p: P[ids[0]], s: P[ids[0]], t: e.timeStamp }; vel = [0, 0]; return; }
+    if (ids.length) return; pin = null;
+    if (e.type === 'pointercancel') { last = null; return; }
+    if (moved) { if (last && e.timeStamp - last.t < 60 && !RM && Math.hypot(vel[0], vel[1]) > .15) { var id = ++anim, t0 = performance.now(); (function glide(t) { if (id !== anim) return; var dt = Math.min(40, Math.max(0, t - t0)); t0 = t; v.x -= vel[0] * dt; v.y -= vel[1] * dt; vel[0] *= Math.pow(.995, dt); vel[1] *= Math.pow(.995, dt); clamp(); draw(); if (Math.hypot(vel[0], vel[1]) > .02) requestAnimationFrame(glide); })(t0); } last = null; return; }
+    last = null;
+    if (e.timeStamp - lastTap < 300) { clearTimeout(tapT); lastTap = 0; tween(q[0], q[1], v.k * 2.4); return; }
+    lastTap = e.timeStamp; clearTimeout(tapT); tapT = setTimeout(function () { tap(q); }, 230);
+  }
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  function tween(fx, fy, k2) { k2 = Math.max(1, Math.min(KMAX, k2)); var k0 = v.k, t0 = performance.now(), id = ++anim; if (RM) return zoomAt(fx, fy, k2); (function s(t) { if (id !== anim) return; var q = Math.min(1, Math.max(0, (t - t0) / 260)), e = 1 - Math.pow(1 - q, 3); zoomAt(fx, fy, k0 * Math.pow(k2 / k0, e)); if (q < 1) requestAnimationFrame(s); })(t0); }
+  function tap(q) {
+    if (q[0] < AX) {   // 연도: 그 10년에 재직한 사람들이 있는 곳으로
+      var dc = Math.floor((Y0 + (q[1] - HD - 2 + v.y) / py(v.k)) / 10) * 10; dc = Math.max(1950, Math.min(2020, dc));
+      var mid = ((W + AX) / 2 - AX + v.x) / px(v.k), c = v.k < 1.3 ? cols[0] : cols.reduce(function (a, b) { return Math.abs(b.x + b.w / 2 - mid) < Math.abs(a.x + a.w / 2 - mid) ? b : a; });
+      var xs = bars.filter(function (b) { return b.col === c && b.lo < dc + 10 && b.hi > dc; }).map(function (b) { return b.x; }).sort(function (a, b) { return a - b; });
+      goTo(xs.length ? xs[xs.length >> 1] + .5 : mid, dc + 5, Math.max(v.k, 24 / px(1))); return;
+    }
+    if (q[1] < HD) { cols.forEach(function (c) { if (q[0] >= X(c.x) && q[0] <= X(c.x + c.w)) goTo(c.x + c.w / 2, 1990, nl / c.w); }); return; }
+    pick(hit(q[0], q[1]));
+  }
+  cv.addEventListener('wheel', function (e) { e.preventDefault(); anim++; var q = loc(e); zoomAt(q[0], q[1], v.k * Math.exp(-e.deltaY * .0022)); }, { passive: false });
+  ['gesturestart', 'gesturechange'].forEach(function (t) { document.addEventListener(t, function (e) { e.preventDefault(); }, { passive: false }); });   // 아이폰: 화면 전체가 커지지 않게
+  document.getElementById('zi').onclick = function () { tween((W + AX) / 2, (H + HD) / 2, v.k * 1.9); };
+  document.getElementById('zo').onclick = function () { tween((W + AX) / 2, (H + HD) / 2, v.k / 1.9); };
+  document.getElementById('za').onclick = function () { pick(null); goTo(nl / 2, 1988, 1); };
+  function size() { var r = stage.getBoundingClientRect(), d = Math.min(3, window.devicePixelRatio || 1); W = r.width; H = r.height; cv.width = Math.round(W * d); cv.height = Math.round(H * d); clamp(); draw(); }
+  window.addEventListener('resize', size); size(); if (document.fonts) document.fonts.ready.then(draw);
+  window.ZOOMTEST = { v: v, goTo: goTo, pick: pick, draw: draw, px: px };
+})();
+</script>
+</body>
+</html>

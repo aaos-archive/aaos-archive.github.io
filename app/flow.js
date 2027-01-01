@@ -76,6 +76,8 @@
     return items;
   }
 
+  A.flowBars = function () { return buildItems().map(function (it) { return { pid: it.pid, school: it.school, spans: spansOf(it).spans.map(function (m) { return { s: m.noStart ? m.s - 1 : m.s, e: hiOf(m), from: m.s, to: m.e, noStart: m.noStart, open: !!m.open, cap: m.cap || null }; }) }; }).filter(function (b) { return b.spans.length; }); };
+
   function layout(W, items, concepts, showTags) {
     var xs = function (y) { return mL + (y - Y0) / (Y1 - Y0) * (W - mL - mR); };
     var pad = 3;
