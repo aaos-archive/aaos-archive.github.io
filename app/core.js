@@ -919,7 +919,7 @@
     h += '<div class="meta">' + esc(n.born || '생년 미상') + (n.born || n.died ? ' – ' + esc(n.died || '') : '') + (n.field && n.field.length ? ' · ' + esc(n.field.map(function (f) { return vocab('field', f); }).join(', ')) : '') + '</div>';
     h += '<div>' + schoolPills(n.schools) + '</div>';
     if (AAOS.permalinks()) h += '<div class="permalink"><a href="/people/' + encodeURIComponent(n.id) + '/">고정 주소 페이지</a></div>';
-    if (n.registration_basis) { var hasPP = AAOS.model.edgesOf(n.id).some(function (e) { var o = byId[e.source_id === n.id ? e.target : e.source_id]; return o && o.kind === 'person'; }); h += '<div class="meta regline">' + (/^P13/.test(n.registration_basis) ? 'ETH 역대 교수 명단으로 등록' : '1970–89 연보 등록') + (hasPP ? '' : ', 다른 인물과의 연결은 아직 없음') + '</div>'; }
+    if (n.registration_basis) { var hasPP = AAOS.model.edgesOf(n.id).some(function (e) { var o = byId[e.source_id === n.id ? e.target : e.source_id]; return o && (o.kind === 'person' || o.kind === 'stub'); }); h += '<div class="meta regline">' + (/^P13/.test(n.registration_basis) ? 'ETH 역대 교수 명단으로 등록' : '1970–89 연보 등록') + (hasPP ? '' : ', 다른 인물과의 연결은 아직 없음') + '</div>'; }
     h += curBlock(n);
     h += personSummary(n);
     if (AAOS.profileBox) h += AAOS.profileBox(n);
