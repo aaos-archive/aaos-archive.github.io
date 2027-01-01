@@ -171,6 +171,7 @@ table.lim td.thin{border-style:dashed;color:var(--muted)}
 .pg .routes.learn{gap:8px 12px;margin-bottom:16px}
 .pg .routes.learn .route-card{padding:10px 13px;gap:3px}
 @media (min-width:801px){.pg .routes.learn{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:800px){.pg .routes.learn{gap:6px}.pg .routes.learn .route-card{padding:6px 12px;gap:1px}}
 
 .pg .routes .route-card b,.pg .routes .route-card span{display:block}
 .pg .routes .route-card span{margin-top:4px}

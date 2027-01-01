@@ -22,6 +22,7 @@
   var regN = ((A.data && A.data.nodes) || []).filter(function (n) { return n.registration_basis && !/^P13/.test(n.registration_basis); }).length, reg13 = ((A.data && A.data.nodes) || []).filter(function (n) { return /^P13/.test(n.registration_basis || ''); }).length;
   var routeN = ((A.data && A.data.routes) || []).length, profN = ((A.data && A.data.nodes) || []).filter(function (n) { return n.profile; }).length;
   A.CHANGELOG = [
+    { date: '2027-01-02', text: '학습 경로 5(Dolf Schnebli와 제자들)를 더했습니다. Herzog, de Meuron, Diener가 Schnebli에게 배우거나 조교로 일한 기록과 Schnebli가 Sert에게 배운 기록의 출처를 더 나은 것으로 바꾸고, Diener의 디플롬 연도를 1975년으로 고쳤습니다.' },
     { date: '2027-01-01', text: '폰 흐름도를 지도처럼 확대할 수 있게 했습니다. 두 손가락으로 벌릴수록 성, 전체 이름, 한글 이름과 연도, 사건 이름과 사람 사이의 선이 나타납니다. 손가락으로 할 수 있는 일을 하던 단추(창 크기, 확대·축소, “외 N” 등)를 폰에서 뺐습니다. 학습 경로 목록은 소개 맨 위로 합쳤습니다.' },
     { date: '2027-01-01', text: '폰 화면을 고쳤습니다. 관계망은 배운 사람(위)·고른 사람(가운데)·가르친 사람(아래)을 선으로 잇고 카드에 관계를 적습니다. 지나온 길을 보여 줍니다. 인물 창은 손가락을 따라 움직이고, 끝까지 내려도 이름 줄이 남아 다시 올릴 수 있습니다. 학습 경로와 방법론은 아래 “소개” 탭에 모았습니다.' },
     { date: '2027-01-01', text: '화면을 쓰기 쉽게 고쳤습니다. 인물 카드를 “누구에게 배웠나 / 누구를 가르쳤나 / 함께 일한 사람 / 재직”으로 묶고 원문 인용은 접었습니다. 폰에서는 카드가 반 높이로 열려 뒤의 그림과 아래 탭이 함께 보입니다. PC 위쪽 단추는 학교와 연도만 남기고 나머지는 “더 보기”에 넣었으며, 연도를 고르면 그 10년에 재직 기록이 있는 이름이 또렷해집니다. 관계망과 학습 경로에 한글 이름을 함께 적었고, 학습 경로 글 속의 이름을 누르면 인물 카드가 열립니다.' },
