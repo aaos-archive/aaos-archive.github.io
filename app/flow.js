@@ -76,7 +76,15 @@
     return items;
   }
 
-  A.flowBars = function () { return buildItems().map(function (it) { return { pid: it.pid, school: it.school, spans: spansOf(it).spans.map(function (m) { return { s: m.noStart ? m.s - 1 : m.s, e: hiOf(m), from: m.s, to: m.e, noStart: m.noStart, open: !!m.open, cap: m.cap || null }; }) }; }).filter(function (b) { return b.spans.length; }); };
+  A.flowBars = function () {
+    var un = 0, out = [];
+    buildItems().forEach(function (it) {
+      var sp = spansOf(it).spans; if (!sp.length) { un++; return; }
+      var t = yrsM(it, 9999).map(function (l) { return l.map(function (x) { return x.txt; }).join(', '); }).join(', ');
+      out.push({ pid: it.pid, school: it.school, yrs: it.cur && /–$/.test(t) ? t + '현재' : t, spans: sp.map(function (m) { return { s: m.noStart ? m.s - 1 : m.s, e: hiOf(m), open: !!m.open }; }) });
+    });
+    return { bars: out, unknown: un };
+  };
 
   function layout(W, items, concepts, showTags) {
     var xs = function (y) { return mL + (y - Y0) / (Y1 - Y0) * (W - mL - mR); };
@@ -372,115 +380,6 @@
   }
   var RAILW = 28, DECS = [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020];
   function decOf(yr) { return Math.max(1950, Math.min(2020, Math.floor(yr / 10) * 10)); }
-  function railHtml(top, h) {
-    return '<div class="fm-rail" role="slider" aria-label="연도 막대: 끌거나 눌러 연도로 이동" aria-valuemin="1950" aria-valuemax="2026" style="top:' + top + 'px;' + (h ? 'height:' + h + 'px' : 'bottom:0') + '"><span class="fm-hlband"></span>' +
-      DECS.map(function (d) { return '<i style="top:' + ((d - 1950) / 77 * 100).toFixed(2) + '%">' + String(d).slice(2) + '</i>'; }).join('') + '</div>';
-  }
-  function renderZoom(changed) {
-    var dec = A.state.fz, scrollKeep = flowM._fz === dec && flowM.querySelector('.fm-scroll') ? flowM.querySelector('.fm-scroll').scrollTop : 0, f = A.state.filters, hl = A.highlight(), sel = A.state.sel, items = buildItems(), d = A.meta && A.meta.density;
-    var W = Math.max(300, Math.floor(flowM.clientWidth || (window.innerWidth - 2))) - RAILW, AX = 40, GAP = 6, cw = Math.floor((W - AX - GAP * 2) / 3), cx = function (i) { return AX + i * (cw + GAP / 2 * 0) + i * GAP / 2 * 0 + i * 3; };
-    var scs = C.schools.filter(function (s) { return A.passSchool(s); });
-    var colX = {}; scs.forEach(function (s, i) { colX[s] = AX + i * (cw + 3); });
-    var ROW = 20, SEC_H = 20, EV_H = 24, YS = 1950, YE = 2027;
-    var secs = []; for (var y = dec; y < Math.min(dec + 10, 2025); y += 5) secs.push({ y0: y, y1: y + 5, rows: {}, evs: [] });
-    if (dec === 2020) secs.push({ y0: 2025, y1: 2027, rows: {}, evs: [] });
-    var secOf = function (yr) { for (var i = secs.length - 1; i >= 0; i--) if (yr >= secs[i].y0) return secs[i]; return secs[0]; };
-    var unknown = {}; scs.forEach(function (s) { unknown[s] = []; });
-    items.forEach(function (it) {
-      if (!colX.hasOwnProperty(it.school)) return;
-      var sp = spansOf(it).spans;
-      if (!sp.length) { unknown[it.school].push(it); return; }
-      var lo = sp[0].s, hi = Math.max.apply(null, sp.map(function (m) { return m.cap || m.e; }));
-      if (hi < dec || lo >= dec + 10) return;
-      it.start = lo; var sc = secOf(Math.max(dec, Math.floor(lo)));
-      (sc.rows[it.school] = sc.rows[it.school] || []).push(it);
-    });
-    if (dec !== 2020) scs.forEach(function (s) { unknown[s] = []; });
-    var evs = M.nodes.filter(function (n) { return n.kind === 'event' && n.year; }).sort(function (a, b) { return a.year - b.year; });
-    var definingEv = {}; M.tendencies.forEach(function (c) { (c.defining_events || []).forEach(function (id) { definingEv[id] = 1; }); });
-    evs.filter(function (e) { return e.year >= dec && e.year < (dec === 2020 ? 2027 : dec + 10); }).forEach(function (e) { secOf(+e.year).evs.push(e); });
-    secs.forEach(function (s) { scs.forEach(function (sc) { (s.rows[sc] || []).sort(function (a, b) { return a.start - b.start || (a.text < b.text ? -1 : 1); }); }); });
-    var prep = function (it) { it.nl = wrapM(it.text, cw - 8, 13); it.yl = yrsM(it, cw - 6); it.h = it.nl.length * 15 + it.yl.length * 14 + 5; return it.h; };
-    var colH = function (arr) { var n = 0; arr.forEach(function (it) { n += prep(it); }); return n; };
-
-    var yy = 0;
-    secs.forEach(function (s) {
-      s.top = yy; yy += SEC_H; s.evTop = yy; yy += s.evs.length * EV_H; s.rowTop = yy;
-      var mx = 0; scs.forEach(function (sc) { mx = Math.max(mx, colH(s.rows[sc] || [])); });
-      yy += Math.max(mx, ROW); s.bottom = yy;
-    });
-    var umax = 0, uh = 0; scs.forEach(function (sc) { umax = Math.max(umax, unknown[sc].length); uh = Math.max(uh, colH(unknown[sc])); });
-    var uTop = yy; if (umax) yy += SEC_H + uh;
-    var H = yy + 6, o = '';
-    o += '<defs><pattern id="mNoAnn" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="' + P.paper + '"/><circle cx="2.5" cy="2.5" r="1.3" fill="' + P.ink + '"/></pattern>' +
-      '<pattern id="mPre" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="' + P.muted + '" stroke-width="1.3" stroke-opacity=".55"/></pattern></defs>';
-    o += '<rect width="' + W + '" height="' + H + '" fill="' + P.paper + '"/>';
-    var barX = function (sc, yr) { return colX[sc] + 2 + (Math.max(YS, Math.min(YE, yr)) - YS) / (YE - YS) * (cw - 4); };
-    var focusDim = function (pid) { if (f.current && !A.isCurrent(pid)) return ' dimc'; if (!hl.kind) return ''; if (hl.has(pid)) return ''; return A.routes[A.state.route] ? ' dimr' : ' dims'; };
-    var preTxt = {};
-    var nameM = function (it, sc, ry, isSel, extra) {
-      var nm = M.byId[it.pid] ? M.byId[it.pid].name : it.pid;
-      var g = '<g class="flow-lab' + focusDim(it.pid) + (isSel ? ' sel' : '') + '" data-pid="' + esc(it.pid) + '" tabindex="0" role="button" aria-label="' + esc(nm) + '"><title>' + esc(nm + ' · ' + sc + (extra || '')) + '</title>' +
-        '<rect class="hit" x="' + colX[sc] + '" y="' + ry + '" width="' + cw + '" height="' + it.h + '" fill="' + (isSel ? P.ink : 'transparent') + '" fill-opacity="' + (isSel ? .1 : 0) + '"/>';
-      it.nl.forEach(function (ln, k) { g += '<text x="' + (colX[sc] + 3) + '" y="' + (ry + 14 + k * 15) + '" font-size="13" font-weight="700" fill="' + P.ink + '" font-family="Oswald, \'Barlow Condensed\', \'Arial Narrow\', sans-serif" letter-spacing=".02em">' + esc(ln) + '</text>'; });
-      it.yl.forEach(function (ln, k) { g += '<text x="' + (colX[sc] + 3) + '" y="' + (ry + 14 + (it.nl.length - 1) * 15 + 15 + k * 14) + '" font-size="13" fill="' + P.muted + '">' + yrsSvg(ln) + '</text>'; });
-      return g + '</g>';
-    };
-    secs.forEach(function (s) {
-      var major = s.y0 % 10 === 0;
-      o += '<line x1="0" x2="' + W + '" y1="' + s.top + '" y2="' + s.top + '" stroke="' + P.ink + '" stroke-opacity="' + (major ? .5 : .2) + '" stroke-width="' + (major ? 1.4 : .8) + '"/>';
-      o += '<text x="' + (AX - 6) + '" y="' + (s.top + 16) + '" text-anchor="end" font-size="' + (major ? 15 : 13) + '" font-weight="' + (major ? 700 : 500) + '" fill="' + (major ? P.ink : P.muted) + '">' + s.y0 + '</text>';
-
-      scs.forEach(function (sc) {
-        var x0 = colX[sc], dens = d && d.schools && d.schools[sc], fy = dens && dens.founded, h = s.bottom - s.top;
-        if (fy && s.y1 <= fy) { o += '<g><title>' + esc(sc + ' ' + s.y0 + '–' + (s.y1 - 1) + ': 설립 전 (' + fy + ')') + '</title><rect x="' + x0 + '" y="' + (s.top + 1) + '" width="' + cw + '" height="' + (h - 1) + '" fill="url(#mPre)"/></g>'; if (!preTxt[sc]) { preTxt[sc] = 1; o += '<text x="' + (x0 + 4) + '" y="' + (s.top + 16) + '" font-size="12" font-weight="600" fill="' + P.ink + '" stroke="' + P.paper + '" stroke-width="3" paint-order="stroke">설립 전 (' + fy + ')</text>'; } }
-        var na = d && d.no_annals && d.no_annals[sc];
-        if (na && s.y0 <= na[1] && s.y1 > na[0]) { o += '<g><title>' + esc(sc + ' ' + na[0] + '–' + na[1] + ': 연보 미확보(연차보고서를 아직 확보하지 못함)') + '</title><rect x="' + x0 + '" y="' + (s.top + 1) + '" width="7" height="' + (h - 1) + '" fill="url(#mNoAnn)" stroke="' + P.ink + '" stroke-width=".8"/></g>'; if (!(preTxt['na' + sc])) { preTxt['na' + sc] = 1; o += '<text x="' + (x0 + 11) + '" y="' + (s.top + 16) + '" font-size="12" font-weight="700" fill="' + P.ink + '" stroke="' + P.paper + '" stroke-width="3" paint-order="stroke">연보 미확보 ' + na[0] + '–' + na[1] + '</text>'; } }
-        if (dens && dens.cells) { var di = Math.floor((s.y0 - 1950) / 10), c = dens.cells[di]; if (c && c.thin && !c.pre) o += '<rect x="' + (x0 + .5) + '" y="' + (s.top + 1) + '" width="' + (cw - 1) + '" height="' + (h - 1) + '" fill="none" stroke="' + P.ink + '" stroke-opacity=".45" stroke-dasharray="3 3"><title>' + esc(sc + ' ' + (1950 + di * 10) + '년대: 자료 엷음(그 학교 최대 칸의 25% 미만)') + '</title></rect>'; }
-      });
-
-      s.evs.forEach(function (e, i) {
-        var ey = s.evTop + i * EV_H, act = hl.kind && hl.has(e.id), dim = hl.kind && !act, def = definingEv[e.id];
-        o += '<g class="flow-ev" data-e="' + esc(e.id) + '" tabindex="0" role="button" aria-label="' + esc(e.year + ' ' + (e.name || e.id)) + '" opacity="' + (dim ? .3 : 1) + '"><title>' + esc(e.year + ' · ' + (e.name || e.id)) + '</title>' +
-          '<rect x="' + AX + '" y="' + (ey + 2) + '" width="' + (W - AX) + '" height="' + (EV_H - 4) + '" fill="' + (def ? P.brick : P.ink) + '" fill-opacity="' + (act ? .95 : .85) + '"/>' +
-          '<text x="' + (AX + 6) + '" y="' + (ey + 19) + '" font-size="13" font-weight="700" fill="' + P.paper + '">' + esc(trunc(e.year + ' · ' + (e.name || e.id), W - AX - 12, 13)) + '</text></g>';
-      });
-
-      scs.forEach(function (sc) {
-        var yo = s.rowTop;
-        (s.rows[sc] || []).forEach(function (it) {
-          var ry = yo; yo += it.h; o += nameM(it, sc, ry, sel && sel.kind === 'person' && sel.id === it.pid, '');
-        });
-      });
-    });
-
-    if (umax) {
-      o += '<line x1="0" x2="' + W + '" y1="' + uTop + '" y2="' + uTop + '" stroke="' + P.ink + '" stroke-width="1.4"/><text x="' + (AX - 6) + '" y="' + (uTop + 16) + '" text-anchor="end" font-size="12" font-weight="700" fill="' + P.muted + '">?</text>';
-      scs.forEach(function (sc) {
-        o += '<text x="' + (colX[sc] + 3) + '" y="' + (uTop + 16) + '" font-size="12" font-weight="700" fill="' + P.ink + '">연도 미상 ' + unknown[sc].length + '명</text>';
-        var yo = uTop + SEC_H;
-        unknown[sc].sort(function (a, b) { return a.text < b.text ? -1 : 1; }).forEach(function (it) { var ry = yo; yo += it.h; o += nameM(it, sc, ry, false, ' · 시작 연도 미상'); });
-      });
-    }
-
-    scs.forEach(function (sc, i) { if (i) o += '<line x1="' + (colX[sc] - 1.5) + '" x2="' + (colX[sc] - 1.5) + '" y1="0" y2="' + H + '" stroke="' + P.ink + '" stroke-opacity=".25"/>'; });
-    var hdr = '<div class="flowm-head" style="padding-left:' + AX + 'px">' + scs.map(function (sc, i) { var st = C.schoolStyle(sc); return '<span style="width:' + cw + 'px;margin-right:3px;border-color:' + st.color + '">' + C.glyphSvg(st.shape, 12, st.color) + ' ' + esc(sc) + '</span>'; }).join('') + '</div>';
-    var nav = '<div class="fm-nav">' + (dec > 1950 ? '<button type="button" class="fm-nbtn" data-fzgo="' + (dec - 10) + '">← ' + (dec - 10) + '년대</button>' : '<span class="fm-nbtn off"></span>') +
-      '<button type="button" class="fm-nbtn all" data-fzgo="0">전체 보기</button>' + (dec < 2020 ? '<button type="button" class="fm-nbtn" data-fzgo="' + (dec + 10) + '">' + (dec + 10) + '년대 →</button>' : '<span class="fm-nbtn off"></span>') + '</div>';
-    var nPeople = 0; secs.forEach(function (s) { scs.forEach(function (sc) { nPeople += (s.rows[sc] || []).length; }); });
-    flowM.innerHTML = '<div class="fm-scroll fm-zoom">' + nav + hdr + '<svg class="flowm-svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + dec + '년대 확대: 이 10년에 재직한 ' + nPeople + '명. 학교별 열, 재직 시작 연도 순" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">' + o + '</svg>' +
-      '<p class="fm-zleg">숫자 = 재직 연도 · 약 = 추정 · 앞의 ? = 시작 미상 · 뒤의 ? = 끝난 해 기록 없음 · ≤ = 그해에는 이미 재직 · 점선 밑줄 = 해석 층</p></div>' + railHtml(0, 0);
-    var sc0 = flowM.querySelector('.fm-scroll'), rl = flowM.querySelector('.fm-rail'), nv = flowM.querySelector('.fm-nav'), hd = flowM.querySelector('.flowm-head');
-    var rtop = (nv ? nv.offsetHeight : 44) + (hd ? hd.offsetHeight : 36); rl.style.top = rtop + 'px';
-    flowM.dataset.rows = String(nPeople); flowM.dataset.zoomh = String(H + rtop); flowM.dataset.mode = 'zoom';
-    var hlb = rl.querySelector('.fm-hlband'); hlb.style.top = ((dec - 1950) / 77 * 100) + '%'; hlb.style.height = (10 / 77 * 100) + '%'; hlb.style.display = 'block';
-    var fyY = A.fyYear;
-    if (fyY && fyY >= dec && fyY < dec + 10) { var go = function () { sc0.scrollTop = secOf(fyY).top; }; go(); setTimeout(go, 60); setTimeout(go, 500); setTimeout(function () { A.fyYear = 0; }, 700); }
-    else if (flowM._fz === dec) sc0.scrollTop = scrollKeep;
-    if (flowM._fz !== dec) animIn(sc0, flowM._fz ? 'fm-in-fade' : 'fm-in-zoom', flowM._bandY);
-    else if (flowM._anim && Date.now() - flowM._anim.t < 600) { sc0.style.setProperty('--fm-dy', flowM._anim.dy); sc0.style.animationDelay = (flowM._anim.t - Date.now()) + 'ms'; sc0.classList.add(flowM._anim.cls); }
-    flowM._fz = dec; flowM._zoomed = true;
-  }
 
   function renderSchool() {
     var sc = A.state.sc, dec = A.state.sd, st = C.schoolStyle(sc), f = A.state.filters, hl = A.highlight(), sel = A.state.sel, key = sc + dec, old = flowM.querySelector('.fs-scroll'), keep = old && flowM._sk === key ? old.scrollTop : 0;
@@ -543,135 +442,13 @@
     if (!el) return; var h = flowM.clientHeight || 600; el.style.setProperty('--fm-dy', (bandY != null ? Math.round((bandY - h / 2) * .6) : 0) + 'px');
     el.classList.remove('fm-in-zoom', 'fm-in-fade'); void el.offsetWidth; el.classList.add(cls); flowM._anim = { cls: cls, dy: el.style.getPropertyValue('--fm-dy'), t: Date.now() };
   }
-  function renderOverview(changed) {
-    var f = A.state.filters, hl = A.highlight(), sel = A.state.sel, items = buildItems(), d = A.meta && A.meta.density, wasZoom = flowM._fz;
-    var cwid = Math.floor(flowM.clientWidth || window.innerWidth), chei = Math.floor(flowM.clientHeight || Math.max(420, window.innerHeight - 220));
-    var hint = !flowM._zoomed, HEADH0 = 44, HINTH = hint ? 34 : 0;
-    var AXW = 40, HEADH = HEADH0 + HINTH, FOOTH = 58, YS = 1950, YE = 2027;
-    var scs = C.schools.filter(function (s) { return A.passSchool(s); }), n = Math.max(1, scs.length);
-    var plotX0 = AXW, plotX1 = cwid - RAILW, colW = Math.floor((plotX1 - plotX0 - 3 * (n - 1)) / n), colX = {};
-    scs.forEach(function (s, i) { colX[s] = plotX0 + i * (colW + 3); });
-    var plotH = Math.max(300, chei - HEADH - FOOTH), yOf = function (yr) { return (Math.max(YS, Math.min(YE, yr)) - YS) / (YE - YS) * plotH; };
-    var cols = {}; scs.forEach(function (s) { cols[s] = { list: [], lanes: [], over: 0 }; });
-    var unknownN = 0, nByS = {};
-    items.forEach(function (it) {
-      if (!cols[it.school]) return; var sp = spansOf(it); if (!sp.spans.length) { unknownN++; return; }
-      var hi = Math.max.apply(null, sp.spans.map(hiOf));
-      it._lo = sp.spans[0].noStart ? sp.spans[0].s - 1 : sp.spans[0].s; it._hi = hi; it._sp = sp; cols[it.school].list.push(it);
-    });
-    var bars = [], o = '';
-    o += '<defs><pattern id="mNoAnn" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="' + P.paper + '"/><circle cx="2.5" cy="2.5" r="1.3" fill="' + P.ink + '"/></pattern>' +
-      '<pattern id="mPre" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="' + P.muted + '" stroke-width="1.3" stroke-opacity=".55"/></pattern>' + scs.map(function (q) { return '<pattern id="mOpen' + q + '" width="8" height="5" patternUnits="userSpaceOnUse"><rect width="8" height="2" fill="' + C.schoolStyle(q).color + '"/></pattern>'; }).join('') + '</defs>';
-    o += '<rect width="' + cwid + '" height="' + plotH + '" fill="' + P.paper + '"/>';
-
-    DECS.forEach(function (dc, i) {
-      var y0 = yOf(dc), y1 = dc === 2020 ? plotH : yOf(dc + 10);
-      o += '<g class="fm-band" data-dec="' + dc + '" tabindex="0" role="button" aria-label="' + dc + '년대 확대 보기"><title>' + dc + '년대 확대</title><rect x="0" y="' + y0.toFixed(1) + '" width="' + plotX1 + '" height="' + (y1 - y0).toFixed(1) + '" fill="' + P.ink + '" fill-opacity="' + (i % 2 ? .05 : 0) + '"/>' +
-        '<line x1="0" x2="' + plotX1 + '" y1="' + y0.toFixed(1) + '" y2="' + y0.toFixed(1) + '" stroke="' + P.ink + '" stroke-opacity=".45" stroke-width="1.2"/><rect class="fm-dbtn" x="1.5" y="' + (y0 + 2).toFixed(1) + '" width="' + (AXW - 4) + '" height="19" rx="9.5" fill="' + P.ink + '"/><text x="' + (AXW / 2 - .5) + '" y="' + (y0 + 16).toFixed(1) + '" text-anchor="middle" font-size="13" font-weight="700" fill="' + P.paper + '">' + dc + '</text></g>';
-    });
-
-    scs.forEach(function (sc) {
-      var dens = d && d.schools && d.schools[sc], fy = dens && dens.founded, na = d && d.no_annals && d.no_annals[sc];
-      if (fy && fy > YS) o += '<g><title>' + esc(sc + ': ' + fy + ' 설립 전') + '</title><rect x="' + colX[sc] + '" y="0" width="' + colW + '" height="' + yOf(fy).toFixed(1) + '" fill="url(#mPre)"/></g>';
-      if (na) o += '<g><title>' + esc(sc + ' ' + na[0] + '–' + na[1] + ': 연보 미확보') + '</title><rect x="' + colX[sc] + '" y="' + yOf(na[0]).toFixed(1) + '" width="6" height="' + (yOf(na[1] + 1) - yOf(na[0])).toFixed(1) + '" fill="url(#mNoAnn)" stroke="' + P.ink + '" stroke-width=".8"/></g>';
-    });
-
-    scs.forEach(function (sc, i) { if (i) o += '<line x1="' + (colX[sc] - 1.5) + '" x2="' + (colX[sc] - 1.5) + '" y1="0" y2="' + plotH + '" stroke="' + P.ink + '" stroke-opacity=".25"/>'; });
-
-    var evs = M.nodes.filter(function (e) { return e.kind === 'event' && e.year; }).sort(function (a, b) { return a.year - b.year; }), prevY = -99, evLines = [];
-    var definingEv = {}; M.tendencies.forEach(function (c) { (c.defining_events || []).forEach(function (id) { definingEv[id] = 1; }); });
-    var evTy = {}, prevId = null;
-    evs.forEach(function (e) {
-      var y = yOf(+e.year + .5), ty = Math.max(y + 4, prevY + 11);
-      for (var di = 0; di < DECS.length; di++) {
-        var b0 = yOf(DECS[di]); if (!(ty > b0 + 1 && ty - 9 < b0 + 22)) continue;
-        if (y < b0 + 4) { ty = b0; if (prevId && prevY + 11 > ty) evTy[prevId] = ty - 11; } else ty = b0 + 32;
-      }
-      evTy[e.id] = ty; prevY = ty; prevId = e.id;
-    });
-    evs.forEach(function (e) {
-      var y = yOf(+e.year + .5), act = hl.kind && hl.has(e.id), ty = evTy[e.id];
-      evLines.push({ id: e.id, y: y, year: e.year, name: e.name || e.id });
-      o += '<g class="fm-evl" data-ev="' + esc(e.id) + '" opacity="' + (hl.kind && !act ? .35 : 1) + '"><title>' + esc(e.year + ' · ' + (e.name || e.id)) + '</title><rect class="fm-evhit" x="0" y="' + (y - 12).toFixed(1) + '" width="' + plotX1 + '" height="24" fill="transparent"/><line x1="' + plotX0 + '" x2="' + plotX1 + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="' + (definingEv[e.id] ? P.brick : P.ink) + '" stroke-width="' + (act ? 2.4 : 1.3) + '" stroke-dasharray="' + (definingEv[e.id] ? '' : '5 2') + '"/>' +
-        '<text x="' + (AXW - 4) + '" y="' + ty.toFixed(1) + '" text-anchor="end" font-size="11" font-weight="700" fill="' + (definingEv[e.id] ? P.brick : P.ink) + '" stroke="' + P.paper + '" stroke-width="2.4" paint-order="stroke">' + e.year + '</text></g>';
-    });
-
-    var overN = {}, shownN = {}, sumTxt = [];
-    scs.forEach(function (sc) {
-      var c = cols[sc], maxLanes = Math.max(1, Math.floor(colW / 2));
-      c.list.sort(function (a, b) { return a._lo - b._lo || (a.text < b.text ? -1 : 1); });
-      c.list.forEach(function (it) {
-        var k = -1; for (var q = 0; q < c.lanes.length; q++) if (c.lanes[q] + .2 <= it._lo) { k = q; break; }
-        if (k < 0) { if (c.lanes.length >= maxLanes) { it._lane = -1; c.over++; return; } k = c.lanes.length; c.lanes.push(-1e9); }
-        c.lanes[k] = it._hi; it._lane = k;
-      });
-      var L = Math.max(1, c.lanes.length), pitch = Math.min(5, colW / L), bw = pitch >= 3 ? Math.min(4, pitch - 1) : 2;
-      overN[sc] = c.over;
-      var lo = Infinity, hi = -Infinity;
-      c.list.forEach(function (it) {
-        lo = Math.min(lo, it._lo); hi = Math.max(hi, it._hi > 2026 ? 2026 : it._hi);
-        if (it._lane < 0) return;
-        var x = colX[sc] + 1 + it._lane * pitch, nm = M.byId[it.pid] ? M.byId[it.pid].name : it.pid, col = C.schoolStyle(sc).color;
-        var dim = (f.current && !A.isCurrent(it.pid)) || (hl.kind && !hl.has(it.pid)), isSel = sel && sel.kind === 'person' && sel.id === it.pid;
-        it._sp.spans.forEach(function (m) {
-          var s = m.noStart ? m.s - 1 : m.s, e = hiOf(m), y0 = yOf(s), y1 = Math.max(y0 + 2, yOf(e));
-          o += '<rect class="fm-bar' + (isSel ? ' sel' : '') + '" data-pid="' + esc(it.pid) + '" x="' + x.toFixed(1) + '" y="' + y0.toFixed(1) + '" width="' + bw + '" height="' + (y1 - y0).toFixed(1) + '" fill="' + (m.open ? 'url(#mOpen' + sc + ')' : col) + '" fill-opacity="' + (dim ? .2 : isSel ? 1 : .9) + '"' + (m.open ? ' data-open="1"' : '') + '><title>' + esc(nm + ' · ' + sc + (m.open ? ' · 끝난 해 기록 없음' : '')) + '</title></rect>';
-          bars.push({ pid: it.pid, x0: x, x1: x + bw, y0: y0, y1: y1 });
-        });
-      });
-      var drawn = c.list.length - c.over; shownN[sc] = drawn;
-      sumTxt.push(sc + ' 막대 ' + drawn + '명' + (c.over ? ' 외 ' + c.over + '명' : '') + (c.list.length ? '(' + Math.floor(lo) + '–' + Math.ceil(hi) + ')' : ''));
-    });
-    flowM._evl = evLines; flowM._bars = bars; flowM._geo = { AXW: AXW, plotX1: plotX1, plotH: plotH, HEADH: HEADH };
-    var hdr = '<div class="fm-ovhead" style="padding-left:' + AXW + 'px">' + scs.map(function (sc) { var st = C.schoolStyle(sc); return '<span class="fm-sch" data-fs="' + sc + '" role="button" tabindex="0" aria-label="' + esc(sc) + ' ' + shownN[sc] + '명, 이 학교만 확대" style="width:' + colW + 'px;margin-right:3px;border-color:' + st.color + '">' + C.glyphSvg(st.shape, 12, st.color) + ' ' + esc(sc) + ' <em>' + shownN[sc] + '</em>' + (overN[sc] ? '<b>외 ' + overN[sc] + '명</b>' : '') + '<i aria-hidden="true">›</i></span>'; }).join('') + '</div>';
-    var foot = '<p class="fm-foot">막대 = 재직 기간(누르면 인물 정보) · 점선 막대 = 끝난 해 기록 없음 · 숫자 = 막대가 있는 사람 수 · 가로선 = 사건(누르면 이름) · 빗금 = 설립 전 · 점무늬 띠 = 학교 연차보고서를 아직 못 구한 기간' + (unknownN ? ' · 연도 미상 ' + unknownN + '명은 2020년대 확대 맨 아래' : '') + '</p>';
-    flowM.innerHTML = '<div class="fm-ov">' + (hint ? '<p class="fm-hint">학교나 연도를 누르면 이름이 보입니다</p>' : '') + hdr + '<svg class="fm-ovsvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="흐름도 전체 보기, 위가 1950 아래가 2026. ' + esc(sumTxt.join(', ')) + '. 10년 띠를 누르면 확대. ?는 시작 미상, ≤는 그해에는 이미 재직" width="' + cwid + '" height="' + plotH + '" viewBox="0 0 ' + cwid + ' ' + plotH + '">' + o + '</svg>' + foot + '</div>' + railHtml(HEADH, plotH);
-    flowM.dataset.mode = 'overview'; flowM.dataset.bars = String(bars.length); flowM.dataset.plot = plotH + '/' + chei;
-    var ovEl = flowM.querySelector('.fm-ov');
-    if (wasZoom !== 0 && wasZoom != null) animIn(ovEl, 'fm-in-fade');
-    flowM._fz = 0;
-  }
   function hideToast() { var t = flowM && flowM.querySelector('.fm-toast'); if (t) t.remove(); clearTimeout(flowM._tt); }
   function showToast(l) {
     hideToast(); var d = document.createElement('div'); d.className = 'fm-toast'; d.setAttribute('role', 'status'); d.textContent = l.year + ' · ' + l.name; flowM.appendChild(d);
     flowM._tt = setTimeout(hideToast, 3000);
   }
-  function overviewTap(ev) {
-    var sv = flowM.querySelector('.fm-ovsvg'); if (!sv || !flowM._bars) return; hideToast();
-    var r = sv.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
-    if (ev.detail === 0 || (!x && !y)) { var bd = ev.target.closest && ev.target.closest('.fm-band'); if (bd) A.setFlowZoom(+bd.dataset.dec); return; }
-    var g0 = flowM._geo; if (x >= 0 && x < g0.AXW) { for (var di = 0; di < DECS.length; di++) { var y0 = (DECS[di] - 1950) / 77 * g0.plotH; if (y >= y0 && y <= y0 + 22) { hideToast(); flowM._bandY = y + g0.HEADH; A.setFlowZoom(DECS[di]); return; } } }   // 왼쪽 연도 이름 칸(그 10년 단추 22px)은 사건선보다 띠가 먼저
-    var best = null, bd2 = 1e9, ln = null, ld = 1e9;
-    flowM._bars.forEach(function (b) { var dx = x < b.x0 ? b.x0 - x : x > b.x1 ? x - b.x1 : 0, dy = y < b.y0 ? b.y0 - y : y > b.y1 ? y - b.y1 : 0, dd = Math.hypot(dx, dy); if (dd <= 12 && dd < bd2) { bd2 = dd; best = b; } });
-    (flowM._evl || []).forEach(function (l) { var dd = Math.abs(y - l.y); if (dd <= 12 && x <= flowM._geo.plotX1 && dd < ld) { ld = dd; ln = l; } });
-
-    if (best && (!ln || bd2 <= 6)) { hideToast(); A.select('person', best.pid); return; }
-    if (ln) { showToast(ln); return; }
-    var g = flowM._geo; if (y < 0 || y > g.plotH || x > g.plotX1) return;
-    var yr = 1950 + y / g.plotH * 77; flowM._bandY = y + g.HEADH; A.setFlowZoom(decOf(yr));
-  }
-  function railBind() {
-    var drag = null;
-    function yearAt(ev, rl) { var r = rl.getBoundingClientRect(); var f = Math.max(0, Math.min(.9999, (ev.clientY - r.top) / r.height)); return 1950 + f * 77; }
-    function hlBand(rl, yr) { var hb = rl.querySelector('.fm-hlband'); if (!hb) return; var dc = decOf(yr); flowM.querySelectorAll('.fm-band').forEach(function (g) { g.classList.toggle('hl', +g.dataset.dec === dc); }); hb.style.display = 'block'; hb.style.top = ((dc - 1950) / 77 * 100) + '%'; hb.style.height = (10 / 77 * 100) + '%'; }
-    flowM.addEventListener('pointerdown', function (ev) {
-      var rl = ev.target.closest && ev.target.closest('.fm-rail'); if (!rl) return;
-      drag = { id: ev.pointerId, rl: rl }; try { rl.setPointerCapture(ev.pointerId); } catch (e) {}
-      rl.classList.add('drag'); hlBand(rl, yearAt(ev, rl)); ev.preventDefault();
-    });
-    flowM.addEventListener('pointermove', function (ev) { if (!drag || ev.pointerId !== drag.id) return; hlBand(drag.rl, yearAt(ev, drag.rl)); });
-    function end(ev, cancel) {
-      if (!drag || ev.pointerId !== drag.id) return; var rl = drag.rl, yr = yearAt(ev, rl); drag = null; rl.classList.remove('drag');
-      if (cancel) return;
-      var dc = decOf(yr);
-      if (!A.state.fz) { var g = flowM._geo; flowM._bandY = g ? g.HEADH + (yr - 1950) / 77 * g.plotH : null; A.fyYear = Math.floor(yr); A.setFlowZoom(dc); }
-      else { A.fyYear = Math.floor(yr); if (dc !== A.state.fz) A.setFlowZoom(dc); else renderZoom([]); }
-    }
-    flowM.addEventListener('pointerup', function (ev) { end(ev, false); });
-    flowM.addEventListener('pointercancel', function (ev) { end(ev, true); });
-  }
   function render(changed) {
-    if (flowM) { var nrw = isNarrowFlow(); flowM.hidden = !nrw; if (nrw) { if (wrap) wrap.style.display = 'none'; if (A.state.fz) renderZoom(changed); else if (A.state.sc && A.passSchool(A.state.sc)) renderSchool(); else renderOverview(changed); if (flowM.dataset.mode !== 'school') flowM._sk = ''; return; } if (wrap && wrap.style.display) wrap.style.display = ''; }
+    if (flowM) { var nrw = isNarrowFlow(); flowM.hidden = !nrw; if (nrw) { if (wrap) wrap.style.display = 'none'; A.fyYear = 0; if (!A.state.fz && A.state.sc && A.passSchool(A.state.sc)) renderSchool(); else { flowM.dataset.mode = 'zoom'; A.flowZoom.render(flowM, { showToast: showToast, hideToast: hideToast }); } if (flowM.dataset.mode !== 'school') flowM._sk = ''; return; } if (wrap && wrap.style.display) wrap.style.display = ''; }
     var W = Math.max(600, Math.floor(wrap.clientWidth - 2));
     var items = buildItems();
     var f = A.state.filters;
@@ -1097,15 +874,11 @@
         '<svg width="0" height="0" style="position:absolute"><defs><pattern id="legHat" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#EE8D6C" stroke-width="1.9"/></pattern><pattern id="legDot" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.8" fill="#BAC468"/></pattern><pattern id="legBarD" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#8E3720"/><line x1="0" y1="0" x2="0" y2="6" stroke="#F1EAD8" stroke-width="2"/></pattern></defs></svg>';
       flowM = document.createElement('div'); flowM.className = 'flowm'; flowM.hidden = true; el.insertBefore(flowM, el.firstChild);
       flowM.addEventListener('click', function (e) {
-        if (flowM.querySelector('.fm-toast') && !(e.target.closest && e.target.closest('.fm-ovsvg'))) hideToast();
+        if (flowM.querySelector('.fm-toast') && !e.target.closest('.fz-cv')) hideToast();
         var f1 = e.target.closest('[data-fs]'); if (f1) { e.stopPropagation(); A.setFlowSchool(f1.dataset.fs, A.state.sd); return; }
         var f2 = e.target.closest('[data-fsd]'); if (f2) { e.stopPropagation(); A.setFlowSchool(A.state.sc, A.state.sd === +f2.dataset.fsd ? 0 : +f2.dataset.fsd); return; }
         if (e.target.closest('.fs-ev')) { schoolEvTap(e); return; }
-        var gb = e.target.closest('[data-fzgo]'); if (gb) { e.stopPropagation(); A.setFlowZoom(+gb.dataset.fzgo); return; }
-        if (e.target.closest('.fm-ovsvg')) { overviewTap(e); }
       });
-      flowM.addEventListener('keydown', function (e) { var k = (e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('.fm-sch'); if (k) { e.preventDefault(); e.stopPropagation(); A.setFlowSchool(k.dataset.fs, 0); } });
-      railBind();
       wrap = el.querySelector('#flowWrap'); headSvg = el.querySelector('#flowHead'); svg = el.querySelector('#flowSvg'); unplacedEl = el.querySelector('#flowUnplaced'); curEl = el.querySelector('#flowCur');
       el.addEventListener('click', function (e) {
         if (e.target.closest('[data-curopen]')) { A.setCurList(true); return; }

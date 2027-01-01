@@ -495,8 +495,8 @@
         return '<li><button type="button" class="egom-row' + (C.isInterp(r.e) ? ' int' : '') + '" data-ego="' + esc(r.id) + '"><span class="chip ' + esc(r.e.conf) + '">' + esc(r.e.conf || '–') + '</span> <b>' + esc(o.name) + '</b> <em>' + esc(lab) + yr + '</em></button></li>';
       }).join('') + '</ul>';
     }).join('');
-    egomEl.innerHTML = '<div class="egom-top"><button type="button" class="egom-home" data-home="1">← 다른 사람 고르기</button><button type="button" class="egom-info" data-info="' + esc(pid) + '">인물 정보</button></div>' + trailHtml() + fig +
-      '<p class="egom-note">위는 배운 사람, 아래는 가르친 사람입니다. 점선 = 해석. 이름을 누르면 그 사람이 가운데로 옵니다. “외 N”이 있는 줄은 옆으로 밀면 더 나옵니다.</p>' +
+    egomEl.innerHTML = '<div class="egom-top"><button type="button" class="egom-home" data-home="1">← 다른 사람 고르기</button></div>' + trailHtml() + fig +
+      '<p class="egom-note">위는 배운 사람, 아래는 가르친 사람입니다. 점선 = 해석. 이름을 누르면 그 사람이 가운데로 옵니다. 가운데 사람을 누르면 인물 정보가 열립니다. 카드가 잘려 보이는 줄은 옆으로 밀면 더 나옵니다.</p>' +
       '<div class="egom-list" id="egomList">' + (list || '<p class="egom-none">이 인물은 인물 간 관계가 기록되어 있지 않습니다(기관·사건 관계는 인물 정보).</p>') + '</div>' +
       '<button type="button" class="egom-full" data-full="1">전체 관계망 보기</button>';
     egoOrgMore(); egoFitNames(egomEl);

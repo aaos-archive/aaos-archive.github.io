@@ -322,7 +322,7 @@
     var rtq = q.get('rt');
     if (v === 'about') s.page = 'about';
     else if (rtq && AAOS.hasRoute && AAOS.hasRoute(rtq)) { s.page = 'route'; s.rt = rtq; }
-    else if (v === 'route') s.page = 'route';
+    else if (v === 'route') s.page = 'intro';
     else if (!location.hash.replace(/^#/, '')) s.page = 'intro';
     Object.keys(SEL_KEY).forEach(function (kind) {
       var id = q.get(SEL_KEY[kind]);
@@ -411,6 +411,7 @@
   };
 
   AAOS.openRoute = function (id) {
+    if (!(AAOS.hasRoute && AAOS.hasRoute(id))) { AAOS.showPage('intro'); return; }
     state.page = 'route'; state.rt = (AAOS.hasRoute && AAOS.hasRoute(id)) ? id : ''; pushHash(false); emit(['page']);
     var pe = document.getElementById('page'); if (pe) { pe.scrollTop = 0; window.scrollTo(0, 0); var h = pe.querySelector('h2'); if (h) h.focus({ preventScroll: true }); }
   };
@@ -1154,20 +1155,21 @@
       '<p class="note">인물 ' + meta.people_count + '명 · 관계 ' + meta.relations_merged + '건 · 작품 ' + meta.works_count + '건 · 사건 ' + meta.event_count + '개 · 경향 ' + tendencies.length + '개</p>';
   }
 
-  var sheetSt = 'half', SHEET_BTN = { full: '작게 보기', half: '크게 보기', min: '올리기' }, idleT = 0;
+  var sheetSt = 'half', idleT = 0, SHEET_NEXT = { full: 'half', half: 'full', min: 'half' }, SHEET_LAB = { full: '창 줄이기', half: '창 크게 보기', min: '창 올리기' };
   function sheetClasses() {
     var on = !!state.sel && isMobile(), c = document.body.classList;
     c.toggle('sheet-open', on); c.toggle('sheet-full', on && sheetSt === 'full'); c.toggle('sheet-min', on && sheetSt === 'min');
   }
   function setSheet(st) {
     sheetSt = st; sheetClasses();
-    var b = panelEl.querySelector('.ssize'); if (b) b.textContent = SHEET_BTN[st];
+    var b = panelEl.querySelector('.sgrip'); if (b) b.setAttribute('aria-label', SHEET_LAB[st]);
     sheetReveal();
   }
 
   function sheetReveal() {
     var v = document.getElementById('view-' + state.view), fm = v && v.querySelector('.flowm'); if (!v) return;
     if (fm) fm.style.transform = '';
+    if (state.view === 'flow' && AAOS.flowZoom && isMobile() && !state.page) AAOS.flowZoom.reveal(!state.sel ? window.innerHeight : sheetSt === 'min' ? window.innerHeight - 118 : window.innerHeight * .46);
     if (!state.sel || state.page || !isMobile() || sheetSt !== 'half') return;
     var q = (window.CSS && CSS.escape) ? CSS.escape(state.sel.id) : state.sel.id, el = v.querySelector('[data-pid="' + q + '"]'); if (!el) return;
     var r = el.getBoundingClientRect(), top = document.getElementById('viewhost').getBoundingClientRect().top, lim = window.innerHeight * .46 - 24; if (!r.width || r.top + 30 < lim) return;
@@ -1215,7 +1217,7 @@
       h = n.kind === 'person' ? personPanel(n) : n.kind === 'stub' ? stubPanel(n) : n.kind === 'org' ? orgPanel(n) : n.kind === 'event' ? eventPanel(n) : n.kind === 'concept' ? conceptPanel(n) : head(n);
     }
     if (s && state.fromRt && AAOS.routeLabel) h = '<button type="button" class="rtback" data-rt="' + esc(state.fromRt) + '">← ' + esc(AAOS.routeLabel(state.fromRt)) + '로 돌아가기</button>' + h;
-    if (s) h = '<div class="shead"><span class="sgrip" aria-hidden="true"></span><b class="sname"></b><button type="button" class="ssize" data-ssize>' + SHEET_BTN[sheetSt] + '</button><button type="button" class="backflow" data-backflow>닫기</button></div>' + h;
+    if (s) h = '<div class="shead"><button type="button" class="sgrip" aria-label="' + SHEET_LAB[sheetSt] + '"></button><b class="sname" aria-hidden="true"></b><button type="button" class="backflow" data-backflow>닫기</button></div>' + h;
     panelEl.innerHTML = h; panelEl.scrollTop = 0;
     var snm = panelEl.querySelector('.sname'), sh2 = panelEl.querySelector('h2'); if (snm && sh2) snm.textContent = sh2.textContent;
     if (!s) sheetSt = 'half';
@@ -1255,7 +1257,7 @@
       '<p class="fh-links"><button type="button" class="linkbtn" data-helplink="about:a12">방법론: 현직 교수층(§12) →</button> <button type="button" class="linkbtn" data-helplink="about:a4">방법론: 사실과 해석 →</button> <button type="button" class="linkbtn" data-helplink="legend">읽는 법 · 범례 →</button></p>';
   }
   function buildFilters() {
-    var h = '<div class="fs-only fs-head"><b>필터</b><button type="button" class="fs-x" data-fsclose>닫기</button></div><div class="grp"><span class="lbl">학교</span>' + SCHOOLS.map(function (c) { var st = schoolStyle(c); return '<button class="tg" data-school="' + c + '" aria-pressed="true">' + glyphSvg(st.shape, 13, st.color) + c + '</button>'; }).join('') + '</div>';
+    var h = '<div class="fs-only fs-head"><b>필터</b></div><div class="grp"><span class="lbl">학교</span>' + SCHOOLS.map(function (c) { var st = schoolStyle(c); return '<button class="tg" data-school="' + c + '" aria-pressed="true">' + glyphSvg(st.shape, 13, st.color) + c + '</button>'; }).join('') + '</div>';
     h += '<div class="grp" id="yrGrp"><span class="lbl">연도</span><button class="tg opt" data-yr="0" aria-pressed="true">전체</button>' + [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020].map(function (y) { return '<button class="tg opt" data-yr="' + y + '" aria-pressed="false" title="' + y + '년대에 재직 기록이 있는 이름만 또렷하게">' + y + '</button>'; }).join('') + '</div>';
     h += '<button type="button" class="tg opt" id="fmoretog" data-fmore aria-expanded="false" aria-controls="fmore">더 보기 ▾<span id="fmorecnt"></span></button><div id="routeNote"></div><div id="fmore">';
     h += '<div class="grp"><span class="lbl">확신도</span>' + ['A', 'B', 'C'].map(function (c) { return '<button class="tg" data-conf="' + c + '" aria-pressed="true">' + chip(c) + '</button>'; }).join('') + '</div>';
@@ -1309,7 +1311,7 @@
     if (pageEl.dataset.page === pkey) return;
     pageEl.dataset.page = pkey;
     var fn = state.page === 'about' ? AAOS.aboutHtml : state.page === 'route' ? function () { return AAOS.routeHtml(state.rt); } : AAOS.introHtml;
-    var nav = '<nav class="pgnav" aria-label="소개 안의 쪽">' + [['intro', '소개'], ['route', '학습 경로'], ['about', '방법론']].map(function (x) { return '<button type="button" data-showpage="' + x[0] + '"' + (x[0] === state.page ? ' aria-current="page"' : '') + '>' + x[1] + '</button>'; }).join('') + '</nav>';
+    var nav = '<nav class="pgnav" aria-label="소개 안의 쪽">' + [['intro', '소개'], ['about', '방법론']].map(function (x) { return '<button type="button" data-showpage="' + x[0] + '"' + (x[0] === (state.page === 'route' ? 'intro' : state.page) ? ' aria-current="page"' : '') + '>' + x[1] + '</button>'; }).join('') + '</nav>';
     pageEl.innerHTML = nav + (fn ? fn() : '<p>안내 쪽을 불러오지 못했습니다.</p>');
   }
   var descLegendShown = false;
@@ -1452,9 +1454,8 @@
       var sm0 = e.target.closest('summary');
       if (sm0 && sm0.parentNode.tagName === 'DETAILS') { var dd = sm0.parentNode, sk = dd.dataset.sec || (dd.classList.contains('pdetails') ? 'det' : ''); if (sk) secOpenMap[sk] = !dd.open; return; }
       var a = e.target.closest('[data-sel]'); if (a) { var p = a.dataset.sel.split(/:(.+)/); AAOS.select(p[0], p[1]); return; }
-      if (e.target.closest('[data-ssize]')) { setSheet(sheetSt === 'half' ? 'full' : 'half'); return; }
       if (e.target.closest('[data-backflow]')) { if (isMobile()) closeSheet(); else backToView(); return; }
-      if (sheetSt === 'min' && isMobile() && e.target.closest('.shead')) { setSheet('half'); return; }
+      if (isMobile() && e.target.closest('.shead')) { setSheet(SHEET_NEXT[sheetSt]); return; }
       if (e.target.closest('[data-close]')) { if (isMobile()) closeSheet(); else AAOS.select(null); return; }
       var sm = e.target.closest('[data-showmap]'); if (sm) { AAOS.select('work', sm.dataset.showmap); AAOS.setView('map'); if (AAOS.mapFocus) AAOS.mapFocus(sm.dataset.showmap); return; }
       var aw = e.target.closest('[data-allworks]'); if (aw) { var wb = aw.previousElementSibling; wb.hidden = !wb.hidden; aw.textContent = wb.hidden ? '모두 보기 (+' + aw.dataset.allworks + ')' : '접기'; return; }

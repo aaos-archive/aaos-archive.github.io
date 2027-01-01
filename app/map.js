@@ -434,7 +434,7 @@
     var cv = rootEl.querySelector('#map-canvas');
     if (!cv || cv.clientWidth < 50 || cv.clientHeight < 50) return;
     map = L.map(cv, { zoomControl: false, worldCopyJump: false, zoomSnap: .5, minZoom: 2, maxBounds: [[-80, -200], [84, 200]], maxBoundsViscosity: .7, clickTolerance: phoneMap() ? 10 : 3 });
-    L.control.zoom({ zoomInTitle: '확대', zoomOutTitle: '축소' }).addTo(map);
+    if (!phoneMap()) L.control.zoom({ zoomInTitle: '확대', zoomOutTitle: '축소' }).addTo(map);
     map.getContainer().addEventListener("keydown", function (e) {
       if ((e.key === "Enter" || e.key === " ") && e.target.classList && e.target.classList.contains("leaflet-marker-icon")) { e.preventDefault(); e.target.click(); }
     });
