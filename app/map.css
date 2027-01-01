@@ -137,3 +137,15 @@
   .map-cwrap .leaflet-bottom{bottom:var(--shv,72px)}
   .map-clw .map-cl{font-size:14px;font-weight:700}
 }
+
+.map-keybtn,.map-key{display:none}
+@media (max-width:800px){
+  .map-bar .map-keybtn{display:inline-flex;align-items:center}
+  .map-key:not([hidden]){display:block;position:absolute;left:0;right:0;top:51px;bottom:0;z-index:1300;overflow:auto;background:var(--paper);padding:12px 14px 20px;font-size:14px;line-height:1.5}
+  .map-key .lg>div{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--rule)}
+  .map-key .lg svg{flex:none}
+  .map-key .map-schoolpin{transform:none;position:static}
+  .map-key [data-keyoff]{min-height:44px;width:100%;margin-top:14px;font-size:15px}
+  .map-wrap{position:relative}
+  body:has(#view-map.active):not(.on-page) #legend{display:none}
+}

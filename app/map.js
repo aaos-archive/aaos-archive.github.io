@@ -33,7 +33,6 @@
 
   (function () { try { var l = document.createElement('link'); l.rel = 'preconnect'; l.href = 'https://wmts.geo.admin.ch'; l.crossOrigin = ''; document.head.appendChild(l); } catch (e) {} })();
 
-
   var TILE_MINZ = 7, LAND = '#DDD3B6', INK = '#554E40', SEA = '#E9E2CE';
   var worldData = null;
   function wMerc(lon, lat) { lat = Math.max(-85.05, Math.min(85.05, lat)); var s = Math.sin(lat * Math.PI / 180); return [(lon + 180) / 360, 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)]; }
@@ -189,7 +188,6 @@
     if (!worldBase && tilesOk === 0 && tilesBad >= 3 && map && WorldRenderer && window.AAOS_WORLD) worldBase = new WorldRenderer({ pane: 'worldbase', masked: false }).addTo(map);
   }
 
-
   function wYears(w) {
     var m = String(w.years || w.year || '').match(/\d{4}/g);
     return m ? [parseInt(m[0], 10), parseInt(m[m.length - 1], 10)] : null;
@@ -222,7 +220,6 @@
     return y[1] >= yFrom && y[0] <= yTo;
   }
 
-
   function glyph(o) {
     var s = o.size || 30, c = s / 2, r = o.r || 8.5, col = o.color;
     var op = o.opacity == null ? 1 : o.opacity;
@@ -240,16 +237,15 @@
     var sw = function (shape, st, prec) { return glyph({ size: 26, r: 7, shape: shape, color: st, status: 'built', prec: prec }); };
     var e = C.schoolStyle('ETH');
     return '' +
-      '<div>' + sw('circle', '#554E40') + sw('square', '#554E40') + sw('triangle', '#554E40') + sw('pentagon', '#554E40') + '<span>모양 = 설계 인물의 학교 (ETH 원 · EPFL 네모 · USI 삼각 · 복수·기타 오각형). 같은 학교 색(파랑·황토·자주)은 학교를 알리는 표시일 뿐 평가가 아님</span></div>' +
+      '<div>' + sw('circle', '#554E40') + sw('square', '#554E40') + sw('triangle', '#554E40') + sw('pentagon', '#554E40') + '<span>모양 = 설계 인물의 학교 (ETH 원 · EPFL 네모 · USI 삼각 · 복수·기타 오각형). 같은 학교 색(파랑·황토·초록)은 학교를 알리는 표시일 뿐 평가가 아님</span></div>' +
       '<div>' + glyph({ size: 26, r: 7, shape: 'circle', color: e.color, status: 'built' }) + glyph({ size: 26, r: 7, shape: 'circle', color: e.color, status: 'project' }) + glyph({ size: 26, r: 7, shape: 'circle', color: e.color, status: 'unknown' }) + '<span>꽉 찬 면 = 준공 · 빈 면+점선 윤곽 = 계획안·공모안 · 빈 면+가는 실선 = 상태 미상</span></div>' +
       '<div>' + glyph({ size: 26, r: 7, shape: 'circle', color: e.color, status: 'built' }) + glyph({ size: 26, r: 7, shape: 'circle', color: e.color, status: 'built', prec: 'address' }) + glyph({ size: 26, r: 7, shape: 'circle', color: e.color, status: 'built', prec: 'wikidata' }) + '<span>좌표 정밀도: 고리 없음 = 건물 · 실선 고리 = 주소 · 점선 고리 = 위키데이터(대략 위치)</span></div>' +
       '<div>' + glyph({ size: 26, r: 7, shape: 'circle', color: e.color, status: 'built', opacity: 1 }) + glyph({ size: 26, r: 7, shape: 'circle', color: e.color, status: 'built', opacity: .68 }) + glyph({ size: 26, r: 7, shape: 'circle', color: e.color, status: 'built', opacity: .4 }) + '<span>진하기 A · B · C = 작품 출처 확신도</span></div>' +
       '<div><span class="map-cl lg">3</span><span>숫자 원 = 가까이 겹친 작품 묶음. 누르면 확대·펼침 (선택한 작품·인물의 작품은 묶이지 않음)</span></div>' +
       '<div><span class="map-schoolpin"><span class="map-pg">' + C.glyphSvg('circle', 12, '#1B3560') + '</span>ETH</span><span>학교 위치(기관 좌표가 있는 학교만)</span></div>' +
       '<div><svg width="54" height="34" viewBox="0 0 54 34" aria-hidden="true" style="overflow:visible"><defs><pattern id="lg-hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#554E40" stroke-width="1.1" stroke-opacity=".65"/></pattern></defs><path d="M3 18 L9 5 L24 3 L29 15 L16 23 Z" fill="url(#lg-hatch)" stroke="#554E40" stroke-width="1.8" stroke-dasharray="7 4"/><circle cx="42" cy="13" r="10" fill="url(#lg-hatch)" stroke="#554E40" stroke-width="1.8" stroke-dasharray="7 4"/><text x="27" y="33" text-anchor="middle" font-size="9" font-weight="700" fill="#171512">≈ 이름</text></svg><span>대략 위치(시·읍 단위, 정확한 주소 미확정): 굵은 점선 윤곽+빗금 면(스위스 자치체) 또는 점선 원(해외 도시). 가장자리의 “≈ 이름” 글자표만 붙고 점·고리는 없음. 면 안 어디인지는 모름</span></div>' +
-      '<div>' + glyph({ size: 26, r: 7, shape: 'circle', color: e.color, status: 'built', sel: true }) + '<span>선택한 작품·인물의 작품 (나머지는 흐려짐). 좌표가 없는 작품은 지도 옆 목록에만 있음 (도시 중심으로 추정해 찍지 않음)</span></div>';
+      '<div>' + glyph({ size: 26, r: 7, shape: 'circle', color: e.color, status: 'built', sel: true }) + '<span>선택한 작품·인물의 작품 (나머지는 흐려짐). 좌표가 없는 작품은 작품 목록에만 있음 (도시 중심으로 추정해 찍지 않음)</span></div>';
   }
-
 
   function setOffOpen(o) { o.classList.toggle('open', offOpen); var h = o.querySelector('[data-offopen]'); if (h) h.setAttribute('aria-expanded', String(offOpen)); }
 
@@ -365,15 +361,21 @@
         '<button type="button" class="rt reset" id="map-yreset">연도 초기화</button></span>' +
         '<button type="button" class="rt" id="map-home">스위스 전체 보기</button>' +
         '<button type="button" class="rt" id="map-all" title="좌표가 있는 모든 작품이 한 화면에 들어오게 맞춤">전체 작품 보기</button>' +
+        '<button type="button" class="rt map-keybtn" id="map-keybtn" aria-expanded="false" aria-controls="map-key">기호 설명</button>' +
         '<span class="map-count" id="map-count" role="status"></span>' +
       '</div>' +
       '<div class="map-guide" id="map-guide" role="status" hidden></div>' +
+      '<div class="map-key" id="map-key" hidden><div class="lg">' + legendHtml() + '</div><button type="button" class="rt" data-keyoff="1">닫기</button></div>' +
       '<div class="map-main"><div class="map-cwrap"><div class="map-canvas" id="map-canvas"></div><div class="map-loading" id="map-loading" role="status"><i></i>지도 불러오는 중</div>' +
       '<div class="map-card" id="map-card" hidden></div>' +
       '<button type="button" class="map-edge" id="map-edge" hidden><span class="map-edgearrow" aria-hidden="true">➤</span><span>선택한 작품으로 이동</span></button></div>' +
       '<section class="map-sheet" id="map-sheet" data-st="collapsed" aria-label="이 화면의 작품 목록"><button type="button" class="map-sh-handle" aria-expanded="false"><i class="map-sh-grip" aria-hidden="true"></i><span id="map-sh-title">이 화면의 작품 0개</span></button><div class="map-sh-body"><button type="button" class="map-sh-offrow" id="map-sh-off" data-sh-off="1"></button><div id="map-sh-list"></div></div></section>' +
       '<aside class="map-off" id="map-off" aria-label="지도에 없는 작품" tabindex="-1"></aside></div>' +
       '</div>';
+    var kb = el.querySelector('#map-keybtn'), kp = el.querySelector('#map-key');
+    var keySet = function (on) { kp.hidden = !on; kb.setAttribute('aria-expanded', String(on)); };
+    kb.addEventListener('click', function () { keySet(kp.hidden); });
+    kp.addEventListener('click', function (e) { if (e.target.closest('[data-keyoff]')) { keySet(false); kb.focus({ preventScroll: true }); } });
     var fi = el.querySelector('#map-from'), ti = el.querySelector('#map-to');
     fi.value = yFrom; ti.value = yTo;
     var onYear = function () {
@@ -418,7 +420,6 @@
     window.addEventListener('resize', settle);
   }
 
-
   function ensureFilter() {
     if (document.getElementById('aaos-paper-svg')) return;
     var d = document.createElement('div');
@@ -427,7 +428,6 @@
     d.innerHTML = '<svg width="0" height="0" focusable="false"><filter id="aaos-paper" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="PR 0 0 0 0  0 PG 0 0 0  0 0 PB 0 0  0 0 0 1 0"/></filter></svg>'.replace('PR', '0.9260').replace('PG', '0.8980').replace('PB', '0.8340');
     document.body.appendChild(d);
   }
-
 
   function tryCreate() {
     if (map || noL || !rootEl) return;
@@ -488,7 +488,6 @@
     render(false);
   }
 
-
   function settle() {
     if (fixTimer) clearTimeout(fixTimer);
     var run = function () {
@@ -502,7 +501,6 @@
     };
     requestAnimationFrame(function () { requestAnimationFrame(run); fixTimer = setTimeout(run, 160); });
   }
-
 
   function tipHtml(w) {
     var ds = designers(w).map(nm).join(', ');
@@ -705,7 +703,6 @@
     try { map.getContainer().dataset.apxLabelsSkipped = apxSkipped; } catch (e) {}
   }
 
-
   function targetOf(id) {
     for (var i = 0; i < items.length; i++) if (items[i].w.id === id) {
       var o = items[i], c = o.c, pr = o.w.coords.precision, inCH = TILE_BOUNDS[0][0] <= c[0] && c[0] <= TILE_BOUNDS[1][0] && TILE_BOUNDS[0][1] <= c[1] && c[1] <= TILE_BOUNDS[1][1];
@@ -836,7 +833,7 @@
       guide.hidden = false;
       guide.className = 'map-guide' + (total ? '' : ' none');
       guide.innerHTML = '<b>' + esc(pname) + '의 작품:</b> ' + (total ?
-        '지도 위 <b>' + mineOn + '</b> · <button type="button" class="map-goff" data-goff="1" title="지도 밖 목록으로 이동">지도 밖 <b>' + mineOff.length + '</b>' + (apxMineN ? ' (그중 대략 위치 ' + apxMineN + ')' : '') + ' ↓</button>' :
+        '지도 위 <b>' + mineOn + '</b>' + (mineOff.length ? ' · <button type="button" class="map-goff" data-goff="1" title="지도 밖 목록으로 이동">지도 밖 <b>' + mineOff.length + '</b>' + (apxMineN ? ' (그중 대략 위치 ' + apxMineN + ')' : '') + ' ↓</button>' : '') :
         '등록된 작품 없음');
       if (total) {
         listing = offAll ? without : mineOff;
@@ -859,6 +856,8 @@
           (w.coords_note_public ? '<span class="map-offn">' + esc(w.coords_note_public) + '</span>' :  '<span class="map-offn">주소 자료를 아직 찾지 못함</span>') + '</button>';
       }).join('');
     off.classList.toggle('open', offOpen);
+    var offNone = !nrw && !listing.length && !offAll;
+    if (rootEl.classList.contains('off-none') !== offNone) { rootEl.classList.toggle('off-none', offNone); if (map) map.invalidateSize({ animate: false }); }
     var onEl = off.querySelector('.on'); if (onEl && onEl.scrollIntoView) onEl.scrollIntoView({ block: 'nearest' });
     if (map && MC[1] && !MC.done && phoneMap()) {
       MC.done = 1; var mid = decodeURIComponent(MC[2]);

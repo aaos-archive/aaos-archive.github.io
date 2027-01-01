@@ -410,7 +410,7 @@
     var umax = 0, uh = 0; scs.forEach(function (sc) { umax = Math.max(umax, unknown[sc].length); uh = Math.max(uh, colH(unknown[sc])); });
     var uTop = yy; if (umax) yy += SEC_H + uh;
     var H = yy + 6, o = '';
-    o += '<defs><pattern id="mNoAnn" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="' + P.paper + '"/><line x1="0" y1="0" x2="0" y2="5" stroke="' + P.ink + '" stroke-width="1.2"/></pattern>' +
+    o += '<defs><pattern id="mNoAnn" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="' + P.paper + '"/><circle cx="2.5" cy="2.5" r="1.3" fill="' + P.ink + '"/></pattern>' +
       '<pattern id="mPre" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="' + P.muted + '" stroke-width="1.3" stroke-opacity=".55"/></pattern></defs>';
     o += '<rect width="' + W + '" height="' + H + '" fill="' + P.paper + '"/>';
     var barX = function (sc, yr) { return colX[sc] + 2 + (Math.max(YS, Math.min(YE, yr)) - YS) / (YE - YS) * (cw - 4); };
@@ -558,7 +558,7 @@
       it._lo = sp.spans[0].noStart ? sp.spans[0].s - 1 : sp.spans[0].s; it._hi = hi; it._sp = sp; cols[it.school].list.push(it);
     });
     var bars = [], o = '';
-    o += '<defs><pattern id="mNoAnn" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="' + P.paper + '"/><line x1="0" y1="0" x2="0" y2="5" stroke="' + P.ink + '" stroke-width="1.2"/></pattern>' +
+    o += '<defs><pattern id="mNoAnn" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="' + P.paper + '"/><circle cx="2.5" cy="2.5" r="1.3" fill="' + P.ink + '"/></pattern>' +
       '<pattern id="mPre" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="' + P.muted + '" stroke-width="1.3" stroke-opacity=".55"/></pattern>' + scs.map(function (q) { return '<pattern id="mOpen' + q + '" width="8" height="5" patternUnits="userSpaceOnUse"><rect width="8" height="2" fill="' + C.schoolStyle(q).color + '"/></pattern>'; }).join('') + '</defs>';
     o += '<rect width="' + cwid + '" height="' + plotH + '" fill="' + P.paper + '"/>';
 
@@ -622,7 +622,7 @@
     });
     flowM._evl = evLines; flowM._bars = bars; flowM._geo = { AXW: AXW, plotX1: plotX1, plotH: plotH, HEADH: HEADH };
     var hdr = '<div class="fm-ovhead" style="padding-left:' + AXW + 'px">' + scs.map(function (sc) { var st = C.schoolStyle(sc); return '<span class="fm-sch" data-fs="' + sc + '" role="button" tabindex="0" aria-label="' + esc(sc) + ' ' + shownN[sc] + '명, 이 학교만 확대" style="width:' + colW + 'px;margin-right:3px;border-color:' + st.color + '">' + C.glyphSvg(st.shape, 12, st.color) + ' ' + esc(sc) + ' <em>' + shownN[sc] + '</em>' + (overN[sc] ? '<b>외 ' + overN[sc] + '명</b>' : '') + '<i aria-hidden="true">›</i></span>'; }).join('') + '</div>';
-    var foot = '<p class="fm-foot">막대 = 재직 기간(누르면 인물 정보) · 점선 막대 = 끝난 해 기록 없음 · 숫자 = 막대가 있는 사람 수 · 가로선 = 사건(누르면 이름) · 빗금 = 설립 전' + (unknownN ? ' · 연도 미상 ' + unknownN + '명은 2020년대 확대 맨 아래' : '') + '</p>';
+    var foot = '<p class="fm-foot">막대 = 재직 기간(누르면 인물 정보) · 점선 막대 = 끝난 해 기록 없음 · 숫자 = 막대가 있는 사람 수 · 가로선 = 사건(누르면 이름) · 빗금 = 설립 전 · 점무늬 띠 = 학교 연차보고서를 아직 못 구한 기간' + (unknownN ? ' · 연도 미상 ' + unknownN + '명은 2020년대 확대 맨 아래' : '') + '</p>';
     flowM.innerHTML = '<div class="fm-ov">' + (hint ? '<p class="fm-hint">학교나 연도를 누르면 이름이 보입니다</p>' : '') + hdr + '<svg class="fm-ovsvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="흐름도 전체 보기, 위가 1950 아래가 2026. ' + esc(sumTxt.join(', ')) + '. 10년 띠를 누르면 확대. ?는 시작 미상, ≤는 그해에는 이미 재직" width="' + cwid + '" height="' + plotH + '" viewBox="0 0 ' + cwid + ' ' + plotH + '">' + o + '</svg>' + foot + '</div>' + railHtml(HEADH, plotH);
     flowM.dataset.mode = 'overview'; flowM.dataset.bars = String(bars.length); flowM.dataset.plot = plotH + '/' + chei;
     var ovEl = flowM.querySelector('.fm-ov');
@@ -694,6 +694,7 @@
     o += '<rect width="' + W + '" height="' + VH + '" filter="url(#blotch)" opacity=".5" pointer-events="none"/><rect width="' + W + '" height="' + VH + '" filter="url(#paperTex)" opacity=".45" pointer-events="none"/>';
 
     var grid = '', over = '', hd = '<rect width="' + W + '" height="' + HH + '" fill="' + P.paper + '"/><rect width="' + W + '" height="' + HH + '" filter="url(#paperTex)" opacity=".45" pointer-events="none"/>';
+    if (f.yr) { hd += '<rect x="' + xs(f.yr).toFixed(1) + '" y="0" width="' + (Math.min(xs(f.yr + 10), xs(2027)) - xs(f.yr)).toFixed(1) + '" height="' + HH + '" fill="' + P.brick + '" fill-opacity=".2"/>'; grid += '<rect x="' + xs(f.yr).toFixed(1) + '" y="' + HH + '" width="' + (Math.min(xs(f.yr + 10), xs(2027)) - xs(f.yr)).toFixed(1) + '" height="' + (bottom - HH) + '" fill="' + P.brick + '" fill-opacity=".1"/>'; }
     for (var y = 1950; y <= 2025; y += 5) { if (y === 2025) { var x25 = xs(y).toFixed(1); grid += '<line x1="' + x25 + '" x2="' + x25 + '" y1="' + HH + '" y2="' + bottom + '" stroke="' + P.ink + '" stroke-opacity=".15" stroke-width=".8"/>'; over += '<line x1="' + x25 + '" x2="' + x25 + '" y1="0" y2="' + bottom + '" stroke="' + P.paper + '" stroke-opacity=".15" stroke-width=".8"/>'; hd += '<line x1="' + x25 + '" x2="' + x25 + '" y1="29" y2="' + HH + '" stroke="' + P.ink + '" stroke-opacity=".15" stroke-width=".8"/>'; continue; }
       var x = xs(y).toFixed(1), major = y % 10 === 0;
       grid += '<line x1="' + x + '" x2="' + x + '" y1="' + HH + '" y2="' + bottom + '" stroke="' + P.ink + '" stroke-opacity="' + (major ? .32 : .15) + '" stroke-width="' + (major ? 1.3 : .8) + '"/>';
@@ -751,8 +752,9 @@
     });
 
     namesStart = o.length;
-    var curOnly = !!f.current;
-    var focusDim = function (pid) { if (curOnly && !A.isCurrent(pid)) return ' dimc'; if (!hl.kind) return ''; if (hl.has(pid)) return ''; return route ? ' dimr' : ' dims'; };
+    var curOnly = !!f.current, yr = f.yr || 0, inYr = {};
+    if (yr) items.forEach(function (it) { it.segs.forEach(function (s) { var a = s.a != null ? s.a : s.b, b = s.b != null ? s.b : (it.cur ? 2027 : s.a + .01); if (a < yr + 10 && b > yr) inYr[it.pid] = 1; }); });
+    var focusDim = function (pid) { if (curOnly && !A.isCurrent(pid)) return ' dimc'; if (yr && !inYr[pid] && !(sel && sel.id === pid)) return ' dimc'; if (!hl.kind) return ''; if (hl.has(pid)) return ''; return route ? ' dimr' : ' dims'; };
     L.bands.forEach(function (b) {
       b.items.forEach(function (it) {
         var p = M.byId[it.pid], isel = sel && sel.kind === 'person' && sel.id === it.pid, segs = '', rc = it.rc;
@@ -814,6 +816,7 @@
       if (!isGen && !isEv && !isCon) return;
       if (!A.passEdge(e)) return;
       if (!strong && !isGen) return;
+      if (yr && !strong && !inYr[e.source_id] && !inYr[e.target]) return;
       if (curOnly && !strong && !A.isCurrent(e.source_id) && !A.isCurrent(e.target)) return;
       var la = L.byPid[e.source_id]; if (!la) return;
       var a, b, lw, op, dash, cap;

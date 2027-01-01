@@ -33,7 +33,6 @@
     return h + '</p>';
   }
 
-
   function aaosItem(s) { return '<li class="ai' + (s.sub ? ' sub' : '') + '">' + (s.label ? '<b>' + esc(s.label) + ':</b> ' : '') + esc(s.text) + '</li>'; }
   function aaosBox(title, items, id, withGroups) {
     var body = '', last, open = false;
@@ -45,7 +44,6 @@
     if (open) body += '</ul>';
     return '<aside class="aaosbox"' + (id ? ' id="' + id + '"' : '') + ' aria-label="aaos의 정리"><h3>' + esc(title) + '</h3><p class="cap">출처가 아니라 aaos 운영자의 정리입니다.</p>' + body + '</aside>';
   }
-
 
   A.profileBox = function (n) {
     var p = n && n.profile; if (!p || !p.sentences || !p.sentences.length) return '';
@@ -62,7 +60,6 @@
     }
     return h + '</section>';
   };
-
 
   function dist(r) {
     var d = { A: 0, B: 0, C: 0 };
@@ -89,10 +86,30 @@
       '<div class="routes">' + cardsHtml(false) + '</div></div>';
   }
 
-
   function sec(id, title, body) { return '<section class="rtsec" id="' + id + '"><h3>' + title + '</h3>' + body + '</section>'; }
 
+  var LK = null, lkSeen = {}, lkSur = {}, lkRe = null, lkFull = {};
+  function linkStart(r) {
+    lkSeen = {}; lkSur = {}; lkFull = {}; var cnt = {};
+    (A.model.nodes || []).forEach(function (n) { if (n.kind === 'person' && n.name) lkFull[n.name] = n.id; });
+    r.people.forEach(function (p) { p.names.forEach(function (x) { var n = A.model.byId[x.id]; if (!n || n.kind !== 'person') return; var s = A.nameSplit(n.name).sur; if (cnt[s] && lkSur[s] !== n.id) lkSur[s] = ''; else { cnt[s] = 1; lkSur[s] = n.id; } }); });
+    var keys = Object.keys(lkFull).concat(Object.keys(lkSur).filter(function (s) { return lkSur[s]; })).sort(function (a, b) { return b.length - a.length; }).map(function (k) { return k.replace(/[.*+?^$()|[\]{}\\]/g, '\\$&'); });
+    lkRe = new RegExp(keys.join('|'), 'g');
+  }
+  function linkNames(text) {
+    text = String(text == null ? '' : text); if (!lkRe) return esc(text);
+    var out = '', last = 0, LAT = /[A-Za-z\u00C0-\u024F]/, m; lkRe.lastIndex = 0;
+    while ((m = lkRe.exec(text))) {
+      var i = m.index, k = m[0], j = i + k.length, full = lkFull[k], id = full || lkSur[k];
+      if (LAT.test(text.charAt(i - 1)) || LAT.test(text.charAt(j)) || /[-’']/.test(text.charAt(i - 1))) { lkRe.lastIndex = i + 1; continue; }
+      if (!full && (/[A-Z\u00C0-\u00DE][A-Za-z.\u00C0-\u024F]*[ -]$/.test(text.slice(0, i)) || /^[ -][A-Z\u00C0-\u00DE]/.test(text.slice(j)))) continue;
+      var n = A.model.byId[id], ko = full && !lkSeen[id] && n.name_ko && text.charAt(j) !== '(' ? '(' + esc(n.name_ko) + ')' : ''; if (full) lkSeen[id] = 1;
+      out += esc(text.slice(last, i)) + '<a class="name" tabindex="0" role="button" data-sel="person:' + esc(id) + '">' + esc(k) + '</a>' + ko; last = j;
+    }
+    return out + esc(text.slice(last));
+  }
   function overviewHtml(r) {
+    linkStart(r);
     var ev = !!A.state.ev;
     var tog = '<button type="button" class="evtog" data-evtog aria-pressed="' + ev + '">근거 보기</button>';
     var body = (r.overview || []).map(function (pp) {
@@ -102,7 +119,7 @@
       var segs = [], cur = null;
       pp.sentences.forEach(function (s) { var t = s.sub ? 'ul' : 'p'; if (!cur || cur.t !== t) { cur = { t: t, items: [] }; segs.push(cur); } cur.items.push(s.text); });
       var nums = list.length ? ' ' + srcNums(list) : '';
-      return '<div class="ovp">' + segs.map(function (g, i) { var last = i === segs.length - 1; if (g.t === 'ul') return '<ul class="prosel">' + g.items.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' + (last ? '<p class="prose">' + nums + '</p>' : ''); return '<p class="prose">' + g.items.map(esc).join(' ') + (last ? nums : '') + '</p>'; }).join('') + '</div>';
+      return '<div class="ovp">' + segs.map(function (g, i) { var last = i === segs.length - 1; if (g.t === 'ul') return '<ul class="prosel">' + g.items.map(function (x) { return '<li>' + linkNames(x) + '</li>'; }).join('') + '</ul>' + (last ? '<p class="prose">' + nums + '</p>' : ''); return '<p class="prose">' + g.items.map(linkNames).join(' ') + (last ? nums : '') + '</p>'; }).join('') + '</div>';
     }).join('');
     return '<div class="evbar">' + tog + '<span class="note">문장마다 사실·해석 표지와 확신도를 봅니다.</span></div>' + body;
   }
@@ -152,7 +169,6 @@
     if (!id || !byId[id]) return listHtml();
     return routeHtml(byId[id]);
   };
-
 
   var pg = document.getElementById('page');
   if (pg) pg.addEventListener('click', function (e) {

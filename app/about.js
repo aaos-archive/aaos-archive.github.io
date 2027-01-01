@@ -19,9 +19,11 @@
   }
   A.noticeHtml = noticeHtml;
 
-  var regN = ((A.data && A.data.nodes) || []).filter(function (n) { return n.registration_basis; }).length;
+  var regN = ((A.data && A.data.nodes) || []).filter(function (n) { return n.registration_basis && !/^P13/.test(n.registration_basis); }).length, reg13 = ((A.data && A.data.nodes) || []).filter(function (n) { return /^P13/.test(n.registration_basis || ''); }).length;
   var routeN = ((A.data && A.data.routes) || []).length, profN = ((A.data && A.data.nodes) || []).filter(function (n) { return n.profile; }).length;
   A.CHANGELOG = [
+    { date: '2027-01-01', text: '화면을 쓰기 쉽게 고쳤습니다. 인물 카드를 “누구에게 배웠나 / 누구를 가르쳤나 / 함께 일한 사람 / 재직”으로 묶고 원문 인용은 접었습니다. 폰에서는 카드가 반 높이로 열려 뒤의 그림과 아래 탭이 함께 보입니다. PC 위쪽 단추는 학교와 연도만 남기고 나머지는 “더 보기”에 넣었으며, 연도를 고르면 그 10년에 재직 기록이 있는 이름이 또렷해집니다. 관계망과 학습 경로에 한글 이름을 함께 적었고, 학습 경로 글 속의 이름을 누르면 인물 카드가 열립니다.' },
+    { date: '2027-01-01', text: 'ETH의 역대 교수 명단(ETHistory)에서 1970년 이후의 설계·시공·역사·조경 교수 ' + reg13 + '명을 새로 넣었습니다. 퇴임 연도를 공식 자료에서 찾지 못한 사람은 비워 두었습니다.' },
     { date: '2026-12-30', text: 'ETH의 역대 교수 명단(ETHistory, ETH 웹 보관소 사본)과 대조해 ETH 교수 11명의 기록을 고쳤습니다. A. H. Steiner, Roth, Werner M. Moser, Waltenspühl, Custer, Camenzind, Jaray는 시작 연도를 새로 넣었고, 그중 Steiner와 Moser는 끝난 해도 넣었습니다. Campi, Studer, Henz, Ruchat-Roncati는 ETH 자료로 확인되어 확신도를 A로 올렸습니다. Roth의 끝난 해는 ETH 명단이 1970년, gta가 1971년으로 달라 명단을 따르고 둘 다 적었습니다. 이어서 Hofer의 끝난 해를 1980년에서 1979년으로 고치고, Inès Lamunière의 ETH 조교수 경력(1992–93)을 더했습니다.' },
     { date: '2026-12-29', text: 'ETH·EPFL에서 끝난 해를 몰라 점선으로 두었던 재직 기록을 다시 조사했습니다. 11명의 끝난 해를 넣고, 그중 Meili·Markus Peter·Steinmann은 임용 연도도 바로잡았습니다. Campi와 Studer의 끝난 해는 위키백과만 근거라 확신도를 C로 두었습니다. 고침: 기관을 세운 해를 재직 시작으로 그리던 오류(Gubler의 EPFL, Botta의 USI, Roth의 ETH)를 고쳤습니다.' },
     { date: '2026-12-23', text: '폰 흐름도: 학교 이름을 누르면 그 학교만 펼쳐, 한 줄에 한 사람씩 이름과 재직 막대를 함께 보여 줍니다. 고침: 끝난 해 기록이 없는 사람의 막대가 폰에서 2026년까지 이어져 지금도 재직 중인 것처럼 보였습니다. 이제 그 학교 현직으로 확인된 사람만 이어 그리고, 나머지는 점선과 “?”로 표시하며 사망한 해를 넘기지 않습니다.' },
@@ -56,7 +58,8 @@
     var c = curCounts(), chk = (c.checked || []).join(', ') || '미기재';
     var iso = (A.meta && A.meta.isolated_shared) || [], pre = ((A.meta && A.meta.pre_axis) || []).filter(function (id) { return iso.indexOf(id) < 0; }), o = { cur: iso.filter(function (id) { return A.isCurrent(id); }).length, other: 0, pre: pre.length }; o.other = iso.length - o.cur + pre.length;
     return '<ul class="plain">' +
-      '<li>1970–89 ETH 연보(A)에 교수로 나오는 설계·역사이론 인물은 기존 인물과의 연결이 없어도 등록한다(P6-B, 2026-12-14 사용자 결정).</li>' +
+      '<li>1970–89 ETH 연보(A)에 교수로 나오는 설계·역사이론 인물은 기존 인물과의 연결이 없어도 등록합니다.</li>' +
+      '<li>ETH 역대 교수 명단(ETHistory)에 실린 1970년 이후의 건축 설계·시공·역사·조경 교수도 같은 방식으로 등록합니다(' + reg13 + '명, 2027-01-01). 고고학·문화재 보존·컴퓨터 설계 전공 교수는 이 아카이브의 범위 밖으로 보아 넣지 않았습니다. 이 규칙은 아직 ETH에만 적용했습니다. EPFL과 USI의 조경·구조 교수는 넣지 않아 학교 사이의 인원수를 비교할 수 없습니다.</li>' +
       '<li><b>범위:</b> ETH 건축학과와 EPFL 건축학과의 공식 교수 명단에서, 건축 설계·역사이론 계열의 정교수·부교수·조교수(정년 트랙 포함)를 넣었습니다. 객원교수는 “객원”으로 표시해 포함하고(Lütjens·Padmanabhan은 명단이 아니라 ETH 이사회의 2026년 12월 발표가 근거), 강사·연구원·명예교수는 넣지 않았습니다. 현재 ' + c.total + '명(그중 객원 ' + c.visiting + '명)입니다.</li>' +
       '<li><b>확인일과 재확인:</b> 현직 표시는 확인일(' + esc(chk) + ') 기준이며, 매년 한 번 다시 확인합니다. 공식 명단이 직급을 적지 않은 경우(ETH)에는 직급을 추정하지 않고 명단의 직함을 그대로 보여 줍니다. 생존 인물은 공식 페이지의 직업 정보만 쓰고 사진은 쓰지 않습니다.</li>' +
       '<li><b>USI:</b> USI 멘드리시오 건축 아카데미(Accademia di architettura)의 공식 인물 디렉터리(search.usi.ch, 2026-12-14 확인)에 실린 교수 직위 32명을 같은 기준으로 판정했습니다. 설계·역사이론 계열 현직 23명(기존 인물 10명 포함)을 넣었고, 조경·구조·제작 기술·경제사·철학 계열 6명과 기존 인물과 이어지지 않은 명예교수 1명은 넣지 않았습니다. 디렉터리에는 이름과 직위만 적혀 있어 재직 시작 연도는 없습니다. 새로 넣은 인물의 계열 판정은 주로 위키백과 등 다른 출처(확신도 C)에 기댑니다.</li>' +
@@ -109,7 +112,7 @@
 
       (A.routeCardsHtml && routeN ? '<h3>학습 경로</h3><p class="note">누가 누구에게서 배우고 가르쳤는지를 순서대로 읽는 글 ' + routeN + '편입니다.</p>' + A.routeCardsHtml() : '') +
       (A.permalinks && A.permalinks() ? '<p class="note permalink-list">고정 주소 페이지: <a href="/people/">인물 목록</a> · <a href="/routes/">학습 경로 목록</a></p>' : '') +
-      '<p class="stat">' + schools + ' &nbsp; 인물 ' + esc(m.people_count) + '명 · 관계 ' + esc(m.relations_merged) + '건 · 작품 ' + esc(m.works_count) + '건 · 사건 ' + esc(m.event_count) + '개 · 경향 ' + esc(A.model.tendencies.length) + '개 <span class="note">(ETH 중심 시범판, 1970–현재 · 방법론의 데이터 한계 참조)</span></p>' +
+      '<p class="stat">' + schools + ' <span>인물 ' + esc(m.people_count) + '명 · 관계 ' + esc(m.relations_merged) + '건 · 작품 ' + esc(m.works_count) + '건 · 사건 ' + esc(m.event_count) + '개 · 경향 ' + esc(A.model.tendencies.length) + '개</span> <span class="note">(ETH 중심 시범판, 1970–현재 · 방법론의 데이터 한계 참조)</span></p>' +
       '<h3>세 입구</h3>' +
 
       '<div class="doors">' +
