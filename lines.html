@@ -26,7 +26,10 @@ header .sp{flex:1}
 .ln.br{stroke-width:5}
 .st{position:absolute;left:0;top:0;width:0;height:0}
 .st button{position:absolute;border:0;background:none;color:inherit;padding:0;cursor:pointer;font-family:var(--ko)}
-.cap{left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;gap:4px;height:22px;min-width:22px;padding:0 3px;background:#FFFDF6;border:3px solid var(--ink);border-radius:12px;pointer-events:none;position:absolute}
+.cap{left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;gap:4px;height:22px;min-width:22px;padding:0 3px;background:#FFFDF6;border:3px solid var(--ink);border-radius:12px;position:absolute}
+.st .cap{cursor:pointer;transition:transform .15s}
+.st .cap::before{content:'';position:absolute;left:50%;top:50%;width:max(44px,100% + 12px);height:44px;transform:translate(-50%,-50%)}
+.st:hover .cap{transform:translate(-50%,-50%) scale(1.2)}.st .cap:active{transform:translate(-50%,-50%) scale(.9)}
 .cap i{display:block;width:8px;height:8px}
 .m-as{background:var(--ink);border-radius:50%}
 .m-di{background:var(--ink)}
@@ -189,7 +192,7 @@ header .sp{flex:1}
   function inner(o) {
     var p = P[o.id], h = '';
     if (o.plate) return '<button type="button" class="plate' + (o.short ? ' short' : '') + '" data-p="' + o.id + '" style="background:' + col(o.id) + '"><b>' + esc(o.short ? sur(o.id) : p.name) + '</b>' + (p.name_ko ? '<span>' + esc(p.name_ko) + '</span>' : '') + '</button>';
-    h = '<span class="cap">' + o.t.map(function (t) { return '<i class="m-' + mark(t, o.id) + '"></i>'; }).join('') + '</span>';
+    h = '<span class="cap" data-p="' + o.id + '">' + o.t.map(function (t) { return '<i class="m-' + mark(t, o.id) + '"></i>'; }).join('') + '</span>';
     var n = dns(o.id).length;
     if (o.cls === 'sub') { var s = sur(o.id); return h + '<button type="button" class="lab" data-p="' + o.id + '"><b>' + esc(p.name.slice(0, p.name.length - s.length).trim()) + '<br>' + esc(s) + '</b></button>'; }
     h += '<button type="button" class="lab" data-p="' + o.id + '"><b>' + esc(p.name) + '</b><span>' + esc(p.name_ko || '') + (n && !o.open ? ' <em style="color:' + col(o.id) + '">제자 ' + n + '명 ›</em>' : '') + '</span></button>';
@@ -254,7 +257,7 @@ header .sp{flex:1}
   function card() {
     var c = $('card'), h = '<button type="button" class="btn" id="more" aria-expanded="false">자세히</button>'; c.classList.remove('open'); c.scrollTop = 0;
     if (!focus) { var sh = dns(A).filter(function (k) { return DN[B][k]; });
-      h += '<h2>로시 선과 슈네블리 선</h2><p>두 사람 모두와 이어진 환승역은 ' + sh.length + '곳입니다.</p><div class="more"><p>이름을 누르면 그 사람의 노선으로 바뀝니다.</p><ul>' + sh.map(function (k) { return '<li><button type="button" class="nm" data-p="' + k + '">' + esc(P[k].name) + '</button><small>로시: ' + UP[k][A].map(function (e) { return KIND[e.type][1]; }).join(', ') + ' · 슈네블리: ' + UP[k][B].map(function (e) { return KIND[e.type][1]; }).join(', ') + '</small></li>'; }).join('') + '</ul><h3>읽는 법</h3>' + LG + '</div>';
+      h += '<h2>로시 선과 슈네블리 선</h2><p>두 사람 모두와 이어진 환승역은 ' + sh.length + '곳입니다.</p><div class="more"><p>역이나 이름을 누르면 그 사람의 노선으로 바뀝니다.</p><ul>' + sh.map(function (k) { return '<li><button type="button" class="nm" data-p="' + k + '">' + esc(P[k].name) + '</button><small>로시: ' + UP[k][A].map(function (e) { return KIND[e.type][1]; }).join(', ') + ' · 슈네블리: ' + UP[k][B].map(function (e) { return KIND[e.type][1]; }).join(', ') + '</small></li>'; }).join('') + '</ul><h3>읽는 법</h3>' + LG + '</div>';
     } else { var p = P[focus], T = ups(focus), S = dns(focus);
       h += '<h2>' + esc(p.name) + '</h2><p>' + (p.name_ko ? esc(p.name_ko) + ' · ' : '') + '선생 ' + T.length + '명 · 제자 ' + S.length + '명</p><div class="more">' + (T.length ? '<h3>누구에게 배웠나</h3><ul>' + T.map(function (t) { return list(t, focus, t); }).join('') + '</ul>' : '') + (S.length ? '<h3>누구를 가르쳤나</h3><ul>' + S.map(function (s) { return list(focus, s, s); }).join('') + '</ul>' : '') + '<p>이 아카이브에서 확인한 관계만 셉니다. 조교로 일한 관계도 포함합니다.</p>' + (p.kind === 'person' ? '<p><a href="people/' + focus + '/">인물 쪽 열기</a></p>' : '<p>이 아카이브에 아직 따로 정리하지 않은 사람입니다. 이어진 관계만 보입니다.</p>') + '<h3>읽는 법</h3>' + LG + '</div>'; }
     c.innerHTML = h;
