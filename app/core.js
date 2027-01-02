@@ -338,7 +338,7 @@
     var yrq = parseInt(q.get('yr'), 10); if (yrq >= 1950 && yrq <= 2020 && yrq % 10 === 0) s.filters.yr = yrq;
     if (q.get('sz') === 'desc') s.filters.sz = 'desc'; else if (q.get('sz') === 'deg') s.filters.sz = 'deg';
     if (q.get('cl') === '1' && s.view === 'flow' && s.page !== 'about') s.curList = true;
-    var nc = q.get('nc'); s.nc = (nc && kindOfId(nc) === 'person') ? nc : ''; s.nf = q.get('nf') === '1'; s.mo = q.get('mo') === '1' && s.view === 'map';
+    var nc = q.get('nc'); s.nc = (nc && (nc === 'pair' || kindOfId(nc) === 'person')) ? nc : ''; if (!s.nc && s.view === 'net' && s.sel && s.sel.kind === 'person' && q.get('nf') !== '1') s.nc = s.sel.id; s.nf = q.get('nf') === '1'; s.mo = q.get('mo') === '1' && s.view === 'map';
     var fzq = parseInt(q.get('fz'), 10), fyq = parseInt(q.get('fy'), 10);
     s.fz = 0; s.fy = 0;
     if (s.view === 'flow' && !s.page) { if (fzq >= 1950 && fzq <= 2020 && fzq % 10 === 0) s.fz = fzq; else if (fyq >= 1950 && fyq <= 2026) { s.fz = Math.floor(fyq / 10) * 10; s.fy = fyq; } }
@@ -362,6 +362,7 @@
     state.fromRt = '';
     if (kind == null || id == null) state.sel = null;
     else { if (!kindOfId(id)) return; state.sel = { kind: kind === 'stub' ? 'person' : kind, id: id }; }
+    if (state.view === 'net' && !state.page && state.sel && state.sel.kind === 'person') state.nc = id;
     if (state.sel && !hadSel) sheetPush = true; if (!state.sel) sheetPush = false;
     if (!hadSel || sheetSt === 'min') sheetSt = 'half';
     pushHash(false); emit(['sel']);
@@ -426,6 +427,13 @@
     id = (id && kindOfId(id) === 'person') ? id : ''; full = !!full;
     if (id === state.nc && full === state.nf && state.view === 'net' && !state.page) return;
     state.page = ''; state.view = 'net'; state.nc = id; state.nf = full; pushHash(false); activateView(); emit(['ego', 'view']);
+  };
+
+  AAOS.setNet = function (id) {
+    id = id === 'pair' || (id && kindOfId(id) === 'person') ? id : ''; var wasNet = state.view === 'net' && !state.page;
+    state.page = ''; state.view = 'net'; state.nc = id; state.nf = false; state.fromRt = ''; sheetPush = false;
+    state.sel = id && id !== 'pair' && !isMobile() ? { kind: 'person', id: id } : null;
+    pushHash(false); activateView(); emit(wasNet ? ['sel', 'ego', 'view'] : ['page', 'sel', 'ego', 'view', 'resize']);
   };
 
   function zoomedHere() { try { return !!(history.state && history.state.z); } catch (e) { return false; } }
@@ -1278,7 +1286,7 @@
     var tr = document.querySelector('#tabbar [data-tbpage]'); if (tr) tr.setAttribute('aria-selected', state.page ? 'true' : 'false');
     (function () { var tb = document.getElementById('tabbar'); if (!tb) return; var bs = tb.querySelectorAll('button'), ind = tb.querySelector('.tb-ind'), k = -1; for (var i = 0; i < bs.length; i++) if (bs[i].getAttribute('aria-selected') === 'true') k = i; if (ind) { ind.style.opacity = k < 0 ? '0' : '1'; if (k >= 0) ind.style.transform = 'translateX(' + (k * 100) + '%)'; } })();
     document.querySelectorAll('#pagebtns button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.page === state.page ? 'true' : 'false'); });
-    document.body.classList.toggle('on-page', !!state.page);
+    document.body.classList.toggle('on-page', !!state.page); document.body.classList.toggle('net-lines', state.view === 'net' && !state.nf);
     (function () {
       var n = (SCHOOLS.length - f.schools.length) + ['A', 'B', 'C'].filter(function (c) { return !f.conf[c]; }).length + (f.interp ? 0 : 1) + (f.leads ? 1 : 0) + (f.current ? 1 : 0) + (state.route ? 1 : 0);
       var fc = document.getElementById('filcnt'); if (fc) fc.textContent = n ? ' · ' + n : '';
@@ -1346,6 +1354,7 @@
       (extra || '') +
       '<div class="warn">색은 좋고 나쁨을 뜻하지 않습니다. 사실과 해석은 색이 아니라 모양(실선·면 / 점선·빗금)으로 구분합니다.</div></div></details>';
     if (state.view === 'map') html = '<details' + (open ? ' open' : '') + '><summary>읽는 법 · 범례 &nbsp;—&nbsp; 숫자 원 = 겹친 작품 묶음 · 모양 = 설계한 사람의 학교 · 꽉 찬 면 = 준공 · 빗금 영역 = 대략 위치</summary><div class="lg">' + (extra || '') + '<div class="warn">색은 좋고 나쁨을 뜻하지 않습니다.</div></div></details>';
+    if (state.view === 'net' && !state.nf) html = '<details' + (open ? ' open' : '') + '><summary>읽는 법 · 범례 &nbsp;—&nbsp; 선 = 선생 한 명 · 역 = 배운 사람 · 역 테두리와 바탕 구역 = 학교 · 검은 이중선 = 파트너</summary><div class="lg">' + (extra || '') + '</div></details>';
     legendEl.innerHTML = html;
   }
 
@@ -1375,6 +1384,7 @@
 
   var views = {};
   AAOS.registerView = function (name, def) { views[name] = { def: def, mounted: false, el: null }; };
+  AAOS.viewDef = function (name) { return views[name] && views[name].def; };
   function activateView() {
     VIEWS.forEach(function (v) {
       var el = document.getElementById('view-' + v); if (!el) return;

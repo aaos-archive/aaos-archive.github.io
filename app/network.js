@@ -529,7 +529,7 @@
   }
   function egoMount() {
     egomEl = document.createElement('div'); egomEl.className = 'egom'; root.appendChild(egomEl);
-    egomBack = document.createElement('button'); egomBack.type = 'button'; egomBack.className = 'egom-backbtn'; egomBack.hidden = true; egomBack.textContent = '← 사람 중심으로'; root.appendChild(egomBack);
+    egomBack = document.createElement('button'); egomBack.type = 'button'; egomBack.className = 'egom-backbtn'; egomBack.hidden = true; egomBack.textContent = '← 노선도'; root.appendChild(egomBack);
     egomBack.addEventListener('click', function () { A.setEgo(A.state.nc, false); });
     egomEl.addEventListener('click', function (e) {
       var b;

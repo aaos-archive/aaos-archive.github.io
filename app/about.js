@@ -22,6 +22,7 @@
   var regN = ((A.data && A.data.nodes) || []).filter(function (n) { return n.registration_basis && !/^P13/.test(n.registration_basis); }).length, reg13 = ((A.data && A.data.nodes) || []).filter(function (n) { return /^P13/.test(n.registration_basis || ''); }).length;
   var routeN = ((A.data && A.data.routes) || []).length, profN = ((A.data && A.data.nodes) || []).filter(function (n) { return n.profile; }).length;
   A.CHANGELOG = [
+    { date: '2027-01-03', text: '관계망을 노선도로 바꿨습니다. 선 하나가 선생 한 명, 역이 배운 사람이고, 바탕의 구역은 기록이 있는 학교입니다. 두 학교 이상이면 구역이 겹친 곳에 놓입니다. 공동 저술과 해석 관계, 경향까지 그린 예전 그림은 위쪽 줄 끝의 “All relations”에 있습니다.' },
     { date: '2027-01-02', text: '학습 경로 5(Dolf Schnebli와 제자들)를 더했습니다. Herzog, de Meuron, Diener가 Schnebli에게 배우거나 조교로 일한 기록과 Schnebli가 Sert에게 배운 기록의 출처를 더 나은 것으로 바꾸고, Diener의 디플롬 연도를 1975년으로 고쳤습니다.' },
     { date: '2027-01-01', text: '폰 흐름도를 지도처럼 확대할 수 있게 했습니다. 두 손가락으로 벌릴수록 성, 전체 이름, 한글 이름과 연도, 사건 이름과 사람 사이의 선이 나타납니다. 손가락으로 할 수 있는 일을 하던 단추(창 크기, 확대·축소, “외 N” 등)를 폰에서 뺐습니다. 학습 경로 목록은 소개 맨 위로 합쳤습니다.' },
     { date: '2027-01-01', text: '폰 화면을 고쳤습니다. 관계망은 배운 사람(위)·고른 사람(가운데)·가르친 사람(아래)을 선으로 잇고 카드에 관계를 적습니다. 지나온 길을 보여 줍니다. 인물 창은 손가락을 따라 움직이고, 끝까지 내려도 이름 줄이 남아 다시 올릴 수 있습니다. 학습 경로와 방법론은 아래 “소개” 탭에 모았습니다.' },
@@ -120,7 +121,7 @@
 
       '<div class="doors">' +
       '<button type="button" class="door" data-enter="flow"><b>흐름도</b><span>시간 위에 학교(ETH · EPFL · USI)별 재직 기간과 경향 덩어리를 놓습니다. “언제 무엇이 있었나”</span></button>' +
-      '<button type="button" class="door" data-enter="net"><b>관계망</b><span>사제·조교·공동 작업 관계를 선으로 이은 그래프. 이름을 누르면 그 사람의 관계가 강조됩니다. “누가 누구에게서 배웠나”</span></button>' +
+      '<button type="button" class="door" data-enter="net"><b>관계망</b><span>사제·조교·파트너 관계를 지하철 노선도처럼 그립니다. 선 하나가 선생 한 명이고, 역을 누르면 그 사람의 노선으로 바뀝니다. “누가 누구에게서 배웠나”</span></button>' +
       '<button type="button" class="door" data-enter="map"><b>지도</b><span>작품의 위치와 학교의 위치. 좌표가 없는 작품은 지도 밖 목록에 따로 보이고, 출처에 시·읍 이름이 있으면 점선 영역으로 대략 표시됩니다. “어디에 무엇을 지었나”</span></button>' +
       '</div>' +
       '<h3>연결 강조</h3><p class="note">정해 둔 인물과 그 사이의 선만 흐름도에서 진하게 보여 줍니다. 데이터에 있는 관계만 씁니다. 위쪽 필터 줄에서 해제할 수 있습니다.</p>' +
