@@ -10,7 +10,7 @@
 :root{--paper:#F1EAD8;--paper2:#E6DDC4;--ink:#171512;--muted:#554E40;--rule:#b9ae92;--lat:Oswald,'Arial Narrow',sans-serif;--ko:Pretendard,'Malgun Gothic',sans-serif}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font-family:var(--ko)}
-body{display:grid;grid-template:auto 1fr/1fr 340px;height:100vh;height:100dvh;overflow:hidden}
+body{display:grid;grid-template:auto auto 1fr/minmax(0,1fr) 340px;height:100vh;height:100dvh;overflow:hidden}
 header{grid-column:1/3;display:flex;align-items:center;gap:8px 14px;padding:8px 18px;border-bottom:1px solid var(--rule)}
 h1{margin:0;font:700 19px/1.2 var(--ko)}
 h1 small{font:600 12px var(--ko);color:var(--muted);margin-left:6px}
@@ -19,6 +19,26 @@ header .sp{flex:1}
 .btn:hover{background:var(--ink);color:var(--paper)}
 .btn[hidden]{display:none}
 :focus-visible{outline:3px solid #8E3720;outline-offset:2px}
+#search{position:relative;flex:0 1 240px;min-width:96px}
+#search input{width:100%;height:36px;font:500 14px var(--ko);padding:0 12px;border:1.5px solid var(--ink);border-radius:18px;background:var(--paper);color:var(--ink)}
+#search input::placeholder{color:var(--muted);opacity:1}
+#res{position:absolute;z-index:50;right:0;top:40px;width:max(100%,290px);max-height:min(380px,60vh);overflow:auto;background:var(--paper);border:1.5px solid var(--ink);border-radius:8px}
+#res button{display:block;width:100%;min-height:44px;padding:6px 12px;text-align:left;border:0;border-bottom:1px solid var(--rule);background:none;color:var(--ink);font:600 14px var(--ko);cursor:pointer}
+#res button:hover,#res button:focus-visible{background:var(--paper2)}#res small{display:block;font-weight:500;font-size:12px;color:var(--muted)}#res p{margin:0;padding:12px;font-size:13px;color:var(--muted)}
+#pick{display:flex;gap:6px;overflow-x:auto;padding:6px 18px;border-bottom:1px solid var(--rule);scrollbar-width:none;min-width:0}
+#pick button{flex:none;min-height:36px;display:inline-flex;align-items:center;gap:6px;padding:0 12px;border:0;border-radius:8px;background:var(--paper2);color:var(--ink);font:600 13px var(--ko);cursor:pointer;white-space:nowrap}
+#pick button[aria-current=true]{background:var(--ink);color:var(--paper)}
+#pick i{width:14px;height:7px;border-radius:4px}
+.cs{fill:none;stroke-linecap:butt;stroke-linejoin:round;transition:opacity .2s}
+.st.pt .cap{height:20px;min-width:20px}.st.pt .lab{top:12px}
+.st.hk .cap{height:16px;min-width:16px}
+#scroll.pan{cursor:grab}#scroll.pan.drag{cursor:grabbing;user-select:none}
+.st.hk .lab{left:16px;top:-22px;transform:none;text-align:left;align-items:flex-start;justify-content:center;min-width:44px}
+.st.ab .lab{top:auto;bottom:10px;justify-content:flex-end}
+.sch{left:50%;top:50%;position:absolute;transform:translate(-50%,-50%);background:var(--paper);border:3px solid;border-radius:8px;padding:6px 10px;text-align:center;line-height:1.25;min-width:64px}
+.sch b{display:block;font:700 14px/1.2 var(--ko)}.sch span{font-size:11.5px;color:var(--muted);white-space:nowrap}
+.sch.long b{font-size:11.5px}
+.msg{position:absolute;left:0;top:0;transform:translateX(-50%);width:270px;text-align:center;font-size:14px;line-height:1.6;color:var(--muted)}
 #scroll{overflow:auto;position:relative;overscroll-behavior:contain}
 #map{position:relative;margin:0 auto}
 #map svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
@@ -55,7 +75,7 @@ header .sp{flex:1}
 .xt{font:700 11.5px var(--ko);pointer-events:auto;white-space:nowrap;min-height:28px;min-width:44px}
 .st,.ln,.xt{transition:opacity .2s}
 .hov .st:not(.on),.hov .ln:not(.on){opacity:.22}
-#card{border-left:1px solid var(--rule);padding:18px 20px;overflow:auto;font-size:14px;line-height:1.55}
+#pick{grid-column:1}#card{grid-column:2;grid-row:2/4;border-left:1px solid var(--rule);padding:18px 20px;overflow:auto;font-size:14px;line-height:1.55}
 #card h2{margin:0;font:700 21px/1.25 var(--ko)}
 #card h2+p{margin:2px 0 12px;color:var(--muted)}
 #card h3{margin:16px 0 4px;font:700 13px var(--ko)}
@@ -72,7 +92,7 @@ header .sp{flex:1}
 .short{padding:7px 6px!important}.short b{font-size:13px!important}.short span{font-size:10.5px}
 @media (max-width:760px){
  header .w{display:none}
- body{grid-template:auto 1fr auto/1fr}
+ body{grid-template:auto auto 1fr auto/minmax(0,1fr)}#pick{padding:5px 12px}#card{grid-column:1;grid-row:4}h1{display:none}#search{flex:1}#search input{font-size:16px}#res{right:auto;left:0}header .sp{display:none}
  header{grid-column:1;padding:6px 12px;flex-wrap:wrap}
  h1{font-size:16px}h1 small{display:none}
  .btn{padding:0 11px;font-size:12.5px}
@@ -87,9 +107,10 @@ header .sp{flex:1}
 </head>
 <body>
 <header><h1>관계 노선도<small>견본</small></h1><span class="sp"></span>
-<button class="btn" id="home" type="button" hidden>처음<span class="w">&nbsp;노선도</span></button>
+<div id="search" role="search"><input id="q" type="search" placeholder="이름 검색" aria-label="이름 검색" autocomplete="off"><div id="res" hidden></div></div>
 <button class="btn" id="stop" type="button" aria-pressed="false">움직임 멈춤</button>
 <a class="btn" href="./#v=net"><span class="w">지금&nbsp;</span>관계망</a></header>
+<nav id="pick" aria-label="노선 고르기"></nav>
 <div id="scroll" tabindex="-1"><div id="map"></div></div>
 <aside id="card" aria-live="polite"></aside>
 <script src="data.js"></script>
@@ -107,6 +128,28 @@ header .sp{flex:1}
     var d = DN[e.target] = DN[e.target] || {}; (d[e.source_id] = d[e.source_id] || []).push(e);
   });
   Object.keys(UP).forEach(function (s) { Object.keys(UP[s]).forEach(function (t) { UP[s][t].sort(function (a, b) { return RANK.indexOf(a.type) - RANK.indexOf(b.type); }); }); });
+  var PT = {}, OT = {}, SC = {}, O = {}, OFF = {}, HEAD = {};
+  D.nodes.forEach(function (n) { if (n.kind === 'org') O[n.id] = n; });
+  D.edges.forEach(function (e) {
+    var a = e.source_id, b = e.target; if (!P[a]) return;
+    if (P[b]) { if (KIND[e.type] || e.type === 'relative_of') return; var m = e.type === 'partner_of' ? PT : OT; [[a, b], [b, a]].forEach(function (q) { var x = m[q[0]] = m[q[0]] || {}; (x[q[1]] = x[q[1]] || []).push(e); }); return; }
+    var o = O[b]; if (!o) return;
+    if (o.org_kind === 'office') { if (/^(founded|worked_at|partner_of|directed)$/.test(e.type)) { (OFF[b] = OFF[b] || {})[a] = 1; if (/^(founded|partner_of)$/.test(e.type)) { var z = HEAD[b] = HEAD[b] || {}; (z[a] = z[a] || []).push(e); } } return; }
+    if (/^(taught_at|studied_at|directed)$/.test(e.type)) { var k = (o.schools || [])[0] || o.name.replace(/\s*\([^)]*\)\s*$/, ''); var y = SC[a] = SC[a] || {}; (y[k] = y[k] || []).push(e); }
+  });
+  // 같은 사무소의 설립자·파트너로 각각 기록되고 기간이 겹치면 파트너로 잇는다
+  Object.keys(HEAD).forEach(function (b) {
+    var span = function (a) { var l = HEAD[b][a], f = l.map(function (e) { return e.from; }).filter(Boolean).sort()[0], t = l.map(function (e) { return e.to; }).filter(Boolean).sort().pop(); return [f ? String(f).slice(0, 4) : null, t ? String(t).slice(0, 4) : null]; }, ids = Object.keys(HEAD[b]);
+    ids.forEach(function (x, i) { ids.slice(i + 1).forEach(function (y) {
+      if (PT[x] && PT[x][y]) return; var p = span(x), q = span(y); if ((p[1] && q[0] && p[1] < q[0]) || (q[1] && p[0] && q[1] < p[0])) return;
+      var e = { type: 'partner_of', from: [p[0], q[0]].filter(Boolean).sort().pop() || null, to: [p[1], q[1]].filter(Boolean).sort()[0] || null, office: b, by: HEAD[b][x].slice(0, 1).concat(HEAD[b][y].slice(0, 1)) };
+      [[x, y], [y, x]].forEach(function (w) { (PT[w[0]] = PT[w[0]] || {})[w[1]] = [e]; }); }); });
+  });
+  function pts2(id) { return Object.keys(PT[id] || {}).sort(function (a, b) { return Math.min.apply(null, PT[id][a].map(yr)) - Math.min.apply(null, PT[id][b].map(yr)) || (a < b ? -1 : 1); }); }
+  function isPt(a, b) { return !!(PT[a] && PT[a][b]); }
+  // 파트너끼리는 나란히 놓는다
+  function chain(a) { var out = [], left = a.slice(); function take(k) { left.splice(left.indexOf(k), 1); out.push(k); var n = left.filter(function (x) { return isPt(k, x); })[0]; if (n) take(n); }
+    while (left.length) { var deg = function (k) { return left.filter(function (x) { return isPt(k, x); }).length; }, k = left[0]; if (deg(k) > 1) k = left.filter(function (x) { return isPt(k, x) && deg(x) === 1; })[0] || k; take(k); } return out; }
   function yr(e) { return +String(e.from || e.to || '9999').slice(0, 4); }
   function first(t, s) { return Math.min.apply(null, UP[s][t].map(yr)); }
   function ups(id) { return Object.keys(UP[id] || {}).sort(function (a, b) { return first(a, id) - first(b, id) || (a < b ? -1 : 1); }); }
@@ -119,7 +162,8 @@ header .sp{flex:1}
   var PAL = ['#9A6300', '#7A3E66', '#3F607A', '#2B6F63', '#A8506A', '#6E4B2F', '#4B4A8C', '#47702F'], COL = {};
   COL[A] = '#B93A20'; COL[B] = '#66751E';
   (function () { var q = [A, B], seen = {}, k = 0; seen[A] = seen[B] = 1;
-    while (q.length) { var x = q.shift(); if (DN[x] && !COL[x]) COL[x] = pick(x, k++); dns(x).concat(ups(x)).forEach(function (y) { if (!seen[y]) { seen[y] = 1; q.push(y); } }); } })();
+    while (q.length) { var x = q.shift(); if (DN[x] && !COL[x]) COL[x] = pick(x, k++); dns(x).concat(ups(x)).forEach(function (y) { if (!seen[y]) { seen[y] = 1; q.push(y); } }); }
+    Object.keys(DN).sort(function (a, b) { return dns(b).length - dns(a).length || (a < b ? -1 : 1); }).forEach(function (x) { if (!COL[x]) COL[x] = pick(x, k++); }); })();
   function pick(x, k) { var near = {}, a = ups(x).concat(dns(x)), b = a.slice(); a.forEach(function (y) { b = b.concat(ups(y), dns(y)); }); b.forEach(function (y) { near[COL[y]] = (near[COL[y]] || 0) + 1; });
     var best = null; for (var i = 0; i < PAL.length; i++) { var c = PAL[(k + i) % PAL.length]; if (best === null || (near[c] || 0) < (near[best] || 0)) best = c; } return best; }
   function col(id) { return COL[id] || '#171512'; }
@@ -156,8 +200,11 @@ header .sp{flex:1}
       N[id].x2 = o.map(function (t, i) { return { t: t, dx: s * 46, dy: (i - (n - 1) / 2) * 17 }; });
       o.forEach(function (t, i) { var q = N[id].x2[i]; L['x:' + t + ':' + id] = { d: rp([[x, y], [x + s * 24, y + q.dy], [x + s * 42, y + q.dy]], 8), c: col(t), br: 1, still: 1, who: [id, t] }; });
     }
+    function pass(k, d, who, wide) { L['o:' + k] = { d: d, c: '#171512', cs: wide || 10, who: who, still: 1 }; L['i:' + k] = { d: d, c: '#F1EAD8', cs: wide ? wide - 5 : 5, who: who, still: 1 }; }
+    function cases(ks, x, wide) { for (var i = 1; i < ks.length; i++) if (isPt(ks[i - 1], ks[i])) pass(ks[i - 1] + ':' + ks[i], rp([[x, N[ks[i - 1]].y], [x, N[ks[i]].y]], 0), [ks[i - 1], ks[i]], wide || 19); }
+    if (focus === '*') return whole(W, phone);
     if (!focus) {
-      var sh = dns(A).filter(function (k) { return DN[B][k]; }), la = dns(A).filter(function (k) { return !DN[B][k]; }), lb = dns(B).filter(function (k) { return !DN[A][k]; });
+      var sh = chain(dns(A).filter(function (k) { return DN[B][k]; })), la = chain(dns(A).filter(function (k) { return !DN[B][k]; })), lb = chain(dns(B).filter(function (k) { return !DN[A][k]; }));
       var sp = phone ? Math.min(W * .25, 110) : 190, ex = phone ? cx - 24 : 210, y0 = 40, y1 = y0 + (phone ? 120 : 130), y2 = y1 + (sh.length - 1) * row, y3 = y2 + (phone ? 200 : 110);
       if (phone) y3 = y2 + Math.max(110, 60);
       put(A, { x: cx - sp, y: y0, plate: 1 }); put(B, { x: cx + sp, y: y0, plate: 1 });
@@ -169,14 +216,27 @@ header .sp{flex:1}
       L[B] = { d: rp(bend(cx + sp, y0, cx + 6, y1 - 12).concat(bend(cx + 6, y2 + 12, cx + ex, y3 - 16), [[cx + ex, yb]]), 16), c: col(B), who: [B].concat(sh, lb) };
       sh.forEach(function (k) { branch(k, cx, N[k].y, N[k].side); });
       la.concat(lb).forEach(function (k) { var n = N[k]; if (!phone) { branch(k, n.x, n.y, n.side); cross(k, [A, B], n.x, n.y, n.side); } });
+      cases(sh, cx, 31); cases(la, cx - ex); cases(lb, cx + ex);
       H = Math.max(ya, yb) + 50;
     } else {
-      var T = ups(focus), S = dns(focus), yt = 40, yf = T.length ? (phone ? 178 : 190) : 60, n = T.length, gap = Math.min((W - 20) / Math.max(n, 1), phone ? 190 : 210);
+      var T = ups(focus), S = chain(dns(focus)), Q = pts2(focus), yt = 40, yf = T.length ? (phone ? 178 : 190) : 60, n = T.length, gap = Math.min((W - 20) / Math.max(n, 1), phone ? 190 : 210);
       T.forEach(function (t, i) { var x = cx + (i - (n - 1) / 2) * gap; put(t, { x: x, y: yt, plate: 1, short: gap < 150 });
         L[t] = { d: rp(bend(x, yt, cx + (i - (n - 1) / 2) * 13, yf), 16), c: col(t), who: [t, focus] }; });
       put(focus, { x: cx, y: yf, plate: 1, focus: 1 });
-      var ys = yf + 76;
-      S.forEach(function (k, i) { put(k, { x: cx, y: ys + i * row, side: i % 2 ? 'L' : 'R', t: [focus], from: focus }); });
+      var qs = Q.filter(function (k) { return !N[k] && S.indexOf(k) < 0; }), ys = yf + 76 + (qs.length > (phone ? 0 : 2) ? 66 : 0);
+      qs.forEach(function (k, i) { var s = i % 2 ? 1 : -1, x = phone ? (i < 2 ? cx + s * (cx - 46) : 46 + (cx - 46) * .58) : (i < 2 ? cx + s * 215 : cx - 70), y = phone || i > 1 ? yf + 62 : yf;
+        put(k, { x: x, y: y, cls: 'sub pt', from: focus, pt: 1 });
+        pass(focus + ':' + k, rp(i > 1 ? [[x, yf + 10], [x, y]] : phone ? [[cx, yf], [x, yf], [x, y]] : [[cx, yf], [x, y]], 16), [focus, k]); });
+      T.forEach(function (k) { if (isPt(focus, k)) N[k].isP = 1; });
+      if (!T.length && !S.length && !Q.length) {
+        var sc = Object.keys(SC[focus] || {}), m = sc.length, g = Math.min((W - 12) / Math.max(m, 1), 190); N[focus].y = yf = m ? 210 : 60;
+        sc.forEach(function (k, i) { var x = cx + (i - (m - 1) / 2) * g, c = { ETH: '#1B3560', EPFL: '#8A5A00', USI: '#21755E' }[k] || '#554E40'; N['@' + k] = { id: '@' + k, x: x, y: 62, sch: k, c: c, w: g - 8 };
+          L['@' + k] = { d: rp(bend(x, 62, cx + (i - (m - 1) / 2) * 13, yf), 16), c: c, br: 1, still: 1, who: [focus] }; });
+        N['@msg'] = { id: '@msg', x: cx, y: yf + 44, msg: m ? '기록된 선생·제자·파트너가 없습니다.<br>위의 선은 사람이 아니라 학교 기록입니다.' : '기록된 선생·제자·파트너가 없습니다.' };
+        return { N: N, L: L, W: W, H: yf + 150, phone: phone };
+      }
+      S.forEach(function (k, i) { put(k, { x: cx, y: ys + i * row, side: i % 2 ? 'L' : 'R', t: [focus], from: focus, isP: isPt(focus, k) }); });
+      cases(S, cx);
       if (S.length) L[focus] = { d: rp([[cx, yf], [cx, ys + (S.length - 1) * row]], 0), c: col(focus), who: [focus].concat(S) };
       S.forEach(function (k) { var q = N[k]; branch(k, cx, q.y, q.side); cross(k, [focus], cx, q.y, q.side); });
       H = (S.length ? ys + (S.length - 1) * row : yf) + 60;
@@ -184,18 +244,49 @@ header .sp{flex:1}
     return { N: N, L: L, W: W, H: H, phone: phone };
   }
 
-  var NS = 'http://www.w3.org/2000/svg', map = $('map'), svg = document.createElementNS(NS, 'svg'), gL = document.createElementNS(NS, 'g'), gT = document.createElementNS(NS, 'g');
-  svg.setAttribute('aria-hidden', 'true'); svg.append(gL, gT); map.append(svg);
+  // 전체 노선도: 가장 많이 이어진 덩어리. 선생마다 가로줄 하나, 제자가 다시 선생이면 그 역에서 아래로 새 줄
+  function whole(W0, phone) {
+    var N = {}, L = {}, g = function (x) { return ups(x).concat(dns(x), pts2(x)); }, big = [], seen = {};
+    Object.keys(P).forEach(function (k) { if (seen[k]) return; var q = [k], c = []; seen[k] = 1; while (q.length) { var x = q.pop(); c.push(x); g(x).forEach(function (y) { if (!seen[y]) { seen[y] = 1; q.push(y); } }); } if (c.length > big.length) big = c; });
+    var main = {}, kids = {}; big.forEach(function (s) { var u = ups(s).sort(function (a, b) { return dns(b).length - dns(a).length; })[0]; if (u) { main[s] = u; (kids[u] = kids[u] || []).push(s); } });
+    var DX = 92, DY = 106, HK = {};
+    big.slice().sort(function (a, b) { return !!kids[b] - !!kids[a] || pts2(b).length - pts2(a).length || (a < b ? -1 : 1); }).forEach(function (id) { if (!main[id] && !kids[id]) return; pts2(id).forEach(function (k) { if (!main[k] && !kids[k] && !HK[k]) HK[k] = id; }); });
+    function hk(id) { return pts2(id).filter(function (k) { return HK[k] === id; }); }
+    function hooks(id, x, y, base) { hk(id).forEach(function (k, i) { var hx = x + base + i * 82, hy = y + (base < 0 ? 52 : 42); N[k] = { id: k, x: hx, y: hy, cls: 'sub pt hk', pt: 1, from: id }; var bx = x + base, my = hy - 23; pass(id + ':' + k, rp(i ? [[bx, y], [bx, my], [hx, my], [hx, hy]] : [[bx, y], [bx, hy]], 8), [id, k]); }); }
+    function pass(k, d, who, w) { L['o:' + k] = { d: d, c: '#171512', cs: w || 10, who: who, still: 1 }; L['i:' + k] = { d: d, c: '#F1EAD8', cs: (w || 10) - 5, who: who, still: 1 }; }
+    function line(t, x, y, root) {
+      var ks = chain((kids[t] || []).slice().sort(function (a, b) { return (kids[b] ? 1 : 0) - (kids[a] ? 1 : 0) || first(t, a) - first(t, b); })), x1 = x + (root ? 118 : 74), bot = y, right = x + 60, X = [], at = x1;
+      ks.forEach(function (k) { X.push(at); var h = hk(k).length; right = Math.max(right, at + (h ? h * 84 + 20 : 44)); at += h ? h * 84 + 74 : DX; });
+      ks.forEach(function (k, i) { var sx = X[i]; N[k] = { id: k, x: sx, y: y, cls: 'sub ab', t: [t], from: t }; right = Math.max(right, sx + 44); });
+      ks.forEach(function (k, i) { var sx = X[i]; hooks(k, sx, y, 12); if (i && isPt(ks[i - 1], k)) pass(ks[i - 1] + ':' + k, 'M' + X[i - 1] + ',' + y + 'L' + sx + ',' + y, [ks[i - 1], k], 16);
+        var o = ups(k).filter(function (u) { return u !== t; }); if (o.length) { N[k].tags = o; L['x:' + k] = { d: 'M' + (sx - 11) + ',' + y + 'L' + (sx - 11) + ',' + (y + 20), c: col(o[0]), br: 1, still: 1, who: [o[0], k] }; } });
+      if (ks.length) L[t] = { d: rp((root ? [[x, y]] : [[x, N[t].y], [x, y]]).concat([[X[ks.length - 1], y]]), 16), c: col(t), br: !root && 0, who: [t].concat(ks) };
+      for (var i = ks.length - 1; i >= 0; i--) if (kids[ks[i]]) { var q = line(ks[i], X[i], bot + DY, false); bot = q.b; right = Math.max(right, q.r); }
+      return { b: bot, r: right };
+    }
+    var size = function (t) { return 1 + (kids[t] || []).reduce(function (a, k) { return a + size(k); }, 0); }, roots = big.filter(function (k) { return !main[k] && kids[k]; }).sort(function (a, b) { return size(b) - size(a) || (a < b ? -1 : 1); });
+    var y = 60, x = 76, low = y, maxR = 0, LIM = Math.max(W0, 1080);
+    function root(t) { var h = hk(t).length, ks = (kids[t] || []).length, est = 118 + Math.max(ks * DX, h * 82); if (x > 76 && x + est > LIM) { x = 76; y = low + DY + 24; low = y; }
+      N[t] = { id: t, x: x, y: y, plate: 1, short: 1 }; var q = line(t, x, y, true); hooks(t, x, y, -14); low = Math.max(low, q.b + (h ? 22 : 0)); var rr = Math.max(q.r, x + (h ? h * 82 : 60)); maxR = Math.max(maxR, rr); x = rr + 84; }
+    roots.forEach(root);
+    big.filter(function (k) { return !N[k] && !kids[k] && hk(k).length; }).forEach(root);
+    return { N: N, L: L, W: Math.max(W0, maxR + 20), H: low + 110, phone: phone, n: big.length, m: Object.keys(N).length };
+  }
+
+  var NS = 'http://www.w3.org/2000/svg', map = $('map'), svg = document.createElementNS(NS, 'svg'), gL = document.createElementNS(NS, 'g'), gT = document.createElementNS(NS, 'g'), gC = document.createElementNS(NS, 'g');
+  svg.setAttribute('aria-hidden', 'true'); svg.append(gC, gL, gT); map.append(svg);
   var cur = { N: {}, L: {} }, focus = null, nodes = {}, lines = {}, job = 0;
   var mq = matchMedia('(prefers-reduced-motion: reduce)'), still = mq.matches;
 
   function inner(o) {
+    if (o.msg) return '<div class="msg">' + o.msg + '</div>';
+    if (o.sch) { var v = []; SC[focus][o.sch].forEach(function (e) { var t = e.type === 'studied_at' ? '공부함' : '가르침'; if (e.type === 'directed') t = '기관장'; if (v.indexOf(t) < 0) v.push(t); }); return '<div class="sch' + (o.sch.length > 5 ? ' long' : '') + '" style="border-color:' + o.c + ';max-width:' + Math.max(64, o.w) + 'px"><b>' + esc(o.sch) + '</b><span>' + v.join('<br>') + '</span></div>'; }
     var p = P[o.id], h = '';
-    if (o.plate) return '<button type="button" class="plate' + (o.short ? ' short' : '') + '" data-p="' + o.id + '" style="background:' + col(o.id) + '"><b>' + esc(o.short ? sur(o.id) : p.name) + '</b>' + (p.name_ko ? '<span>' + esc(p.name_ko) + '</span>' : '') + '</button>';
-    h = '<span class="cap" data-p="' + o.id + '">' + o.t.map(function (t) { return '<i class="m-' + mark(t, o.id) + '"></i>'; }).join('') + '</span>';
+    if (o.plate) return '<button type="button" class="plate' + (o.short ? ' short' : '') + '" data-p="' + o.id + '" style="background:' + col(o.id) + '"><b>' + esc(o.short ? sur(o.id) : p.name) + '</b>' + (p.name_ko ? '<span>' + esc(p.name_ko) + (o.isP ? ' · 파트너' : '') + '</span>' : '') + '</button>';
+    h = '<span class="cap" data-p="' + o.id + '">' + (o.t || []).map(function (t) { return '<i class="m-' + mark(t, o.id) + '"></i>'; }).join('') + '</span>';
     var n = dns(o.id).length;
-    if (o.cls === 'sub') { var s = sur(o.id); return h + '<button type="button" class="lab" data-p="' + o.id + '"><b>' + esc(p.name.slice(0, p.name.length - s.length).trim()) + '<br>' + esc(s) + '</b></button>'; }
-    h += '<button type="button" class="lab" data-p="' + o.id + '"><b>' + esc(p.name) + '</b><span>' + esc(p.name_ko || '') + (n && !o.open ? ' <em style="color:' + col(o.id) + '">제자 ' + n + '명 ›</em>' : '') + '</span></button>';
+    if (/^sub/.test(o.cls || '')) { var s = sur(o.id); return h + '<button type="button" class="lab" data-p="' + o.id + '"><b>' + esc(p.name.slice(0, p.name.length - s.length).trim()) + '<br>' + esc(s) + '</b></button>' + (o.tags ? '<button type="button" class="xt" data-p="' + o.tags[0] + '" aria-label="' + esc(P[o.tags[0]].name) + ' 선으로 갈아타기" style="color:' + col(o.tags[0]) + ';top:16px;right:3px;text-align:right">' + esc(sur(o.tags[0])) + (o.tags.length > 1 ? ' +' + (o.tags.length - 1) : '') + '</button>' : ''); }
+    h += '<button type="button" class="lab" data-p="' + o.id + '"><b>' + esc(p.name) + '</b><span>' + esc(p.name_ko || '') + (o.isP ? ' · 파트너' : '') + (n && !o.open ? ' <em style="color:' + col(o.id) + '">제자 ' + n + '명 ›</em>' : '') + '</span></button>';
     (o.x2 || []).forEach(function (q) { h += '<button type="button" class="xt" data-p="' + q.t + '" aria-label="' + esc(P[q.t].name) + ' 선으로 갈아타기" style="color:' + col(q.t) + ';top:' + (q.dy - 14) + 'px;' + (q.dx < 0 ? 'right:' + (-q.dx) + 'px;text-align:right' : 'left:' + q.dx + 'px;text-align:left') + '">' + esc(sur(q.t)) + '</button>'; });
     return h;
   }
@@ -215,16 +306,16 @@ header .sp{flex:1}
       else map.append(h.el);
       h.el.className = 'st ' + (o.cls || o.side || '') + (o.focus ? ' focus' : '') + (o.up ? ' up' : '') + (o.t && o.t.length > 1 ? ' cap2' : ''); h.el.dataset.id = id; h.el.innerHTML = inner(o);
       var a = isNew ? [o.x, o.y] : [h.x, h.y];
-      if (isNew && !instant) { h.el.style.opacity = 0; var dl = 380 + (o.cls === 'sub' ? 420 : 0) + (i++) * 45; setTimeout(function () { h.el.style.opacity = ''; }, Math.min(dl, 1300)); }
+      if (isNew && !instant) { if (f === '*') i = Math.min(i, 8); h.el.style.opacity = 0; var dl = 380 + (o.cls === 'sub' ? 420 : 0) + (i++) * 45; setTimeout(function () { h.el.style.opacity = ''; }, Math.min(dl, 1300)); }
       mv.push([h, a, [o.x, o.y]]);
     });
     Object.keys(lines).forEach(function (k) { if (!next.L[k]) { var e = lines[k].el; delete lines[k]; e.style.opacity = 0; setTimeout(function () { e.remove(); }, instant ? 0 : 240); } });
     Object.keys(next.L).forEach(function (k) {
       var o = next.L[k], h = lines[k], from = null;
       if (h) from = pts(h.el); else { h = lines[k] = { el: document.createElementNS(NS, 'path') }; gL.append(h.el); }
-      h.o = o; h.el.setAttribute('class', 'ln' + (o.br ? ' br' : '')); h.el.setAttribute('stroke', o.c); h.el.removeAttribute('stroke-dasharray'); h.el.setAttribute('d', o.d);
+      h.o = o; h.el.setAttribute('class', (o.cs ? 'ln cs' : 'ln') + (o.br ? ' br' : '')); h.el.setAttribute('stroke', o.c); h.el.removeAttribute('stroke-dasharray'); h.el.setAttribute('d', o.d); h.el.style.strokeWidth = o.cs ? o.cs + 'px' : '';
       h.len = h.el.getTotalLength(); ln.push([h, from, from && pts(h.el)]);
-      if (o.br) gL.append(h.el); else gL.prepend(h.el);
+      if (o.cs) gC.append(h.el); else if (o.br) gL.append(h.el); else gL.prepend(h.el);
     });
     function step(now) {
       if (me !== job) return;
@@ -233,12 +324,12 @@ header .sp{flex:1}
       ln.forEach(function (m) {
         var h = m[0];
         if (m[1]) h.el.setAttribute('d', a < 1 ? 'M' + m[1].map(function (p, i) { return [(p[0] + (m[2][i][0] - p[0]) * e).toFixed(1), (p[1] + (m[2][i][1] - p[1]) * e).toFixed(1)]; }).join('L') : h.o.d);
-        else { var s = h.o.br ? .55 : .25, q = Math.max(0, Math.min((t - s) / (1 - s), 1)); q = 1 - Math.pow(1 - q, 2); if (q < 1) { h.el.setAttribute('stroke-dasharray', (h.len * q) + ' ' + (h.len + 20)); h.el.style.visibility = q ? '' : 'hidden'; } else { h.el.removeAttribute('stroke-dasharray'); h.el.style.visibility = ''; } }
+        else { var s = h.o.br || h.o.cs ? .55 : .25, q = Math.max(0, Math.min((t - s) / (1 - s), 1)); q = 1 - Math.pow(1 - q, 2); if (q < 1) { h.el.setAttribute('stroke-dasharray', (h.len * q) + ' ' + (h.len + 20)); h.el.style.visibility = q ? '' : 'hidden'; } else { h.el.removeAttribute('stroke-dasharray'); h.el.style.visibility = ''; } }
       });
       if (t < 1) requestAnimationFrame(step); else trains();
     }
     gT.textContent = ''; cars = []; map.classList.remove('hov');
-    step(t0); card(); $('home').hidden = !f;
+    step(t0); card(); chips(); $('scroll').classList.toggle('pan', f === '*');
   }
 
   // 선생에서 제자 쪽으로 흐르는 점
@@ -253,25 +344,56 @@ header .sp{flex:1}
   function per(e) { var a = e.from && String(e.from).slice(0, 4), b = e.to && String(e.to).slice(0, 4); return a && b ? (a === b ? a + '년' : a + '–' + b + '년') : a ? a + '년부터' : b ? b + '년' : '연도 확인 안 됨'; }
   function host(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (x) { return '출처'; } }
   function list(t, s, who) { return '<li><button type="button" class="nm" data-p="' + who + '">' + esc(P[who].name) + '</button>' + UP[s][t].map(function (e) { return '<small>' + KIND[e.type][1] + ' · ' + per(e) + ' · 확신도 ' + esc(e.conf) + (/^https?:/.test(e.source || '') ? ' · <a href="' + esc(e.source) + '" target="_blank" rel="noopener">' + esc(host(e.source)) + '</a>' : '') + (e.note_public ? '<br>' + esc(e.note_public) : '') + '</small>'; }).join('') + '</li>'; }
-  var LG = '<div class="lg">' + [['as', '조교'], ['di', '졸업설계 지도'], ['ph', '박사 과정 지도'], ['le', '배움']].map(function (m) { return '<span><span class="cap"><i class="m-' + m[0] + '"></i></span>' + m[1] + '</span>'; }).join('') + '</div><p>선 하나가 선생 한 명입니다. 선의 색은 학교가 아니라 선생을 나눕니다. 역은 배운 사람이고, 점은 선생에서 제자 쪽으로 흐릅니다. 관계가 둘 이상이면 역에는 하나만 표시하고 여기에 모두 적습니다.</p><p>역은 아는 연도 순서로 놓았고, 연도를 모르는 사람은 뒤에 두었습니다. 역 사이의 거리에는 뜻이 없습니다.</p>';
+  var LG = '<div class="lg">' + [['as', '조교'], ['di', '졸업설계 지도'], ['ph', '박사 과정 지도'], ['le', '배움']].map(function (m) { return '<span><span class="cap"><i class="m-' + m[0] + '"></i></span>' + m[1] + '</span>'; }).join('') + '<span><svg width="30" height="12"><path d="M0 2.5H30M0 9.5H30" stroke="#171512" stroke-width="2.5"/></svg>파트너</span></div><p>선 하나가 선생 한 명입니다. 선의 색은 학교가 아니라 선생을 나눕니다. 역은 배운 사람이고, 점은 선생에서 제자 쪽으로 흐릅니다. 관계가 둘 이상이면 역에는 하나만 표시하고 여기에 모두 적습니다.</p><p>역은 아는 연도 순서로 놓았고, 연도를 모르는 사람은 뒤에 두었습니다. 파트너끼리는 나란히 놓았습니다. 역 사이의 거리에는 뜻이 없습니다.</p>';
+  function src(e) { return ' · 확신도 ' + esc(e.conf) + (/^https?:/.test(e.source || '') ? ' · <a href="' + esc(e.source) + '" target="_blank" rel="noopener">' + esc(host(e.source)) + '</a>' : '') + (e.note_public ? '<br>' + esc(e.note_public) : ''); }
+  var ROLE = { coauthored_with: ['공동 저술·작업', '공동 저술·작업'], worked_at: ['이 사람의 사무소에서 일함', '사무소에서 일한 사람'], wrote: ['관련된 글을 씀', '관련된 글을 쓴 사람'], curated: ['관련된 전시를 기획함', '관련된 전시를 기획한 사람'], responds_to: ['이 사람에게 응답함', '응답한 사람'] };
+  function role(e, id) { return e.type === 'associated_with' ? esc(e.label_ko || '연관') + ' (해석)' : (ROLE[e.type] || ['그 밖의 관계', '그 밖의 관계'])[e.source_id === id ? 0 : 1]; }
+  function nm(k) { return '<button type="button" class="nm" data-p="' + k + '">' + esc(P[k].name) + '</button>'; }
+  function extra(id) {
+    var h = '', q = pts2(id), o = Object.keys(OT[id] || {}), known = {}; ups(id).concat(dns(id), q, o, [id]).forEach(function (k) { known[k] = 1; });
+    if (q.length) h += '<h3>파트너</h3><ul>' + q.map(function (k) { return '<li>' + nm(k) + PT[id][k].map(function (e) { return '<small>' + per(e) + (e.office ? ' · 같은 사무소의 설립자·파트너 기록으로 이음: ' + esc(O[e.office].name) + e.by.map(function (x) { return '<br>' + esc(P[x.source_id].name) + src({ conf: x.conf, source: x.source }); }).join('') : src(e)) + '</small>'; }).join('') + '</li>'; }).join('') + '</ul>';
+    if (o.length) h += '<h3>그 밖의 관계 (선으로 그리지 않음)</h3><ul>' + o.map(function (k) { return '<li>' + nm(k) + OT[id][k].map(function (e) { return '<small>' + role(e, id) + ' · ' + per(e) + src(e) + '</small>'; }).join('') + '</li>'; }).join('') + '</ul>';
+    var off = Object.keys(OFF).filter(function (b) { return OFF[b][id]; }).map(function (b) { return [b, Object.keys(OFF[b]).filter(function (k) { return !known[k]; })]; }).filter(function (x) { return x[1].length; });
+    if (off.length) h += '<h3>같은 사무소 기록</h3><ul>' + off.map(function (x) { return '<li>' + x[1].map(nm).join(', ') + '<small>' + esc(O[x[0]].name) + ' · 같은 시기였는지는 확인하지 않음</small></li>'; }).join('') + '</ul>';
+    if (!ups(id).length && !dns(id).length && !q.length && SC[id]) h += '<h3>학교 기록</h3><ul>' + Object.keys(SC[id]).map(function (k) { return '<li><b>' + esc(k) + '</b>' + SC[id][k].map(function (e) { return '<small>' + (e.type === 'studied_at' ? '공부함' : e.type === 'directed' ? '기관장' : '가르침') + ' · ' + per(e) + src(e) + '</small>'; }).join('') + '</li>'; }).join('') + '</ul>';
+    return h;
+  }
   function card() {
     var c = $('card'), h = '<button type="button" class="btn" id="more" aria-expanded="false">자세히</button>'; c.classList.remove('open'); c.scrollTop = 0;
-    if (!focus) { var sh = dns(A).filter(function (k) { return DN[B][k]; });
-      h += '<h2>로시 선과 슈네블리 선</h2><p>두 사람 모두와 이어진 환승역은 ' + sh.length + '곳입니다.</p><div class="more"><p>역이나 이름을 누르면 그 사람의 노선으로 바뀝니다.</p><ul>' + sh.map(function (k) { return '<li><button type="button" class="nm" data-p="' + k + '">' + esc(P[k].name) + '</button><small>로시: ' + UP[k][A].map(function (e) { return KIND[e.type][1]; }).join(', ') + ' · 슈네블리: ' + UP[k][B].map(function (e) { return KIND[e.type][1]; }).join(', ') + '</small></li>'; }).join('') + '</ul><h3>읽는 법</h3>' + LG + '</div>';
+    if (focus === '*') { h += '<h2>전체 노선도</h2><p>밀어서 움직이고, 역을 누르면 그 사람으로 갑니다.</p><div class="more"><p>사제·조교·파트너로 서로 이어진 가장 큰 무리 ' + cur.n + '명 가운데 ' + cur.m + '명을 역으로 그렸습니다. 나머지 ' + (cur.n - cur.m) + '명은 다른 사람의 역에 짧은 선으로만 나옵니다. 이 무리와 이어지지 않은 사람은 검색으로 찾을 수 있습니다.</p><p>이름표가 붙은 선이 선생의 노선입니다. 제자가 다시 누군가를 가르쳤으면 그 역에서 아래로 새 선이 나옵니다.</p><p>선생이 여럿이면 제자가 가장 많은 선생의 선에 놓고, 나머지 선생은 짧은 선으로 표시했습니다. 멀리 떨어진 파트너는 잇지 않았습니다.</p><h3>읽는 법</h3>' + LG + '</div>'; }
+    else if (!focus) { var sh = dns(A).filter(function (k) { return DN[B][k]; });
+      h += '<h2>로시 선과 슈네블리 선</h2><p>두 사람 모두와 이어진 환승역은 ' + sh.length + '곳입니다.</p><div class="more"><p>역이나 이름을 누르면 그 사람의 노선으로 바뀝니다. 위쪽 단추에서 다른 노선을 고를 수도 있습니다.</p><ul>' + sh.map(function (k) { return '<li><button type="button" class="nm" data-p="' + k + '">' + esc(P[k].name) + '</button><small>로시: ' + UP[k][A].map(function (e) { return KIND[e.type][1]; }).join(', ') + ' · 슈네블리: ' + UP[k][B].map(function (e) { return KIND[e.type][1]; }).join(', ') + '</small></li>'; }).join('') + '</ul><h3>읽는 법</h3>' + LG + '</div>';
     } else { var p = P[focus], T = ups(focus), S = dns(focus);
-      h += '<h2>' + esc(p.name) + '</h2><p>' + (p.name_ko ? esc(p.name_ko) + ' · ' : '') + '선생 ' + T.length + '명 · 제자 ' + S.length + '명</p><div class="more">' + (T.length ? '<h3>누구에게 배웠나</h3><ul>' + T.map(function (t) { return list(t, focus, t); }).join('') + '</ul>' : '') + (S.length ? '<h3>누구를 가르쳤나</h3><ul>' + S.map(function (s) { return list(focus, s, s); }).join('') + '</ul>' : '') + '<p>이 아카이브에서 확인한 관계만 셉니다. 조교로 일한 관계도 포함합니다.</p>' + (p.kind === 'person' ? '<p><a href="people/' + focus + '/">인물 쪽 열기</a></p>' : '<p>이 아카이브에 아직 따로 정리하지 않은 사람입니다. 이어진 관계만 보입니다.</p>') + '<h3>읽는 법</h3>' + LG + '</div>'; }
+      h += '<h2>' + esc(p.name) + '</h2><p>' + (p.name_ko ? esc(p.name_ko) + ' · ' : '') + '선생 ' + T.length + '명 · 제자 ' + S.length + '명' + (pts2(focus).length ? ' · 파트너 ' + pts2(focus).length + '명' : '') + '</p><div class="more">' + (T.length ? '<h3>누구에게 배웠나</h3><ul>' + T.map(function (t) { return list(t, focus, t); }).join('') + '</ul>' : '') + (S.length ? '<h3>누구를 가르쳤나</h3><ul>' + S.map(function (s) { return list(focus, s, s); }).join('') + '</ul>' : '') + extra(focus) + '<p>이 아카이브에서 확인한 관계만 셉니다. 조교로 일한 관계도 포함합니다.</p>' + (p.kind === 'person' ? '<p><a href="people/' + focus + '/">인물 쪽 열기</a></p>' : '<p>이 아카이브에 아직 따로 정리하지 않은 사람입니다. 이어진 관계만 보입니다.</p>') + '<h3>읽는 법</h3>' + LG + '</div>'; }
     c.innerHTML = h;
   }
 
-  function read() { var m = /^#p=([a-z0-9-]+)$/.exec(location.hash); return m && P[m[1]] && (UP[m[1]] || DN[m[1]]) ? m[1] : null; }
-  function go(id) { if (id === focus) return; if (id) location.hash = 'p=' + id; else { history.pushState(null, '', location.pathname); sync(); } }
-  function sync() { var f = read(); if (f !== focus) { draw(f); $('scroll').scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' }); } }
+  var TOP = Object.keys(DN).filter(function (k) { return dns(k).length > 2 && k !== A && k !== B; }).sort(function (a, b) { return dns(b).length - dns(a).length || (a < b ? -1 : 1); });
+  function chips() {
+    var n = $('pick'), b = function (id, t, c) { return '<button type="button" data-go="' + id + '"' + ((focus || '') === id ? ' aria-current="true"' : '') + '>' + (c ? '<i style="background:' + c + '"></i>' : '') + t + '</button>'; };
+    if (!n.firstChild) n.innerHTML = b('', '로시·슈네블리') + b('*', '전체 노선도') + [A, B].concat(TOP).map(function (k) { return b(k, esc(sur(k)) + ' ' + dns(k).length, col(k)); }).join('');
+    n.querySelectorAll('button').forEach(function (x) { var on = x.dataset.go === (focus || ''); if (on) { x.setAttribute('aria-current', 'true'); n.scrollTo({ left: x.offsetLeft - n.offsetLeft - 12, behavior: still ? 'auto' : 'smooth' }); } else x.removeAttribute('aria-current'); });
+  }
+  function norm(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').toLowerCase().replace(/[\s·.-]/g, ''); }
+  function find() {
+    var q = norm($('q').value), r = $('res'); r.hidden = !q; if (!q) return;
+    var a = Object.keys(P).filter(function (k) { var p = P[k]; return [p.name, p.name_ko].concat(p.aliases || [], p.aliases_ko || []).some(function (x) { return norm(x).indexOf(q) >= 0; }); }).sort(function (x, y) { return (ups(y).length + dns(y).length) - (ups(x).length + dns(x).length) || (P[x].name < P[y].name ? -1 : 1); });
+    r.innerHTML = a.length ? a.slice(0, 12).map(function (k) { var t = [ups(k).length && '선생 ' + ups(k).length, dns(k).length && '제자 ' + dns(k).length, pts2(k).length && '파트너 ' + pts2(k).length].filter(Boolean).join(' · '); return '<button type="button" data-p="' + k + '">' + esc(P[k].name) + '<small>' + esc([P[k].name_ko, t || '이어진 선 없음'].filter(Boolean).join(' · ')) + '</small></button>'; }).join('') : '<p>찾는 이름이 없습니다.</p>';
+  }
+  $('q').addEventListener('input', find); $('q').addEventListener('focus', find);
+  $('search').addEventListener('keydown', function (e) { var b = [].slice.call($('res').querySelectorAll('button')), i = b.indexOf(document.activeElement);
+    if (e.key === 'Escape') { $('res').hidden = true; $('q').focus(); $('res').hidden = true; } else if (e.key === 'ArrowDown' && b.length) { e.preventDefault(); b[Math.min(i + 1, b.length - 1)].focus(); } else if (e.key === 'ArrowUp' && i >= 0) { e.preventDefault(); (b[i - 1] || $('q')).focus(); } else if (e.key === 'Enter' && i < 0 && b.length) { e.preventDefault(); b[0].click(); } });
+
+  function read() { if (location.hash === '#all') return '*'; var m = /^#p=([a-z0-9-]+)$/.exec(location.hash); return m && P[m[1]] ? m[1] : null; }
+  function go(id) { if (id === focus) return; if (id) location.hash = id === '*' ? 'all' : 'p=' + id; else { history.pushState(null, '', location.pathname); sync(); } }
+  function sync() { var f = read(); if (f !== focus) { draw(f); $('scroll').scrollLeft = 0; $('scroll').scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' }); } }
   addEventListener('hashchange', sync); addEventListener('popstate', sync);
   document.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-p]'); if (b) { var id = b.dataset.p, inMap = map.contains(b); go(id); if (inMap && nodes[id]) { var q = nodes[id].el.querySelector('button'); if (q) q.focus({ preventScroll: true }); } return; }
+    if (!e.target.closest('#search')) $('res').hidden = true;
+    var g = e.target.closest('[data-go]'); if (g) { go(g.dataset.go || null); return; }
+    var b = e.target.closest('[data-p]'); if (b) { if (b.closest('#res')) { $('res').hidden = true; $('q').value = ''; $('q').blur(); } var id = b.dataset.p, inMap = map.contains(b); go(id); if (inMap && nodes[id]) { var q = nodes[id].el.querySelector('button'); if (q) q.focus({ preventScroll: true }); } return; }
     if (e.target.closest('#more')) { var o = $('card').classList.toggle('open'); $('more').textContent = o ? '접기' : '자세히'; $('more').setAttribute('aria-expanded', o); }
   });
-  $('home').onclick = function () { go(null); };
   function lab() { $('stop').innerHTML = '<span class="w">움직임&nbsp;</span>' + (still ? '켜기' : '멈춤'); $('stop').setAttribute('aria-pressed', still); }
   $('stop').onclick = function () { still = !still; lab(); trains(); };
   if (matchMedia('(hover:hover)').matches) {
@@ -280,6 +402,11 @@ header .sp{flex:1}
       Object.keys(nodes).forEach(function (k) { nodes[k].el.classList.toggle('on', !!on[k]); }); map.classList.add('hov'); });
     map.addEventListener('pointerout', function (e) { if (!e.relatedTarget || !e.relatedTarget.closest || !e.relatedTarget.closest('.st')) map.classList.remove('hov'); });
   }
+  (function () { var s = $('scroll'), d = null, moved = false;
+    s.addEventListener('pointerdown', function (e) { moved = false; if (focus === '*' && e.pointerType === 'mouse' && e.button === 0) d = [e.clientX, e.clientY, s.scrollLeft, s.scrollTop]; });
+    addEventListener('pointermove', function (e) { if (!d) return; var x = e.clientX - d[0], y = e.clientY - d[1]; if (!moved && Math.hypot(x, y) < 5) return; moved = true; s.classList.add('drag'); s.scrollLeft = d[2] - x; s.scrollTop = d[3] - y; });
+    addEventListener('pointerup', function () { d = null; s.classList.remove('drag'); });
+    s.addEventListener('click', function (e) { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true); })();
   var rt, lw = 0; new ResizeObserver(function () { var w = $('scroll').clientWidth; if (w === lw) return; var f0 = !lw; lw = w; clearTimeout(rt); if (!f0) rt = setTimeout(function () { draw(focus, true); }, 120); }).observe($('scroll'));
   lab(); focus = undefined; draw(read());
 })();
